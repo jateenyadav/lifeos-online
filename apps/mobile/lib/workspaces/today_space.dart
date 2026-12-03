@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import '../money/api/money_api.dart';
-import '../money/core/money.dart';
-import '../money/ui/money_store.dart';
+import '../widgets/money_format.dart';
+import '../widgets/motion.dart';
 import '../theme/tokens.dart';
 import '../widgets/avatar.dart';
 import '../widgets/lumi.dart';
@@ -10,6 +9,18 @@ import 'workspace_controller.dart';
 import 'utils.dart';
 
 enum TodayAction { note, routine, workout, payment, ai, money, notes, habits }
+
+/// What Today shows from the Money space (SpendSense data on this phone).
+class MoneySnapshot {
+  const MoneySnapshot({
+    required this.spentPaise,
+    this.reviewCount = 0,
+    this.overBudget = false,
+  });
+  final int spentPaise;
+  final int reviewCount;
+  final bool overBudget;
+}
 
 /// One short, kind tip for Lumi to say.
 String lumiTip({
@@ -50,7 +61,7 @@ class TodaySpace extends StatefulWidget {
     this.now,
   });
   final WorkspaceController store;
-  final MoneyStore? money;
+  final MoneySnapshot? money;
   final String name;
   final ValueChanged<TodayAction> onAction;
   final bool aiAvailable;
@@ -62,38 +73,6 @@ class TodaySpace extends StatefulWidget {
 }
 
 class _TodaySpaceState extends State<TodaySpace> {
-  Json? _overview;
-  bool _moneyLoading = true;
-
-  @override
-  void initState() {
-    super.initState();
-    widget.money?.addListener(_loadMoney);
-    _loadMoney();
-  }
-
-  @override
-  void dispose() {
-    widget.money?.removeListener(_loadMoney);
-    super.dispose();
-  }
-
-  Future<void> _loadMoney() async {
-    final money = widget.money;
-    if (money == null) {
-      setState(() => _moneyLoading = false);
-      return;
-    }
-    try {
-      final data = await money.api.overview(monthKey(DateTime.now()));
-      if (mounted) setState(() => _overview = data);
-    } catch (_) {
-      // Money is optional on Today; the Money space shows the error.
-    } finally {
-      if (mounted) setState(() => _moneyLoading = false);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final store = widget.store;
@@ -122,12 +101,9 @@ class _TodaySpaceState extends State<TodaySpace> {
     final workouts = store.data['workouts']!
         .where((entry) => recentDays().contains(entry['date']))
         .length;
-    final spent = asInt(_overview?['spentMinor']);
-    final budget = _overview?['budget'] as Map?;
-    final overBudget =
-        budget != null &&
-        asInt(budget['usedMinor']) > asInt(budget['limitMinor']);
-    final review = asInt(_overview?['reviewCount']);
+    final spent = widget.money?.spentPaise ?? 0;
+    final overBudget = widget.money?.overBudget ?? false;
+    final review = widget.money?.reviewCount ?? 0;
     final mood = lumiMoodFor(
       now: now,
       overBudget: overBudget,
@@ -142,8 +118,7 @@ class _TodaySpaceState extends State<TodaySpace> {
         : now.hour < 17
         ? 'Good afternoon'
         : 'Good evening';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return StaggerIn(
       children: [
         Row(
           children: [
@@ -151,14 +126,19 @@ class _TodaySpaceState extends State<TodaySpace> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(greeting, style: t.bodyMedium?.copyWith(color: c.muted)),
+                  Text(
+                    greeting.toUpperCase(),
+                    style: t.labelMedium?.copyWith(
+                      color: c.muted,
+                      letterSpacing: 1.6,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
                   Semantics(
                     header: true,
-                    child: Text(
+                    child: GradientText(
                       widget.name.split(' ').first,
-                      style: t.headlineLarge,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                      style: t.displaySmall?.copyWith(fontSize: 40),
                     ),
                   ),
                 ],
@@ -227,10 +207,7 @@ class _TodaySpaceState extends State<TodaySpace> {
             StatTile(
               key: const Key('today_spent'),
               label: 'Spent this month',
-              value:
-                  widget.money == null || (_moneyLoading && _overview == null)
-                  ? '—'
-                  : Money.format(spent),
+              value: widget.money == null ? '—' : Money.format(spent),
               icon: Icons.account_balance_wallet_outlined,
               color: LifeColors.money,
             ),

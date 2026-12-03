@@ -3,19 +3,16 @@ import 'package:flutter/foundation.dart';
 import 'auth_api.dart';
 import 'google_identity.dart';
 import 'token_store.dart';
-import '../money/capture/capture_bridge.dart';
 
 class AuthController extends ChangeNotifier {
   AuthController({
     required this.api,
     required this.tokenStore,
     required this.google,
-    CaptureBridge? capture,
-  }) : capture = capture ?? CaptureBridge();
+  });
   final AuthApi api;
   final TokenStore tokenStore;
   final GoogleIdentity google;
-  final CaptureBridge capture;
   Account? account;
   String? error;
   bool busy = false;
@@ -66,13 +63,6 @@ class AuthController extends ChangeNotifier {
     } catch (_) {
       error = 'Unable to restore your secure session. Please sign in again.';
     } finally {
-      if (account != null || _token == null) {
-        await capture.configure(
-          baseUrl: api.baseUrl,
-          userId: account?.id,
-          token: account == null ? null : _token,
-        );
-      }
       initialized = true;
       _publish();
     }
@@ -91,11 +81,6 @@ class AuthController extends ChangeNotifier {
     }
     _token = session.token;
     account = session.account;
-    await capture.configure(
-      baseUrl: api.baseUrl,
-      userId: account!.id,
-      token: _token,
-    );
   }
 
   Future<void> _perform(Future<void> Function() action) async {
@@ -149,7 +134,6 @@ class AuthController extends ChangeNotifier {
     }
   });
   Future<void> logout() => _perform(() async {
-    await capture.configure(baseUrl: api.baseUrl);
     if (_token != null) await api.logout(_token!);
     await tokenStore.delete();
     _token = null;
@@ -184,7 +168,6 @@ class AuthController extends ChangeNotifier {
     account = null;
     var cleanupFailed = false;
     for (final cleanup in <Future<void> Function()>[
-      () => capture.clearAccount(baseUrl: api.baseUrl),
       tokenStore.delete,
       google.signOut,
     ]) {
@@ -250,7 +233,6 @@ class AuthController extends ChangeNotifier {
       if (failure.status == 401 && token == _token) {
         _token = null;
         account = null;
-        await capture.configure(baseUrl: api.baseUrl);
         error = failure.message;
         try {
           await tokenStore.delete();

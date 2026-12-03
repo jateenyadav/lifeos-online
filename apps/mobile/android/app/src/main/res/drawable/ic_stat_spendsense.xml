@@ -1,0 +1,11 @@
+<!-- Chillar the wallet buddy, monochrome (status bar / notifications). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+        android:pathData="M9,5a3,3 0,1 0,6 0a3,3 0,1 0,-6 0z
+            M5,8H18A3,3 0,0 1,21 11V18A3,3 0,0 1,18 21H5A3,3 0,0 1,2 18V11A3,3 0,0 1,5 8z
+            M6.6,13.5a1.4,1.6 0,1 0,2.8 0a1.4,1.6 0,1 0,-2.8 0z
+            M11.1,13.5a1.4,1.6 0,1 0,2.8 0a1.4,1.6 0,1 0,-2.8 0z
+            M7.8,16.6Q10.25,19.4 12.7,16.6z
+            M16.5,14.5a1.5,1.5 0,1 0,3 0a1.5,1.5 0,1 0,-3 0z"/>
+</vector>

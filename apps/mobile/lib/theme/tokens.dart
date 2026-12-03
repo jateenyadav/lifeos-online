@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
-/// "Midnight + mint" colour tokens from docs/DESIGN.md.
+/// "Neon glass" colour tokens (docs/DESIGN.md): near-black, electric lime,
+/// hot rose and cyan; no violet.
 @immutable
 class LifeColors extends ThemeExtension<LifeColors> {
   const LifeColors({
@@ -39,59 +40,64 @@ class LifeColors extends ThemeExtension<LifeColors> {
   Color get moneyOut => accent;
 
   static const darkTokens = LifeColors(
-    bg: Color(0xFF0B1220),
-    bgElevated: Color(0xFF0F1A2E),
-    surface: Color(0xEB131F35),
-    border: Color(0xFF22314F),
-    surface2: Color(0xFF1A2842),
-    text: Color(0xFFE8EEF9),
-    muted: Color(0xFF93A3BF),
-    primary: Color(0xFF34D399),
-    primaryInk: Color(0xFF04221A),
-    accent: Color(0xFFFB7185),
-    info: Color(0xFF38BDF8),
-    warn: Color(0xFFFBBF24),
-    danger: Color(0xFFF87171),
+    bg: Color(0xFF07080D),
+    bgElevated: Color(0xFF10121B),
+    surface: Color(0xD914161F),
+    border: Color(0x1FFFFFFF),
+    surface2: Color(0xFF1B1E2B),
+    text: Color(0xFFF4F6FB),
+    muted: Color(0xFF9CA3B8),
+    primary: Color(0xFFC6F135),
+    primaryInk: Color(0xFF0B0F02),
+    accent: Color(0xFFFF4D7D),
+    info: Color(0xFF22D3EE),
+    warn: Color(0xFFFFB020),
+    danger: Color(0xFFFF5A5F),
     dark: true,
   );
 
   static const lightTokens = LifeColors(
-    bg: Color(0xFFF5F7FB),
-    bgElevated: Color(0xFFFFFFFF),
-    surface: Color(0xFFFFFFFF),
-    border: Color(0xFFE3E8F2),
-    surface2: Color(0xFFEEF2F8),
-    text: Color(0xFF0E1726),
-    muted: Color(0xFF5B6B85),
-    primary: Color(0xFF0FA678),
+    bg: Color(0xFFF4F5EE),
+    bgElevated: Color(0xFFFCFDF8),
+    surface: Color(0xE6FFFFFF),
+    border: Color(0xFFE2E5D8),
+    surface2: Color(0xFFEBEEE2),
+    text: Color(0xFF0B0D12),
+    muted: Color(0xFF555C6B),
+    primary: Color(0xFF4D7C0F),
     primaryInk: Color(0xFFFFFFFF),
-    accent: Color(0xFFE5486A),
-    info: Color(0xFF0284C7),
-    warn: Color(0xFFB7791F),
+    accent: Color(0xFFD61F69),
+    info: Color(0xFF0E7490),
+    warn: Color(0xFFB45309),
     danger: Color(0xFFDC2626),
     dark: false,
   );
 
-  /// Space accent colours (icon tiles and small accents only).
-  static const today = Color(0xFF34D399);
-  static const notes = Color(0xFF38BDF8);
-  static const workouts = Color(0xFFFB7185);
-  static const routines = Color(0xFFFBBF24);
-  static const money = Color(0xFF2DD4BF);
-  static const ai = Color(0xFFA3E635);
+  /// Space accent colours (icon tiles, nav and small accents only).
+  static const today = Color(0xFFC6F135);
+  static const notes = Color(0xFF22D3EE);
+  static const workouts = Color(0xFFFF4D7D);
+  static const routines = Color(0xFFFFB020);
+  static const money = Color(0xFF2EF2A6);
+  static const ai = Color(0xFFFF8A3D);
 
   /// Categorical chart order, validated on both backgrounds.
   static const chart = [
-    Color(0xFF34D399),
-    Color(0xFF38BDF8),
-    Color(0xFFFB7185),
-    Color(0xFFFBBF24),
-    Color(0xFF2DD4BF),
-    Color(0xFFA3E635),
+    Color(0xFFC6F135),
+    Color(0xFF22D3EE),
+    Color(0xFFFF4D7D),
+    Color(0xFFFFB020),
+    Color(0xFF2EF2A6),
+    Color(0xFFFF8A3D),
+    Color(0xFF60A5FA),
     Color(0xFFF472B6),
-    Color(0xFFC084FC),
     Color(0xFF94A3B8),
   ];
+
+  /// Aurora behind every space (top-left, right, bottom).
+  List<Color> get aurora => dark
+      ? const [Color(0xFFC6F135), Color(0xFF22D3EE), Color(0xFFFF4D7D)]
+      : const [Color(0xFFD9F99D), Color(0xFFA5F3FC), Color(0xFFFBCFE8)];
 
   @override
   LifeColors copyWith() => this;

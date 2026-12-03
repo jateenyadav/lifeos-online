@@ -1,5 +1,7 @@
 # LifeOS Money (v2) — design and API contract
 
+> **Mobile 0.3.0:** the Android app's Money space is now the full SpendSense app with on-phone data and Google Drive sync, see [SPENDSENSE_IN_LIFEOS.md](SPENDSENSE_IN_LIFEOS.md). The `/api/money` contract below is used by the website.
+
 This file is the single contract between the server (`server/`), the website (`apps/web/`) and the
 Flutter app (`apps/mobile/`). The behaviour is ported from SpendSense (`~/Desktop/RND/spendsense`,
 Dart): when this file is silent, do what SpendSense does.

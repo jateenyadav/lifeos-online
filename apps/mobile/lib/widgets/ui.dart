@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
-import '../money/core/money.dart';
+import 'money_format.dart';
 import '../theme/app_theme.dart';
 import '../theme/tokens.dart';
+import 'motion.dart';
 
 /// Rounded card with the token border (and a soft shadow in light mode).
 class LCard extends StatelessWidget {
@@ -23,25 +24,46 @@ class LCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.lc;
-    final radius = BorderRadius.circular(20);
-    return Container(
+    final radius = BorderRadius.circular(24);
+    final card = Container(
       margin: margin,
       decoration: BoxDecoration(
         color: color ?? c.surface,
         borderRadius: radius,
-        border: Border.all(color: c.border),
+        border: Border.all(
+          color: hero ? c.primary.withValues(alpha: .35) : c.border,
+        ),
         gradient: hero
             ? LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
                 colors: [
-                  Color.alphaBlend(c.primary.withValues(alpha: .10), c.surface),
-                  Color.alphaBlend(c.info.withValues(alpha: .10), c.surface),
+                  Color.alphaBlend(c.primary.withValues(alpha: .16), c.surface),
+                  Color.alphaBlend(c.info.withValues(alpha: .12), c.surface),
+                  Color.alphaBlend(c.accent.withValues(alpha: .10), c.surface),
                 ],
               )
-            : null,
+            : LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color.alphaBlend(
+                    Colors.white.withValues(alpha: c.dark ? .05 : .4),
+                    color ?? c.surface,
+                  ),
+                  color ?? c.surface,
+                ],
+              ),
         boxShadow: c.dark
-            ? null
+            ? [
+                BoxShadow(
+                  color: (hero ? c.primary : Colors.black).withValues(
+                    alpha: hero ? .12 : .25,
+                  ),
+                  blurRadius: hero ? 30 : 18,
+                  offset: const Offset(0, 10),
+                ),
+              ]
             : const [
                 BoxShadow(
                   color: Color(0x140E1726),
@@ -64,10 +86,11 @@ class LCard extends StatelessWidget {
         ),
       ),
     );
+    return onTap == null ? card : Pressable(child: card);
   }
 }
 
-/// Large Sora page title with an optional subtitle and trailing widget.
+/// Large page title with an optional subtitle and trailing widget.
 class LargeTitle extends StatelessWidget {
   const LargeTitle(this.title, {super.key, this.subtitle, this.trailing});
   final String title;

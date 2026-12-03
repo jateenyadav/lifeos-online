@@ -9,8 +9,23 @@ abstract interface class GoogleIdentity {
   Future<void> signOut();
 }
 
+/// The Google plugin may be initialised only once. LifeOS sign-in and the
+/// Money space's Drive backup both go through this.
+class GoogleSignInOnce {
+  static Future<void>? _initialization;
+  static bool get started => _initialization != null;
+  static Future<void> ensure() =>
+      _initialization ??= GoogleSignIn.instance.initialize(
+        clientId: Platform.isIOS && AppConfig.googleIosClientId.isNotEmpty
+            ? AppConfig.googleIosClientId
+            : null,
+        serverClientId: AppConfig.googleWebClientId.isEmpty
+            ? null
+            : AppConfig.googleWebClientId,
+      );
+}
+
 class NativeGoogleIdentity implements GoogleIdentity {
-  Future<void>? _initialization;
   @override
   bool get configured =>
       AppConfig.googleWebClientId.isNotEmpty &&
@@ -36,11 +51,7 @@ class NativeGoogleIdentity implements GoogleIdentity {
       );
     }
     try {
-      _initialization ??= GoogleSignIn.instance.initialize(
-        clientId: Platform.isIOS ? AppConfig.googleIosClientId : null,
-        serverClientId: AppConfig.googleWebClientId,
-      );
-      await _initialization;
+      await GoogleSignInOnce.ensure();
       final account = await GoogleSignIn.instance.authenticate();
       final idToken = account.authentication.idToken;
       if (idToken == null) {
@@ -59,6 +70,6 @@ class NativeGoogleIdentity implements GoogleIdentity {
 
   @override
   Future<void> signOut() async {
-    if (_initialization != null) await GoogleSignIn.instance.signOut();
+    if (GoogleSignInOnce.started) await GoogleSignIn.instance.signOut();
   }
 }

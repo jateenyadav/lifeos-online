@@ -13,7 +13,7 @@ class MoreSpace extends StatelessWidget {
     required this.theme,
     required this.aiAvailable,
     required this.onOpenAi,
-    required this.onOpenCapture,
+    required this.onOpenMoney,
     required this.onSignOut,
     required this.onDeleteAccount,
     this.busy = false,
@@ -22,7 +22,9 @@ class MoreSpace extends StatelessWidget {
   final ThemeController theme;
   final bool aiAvailable;
   final VoidCallback onOpenAi;
-  final VoidCallback onOpenCapture;
+
+  /// Opens a Money (SpendSense) screen, e.g. '/settings/drive'.
+  final ValueChanged<String> onOpenMoney;
   final VoidCallback onSignOut;
   final VoidCallback onDeleteAccount;
   final bool busy;
@@ -92,7 +94,21 @@ class MoreSpace extends StatelessWidget {
                   title: const Text('Automatic tracking'),
                   subtitle: const Text('Bank SMS, payment alerts, screenshots'),
                   trailing: const Icon(Icons.chevron_right),
-                  onTap: onOpenCapture,
+                  onTap: () => onOpenMoney('/settings/permissions'),
+                ),
+                ListTile(
+                  key: const Key('more_drive'),
+                  leading: IconTile(
+                    Icons.cloud_sync_outlined,
+                    color: LifeColors.notes,
+                    size: 36,
+                  ),
+                  title: const Text('Google Drive backup & sync'),
+                  subtitle: const Text(
+                    'Same backup as SpendSense · change Google account',
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => onOpenMoney('/settings/drive'),
                 ),
               ],
             ),
@@ -207,7 +223,7 @@ class MoreSpace extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            'LifeOS 0.2.0 · Sora and Manrope fonts (SIL Open Font License)',
+            'LifeOS 0.3.0 · Money by SpendSense 1.9.0 · Plus Jakarta Sans and Manrope fonts (SIL Open Font License)',
             textAlign: TextAlign.center,
             style: t.bodySmall,
           ),

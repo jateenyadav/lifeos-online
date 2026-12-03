@@ -13,13 +13,15 @@ The backend must actually be deployed before these commands can succeed.
 
 ## Features and local development
 
-Android spending can check new notifications after explicit consent and notification access.
-It recognises common English INR payment confirmations and queues them for review, not every possible message.
-An optional Android floating review reminder opens the full form in LifeOS.
-iPhone cannot read other apps' notifications and keeps manual entry and synced payment review.
-Web and mobile share recipient memory, self transfers, money with people, and trip splits.
-Read [Money review](../../docs/MONEY_REVIEW.md) for examples and limits.
-See `../../docs/NOTIFICATION_SPENDING.md` for setup, privacy, and phone limits.
+**Money is SpendSense.** The Money space is the complete SpendSense app (copied into
+`lib/spendsense/` by `tool/sync_spendsense.py`, never edited here): Google sign-in that
+restores the SpendSense backup, fingerprint lock, encrypted Drive backup shared with the
+SpendSense app (two-way sync, "Change" Google account), SMS and payment-notification
+capture, floating banner, Share → LifeOS, Quick Settings tile, Khata, cards and analytics.
+Read [SpendSense in LifeOS](../../docs/SPENDSENSE_IN_LIFEOS.md), including the one-time
+Google Cloud setup.
+
+Look: "Neon glass" (see `../../docs/DESIGN.md`).
 
 Start with the root `README.md`. Google OAuth configuration is explained in `../../docs/GOOGLE_AUTH.md`.
 

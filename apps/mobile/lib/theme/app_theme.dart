@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'tokens.dart';
 
-const headingFont = 'Sora';
+const headingFont = 'Jakarta';
 const bodyFont = 'Manrope';
 
 ThemeData buildTheme(Brightness brightness) {
@@ -33,13 +33,13 @@ ThemeData buildTheme(Brightness brightness) {
     secondaryContainer: c.primary.withValues(alpha: .16),
     onSecondaryContainer: c.text,
   );
-  TextStyle h(double size, [FontWeight weight = FontWeight.w700]) => TextStyle(
+  TextStyle h(double size, [FontWeight weight = FontWeight.w800]) => TextStyle(
     fontFamily: headingFont,
     fontSize: size,
     fontWeight: weight,
     color: c.text,
-    letterSpacing: -0.4,
-    height: 1.2,
+    letterSpacing: size >= 28 ? -1.2 : -0.5,
+    height: 1.1,
   );
   TextStyle b(double size, [FontWeight weight = FontWeight.w500]) => TextStyle(
     fontFamily: bodyFont,
@@ -48,7 +48,7 @@ ThemeData buildTheme(Brightness brightness) {
     color: c.text,
     height: 1.4,
   );
-  final radius = BorderRadius.circular(14);
+  final radius = BorderRadius.circular(18);
   return ThemeData(
     useMaterial3: true,
     brightness: brightness,
@@ -58,12 +58,18 @@ ThemeData buildTheme(Brightness brightness) {
     canvasColor: c.bg,
     extensions: [c],
     splashFactory: InkSparkle.constantTurbulenceSeedSplashFactory,
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+      },
+    ),
     textTheme: TextTheme(
       displaySmall: h(44),
       headlineLarge: h(32),
       headlineMedium: h(24),
-      headlineSmall: h(20, FontWeight.w600),
-      titleLarge: h(20, FontWeight.w600),
+      headlineSmall: h(20, FontWeight.w700),
+      titleLarge: h(20, FontWeight.w700),
       titleMedium: b(16, FontWeight.w700),
       titleSmall: b(14, FontWeight.w700),
       bodyLarge: b(16),
@@ -86,7 +92,7 @@ ThemeData buildTheme(Brightness brightness) {
       elevation: 0,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(24),
         side: BorderSide(color: c.border),
       ),
     ),
@@ -95,7 +101,7 @@ ThemeData buildTheme(Brightness brightness) {
       backgroundColor: c.bgElevated,
       surfaceTintColor: Colors.transparent,
       indicatorColor: c.primary.withValues(alpha: c.dark ? .18 : .14),
-      height: 68,
+      height: 64,
       labelTextStyle: WidgetStateProperty.resolveWith(
         (states) =>
             b(
@@ -137,8 +143,8 @@ ThemeData buildTheme(Brightness brightness) {
       style: FilledButton.styleFrom(
         minimumSize: const Size(64, 52),
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-        textStyle: b(15, FontWeight.w700),
-        shape: RoundedRectangleBorder(borderRadius: radius),
+        textStyle: b(15, FontWeight.w800),
+        shape: const StadiumBorder(),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -147,7 +153,7 @@ ThemeData buildTheme(Brightness brightness) {
         foregroundColor: c.text,
         side: BorderSide(color: c.border),
         textStyle: b(14, FontWeight.w700),
-        shape: RoundedRectangleBorder(borderRadius: radius),
+        shape: const StadiumBorder(),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
@@ -160,8 +166,9 @@ ThemeData buildTheme(Brightness brightness) {
     floatingActionButtonTheme: FloatingActionButtonThemeData(
       backgroundColor: c.primary,
       foregroundColor: c.primaryInk,
-      elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      elevation: 0,
+      highlightElevation: 0,
+      shape: const StadiumBorder(),
     ),
     chipTheme: ChipThemeData(
       backgroundColor: c.surface2,

@@ -37,7 +37,7 @@ String initialsOf(String name) {
   return (first + String.fromCharCode(words.last.runes.first)).toUpperCase();
 }
 
-/// Rounded square, 2-colour mesh, initials in Sora, optional status dot.
+/// Rounded square, 2-colour mesh, initials in the heading font, optional status dot.
 class GeneratedAvatar extends StatelessWidget {
   const GeneratedAvatar({
     super.key,

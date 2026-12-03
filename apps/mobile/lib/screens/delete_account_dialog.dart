@@ -44,7 +44,7 @@ class _DeleteAccountDialogState extends State<DeleteAccountDialog> {
         ),
         const SizedBox(height: 12),
         const Text(
-          'Unsaved payment notifications and your saved session will also be cleared from this phone.',
+          'Your saved session is cleared from this phone. Money (SpendSense) data is not part of your LifeOS account: it stays on this phone and in your own Google Drive backup.',
         ),
         if (_usesGoogle) ...[
           const SizedBox(height: 12),

@@ -1,18 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifeos_mobile/main.dart';
-import 'package:lifeos_mobile/money/capture/capture_bridge.dart';
 import 'package:lifeos_mobile/theme/theme_controller.dart';
 import 'package:lifeos_mobile/theme/tokens.dart';
+import 'spendsense/widget/helpers.dart' show settle;
 import 'support/auth_fixture.dart';
 
 void main() {
   Future<void> openMore(WidgetTester tester) async {
-    await tester.tap(find.text('More'));
+    await tester.tap(find.byKey(const Key('nav_more')));
     await tester.pumpAndSettle();
   }
 
-  testWidgets('theme toggle switches light / dark and is saved on the device', (
+  lifeTest('theme toggle switches light / dark and is saved on the device', (
     tester,
   ) async {
     final prefs = MemoryPreferenceStore();
@@ -24,7 +24,9 @@ void main() {
     );
     addTearDown(controller.dispose);
     await controller.restoreSession();
-    await tester.pumpWidget(LifeOsApp(controller: controller, theme: theme));
+    await tester.pumpWidget(
+      withMoney(LifeOsApp(controller: controller, theme: theme)),
+    );
     await tester.pumpAndSettle();
     await openMore(tester);
     await tester.tap(find.text('Dark'));
@@ -32,7 +34,7 @@ void main() {
     expect(prefs.values['theme'], 'dark');
     final ctx = tester.element(find.byKey(const Key('theme_toggle')));
     expect(Theme.of(ctx).brightness, Brightness.dark);
-    expect(ctx.lc.bg, const Color(0xFF0B1220));
+    expect(ctx.lc.bg, LifeColors.darkTokens.bg);
     await tester.tap(find.text('Light'));
     await tester.pumpAndSettle();
     expect(prefs.values['theme'], 'light');
@@ -45,13 +47,15 @@ void main() {
     final restored = ThemeController(prefs);
     await restored.load();
     expect(restored.mode, ThemeMode.light);
+    await tester.ensureVisible(find.byKey(const Key('lumi_toggle')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('lumi_toggle')));
     await tester.pumpAndSettle();
     expect(prefs.values['lumi'], 'off');
   });
 
   for (final available in [false, true]) {
-    testWidgets(
+    lifeTest(
       'AI is ${available ? 'shown' : 'hidden'} when LifeOS AI available=$available',
       (tester) async {
         final controller = makeController(
@@ -63,7 +67,7 @@ void main() {
         );
         addTearDown(controller.dispose);
         await controller.restoreSession();
-        await tester.pumpWidget(LifeOsApp(controller: controller));
+        await tester.pumpWidget(withMoney(LifeOsApp(controller: controller)));
         await tester.pumpAndSettle();
         expect(
           find.byKey(const Key('today_ai')),
@@ -79,82 +83,69 @@ void main() {
     );
   }
 
-  testWidgets(
-    'home drains the capture queue on start and posts structured fields',
-    (tester) async {
-      final bridge = FakeCaptureBridge()
-        ..queue.add(
-          CapturedEvent(
-            id: 'q1',
-            type: 'sms',
-            sender: 'HDFCBK',
-            text:
-                'Rs.450.00 debited from a/c **1234 on 21-11-26 to VPA rahul@okaxis (UPI Ref No 123456789012).',
-            timestamp: DateTime(2026, 11, 21),
-          ),
-        );
-      final ingests = <String>[];
-      final controller = makeController(
-        store: MemoryTokenStore()..token = 's',
-        capture: bridge,
-        respond: (_) async => jsonResponse({'user': testAccount}),
-        moneyRespond: (request) async {
-          if (request.url.path == '/api/money/txns/ingest') {
-            ingests.add(request.body);
-            return jsonResponse({
-              'items': [
-                {'status': 'created'},
-              ],
-            });
-          }
-          return emptyMoney(request);
-        },
-      );
-      addTearDown(controller.dispose);
-      await controller.restoreSession();
-      await tester.pumpWidget(LifeOsApp(controller: controller));
-      await tester.pumpAndSettle();
-      expect(ingests.length, 1);
-      expect(ingests.single, contains('"amountMinor":45000'));
-      expect(ingests.single, isNot(contains('debited from')));
-      expect(bridge.queue, isEmpty);
-    },
-  );
-
-  testWidgets('automatic tracking is an explicit opt-in with honest limits', (
+  lifeTest('Money is the whole SpendSense app with its own sections', (
     tester,
   ) async {
-    final bridge = FakeCaptureBridge();
     final controller = makeController(
       store: MemoryTokenStore()..token = 's',
-      capture: bridge,
       respond: (_) async => jsonResponse({'user': testAccount}),
     );
     addTearDown(controller.dispose);
     await controller.restoreSession();
-    await tester.pumpWidget(LifeOsApp(controller: controller));
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.6;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(withMoney(LifeOsApp(controller: controller)));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('main_nav')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('nav_money')));
+    await settle(tester, rounds: 10);
+    // First visit: SpendSense's own Google sign-in that restores its backup.
+    expect(find.text('Welcome to SpendSense'), findsOneWidget);
+    await skipMoneyWelcome(tester);
+    // The nav bar turns into SpendSense's five sections.
+    expect(find.byKey(const Key('money_nav')), findsOneWidget);
+    expect(find.byKey(const Key('main_nav')), findsNothing);
+    expect(find.text('SpendSense'), findsWidgets);
+
+    await tester.tap(find.byKey(const Key('money_nav_khata')));
+    await settle(tester, rounds: 10);
+    expect(find.text('Khata'), findsWidgets);
+
+    // Back to LifeOS.
+    await tester.tap(find.byKey(const Key('money_exit')));
+    await settle(tester, rounds: 10);
+    expect(find.byKey(const Key('main_nav')), findsOneWidget);
+  });
+
+  lifeTest('More opens Drive backup with "Change" Google account and sync', (
+    tester,
+  ) async {
+    final controller = makeController(
+      store: MemoryTokenStore()..token = 's',
+      respond: (_) async => jsonResponse({'user': testAccount}),
+    );
+    addTearDown(controller.dispose);
+    await controller.restoreSession();
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.6;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(withMoney(LifeOsApp(controller: controller)));
     await tester.pumpAndSettle();
     await openMore(tester);
-    await tester.tap(find.byKey(const Key('more_capture')));
-    await tester.pumpAndSettle();
-    expect(find.text('Turn on automatic tracking'), findsOneWidget);
-    expect(
-      find.textContaining('Raw SMS text never leaves your phone'),
-      findsOneWidget,
-    );
-    expect(bridge.enableSmsCalls, 0);
-    await tester.tap(find.byKey(const Key('capture_turn_on')));
-    await tester.pumpAndSettle();
-    expect(bridge.enableSmsCalls, 1);
-    expect(find.byKey(const Key('capture_status')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('more_drive')));
+    await settle(tester, rounds: 12);
+    expect(find.text('Google Drive backup'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('drive_connect')));
+    await settle(tester, rounds: 12);
+    expect(find.text('me@example.com'), findsOneWidget);
+    expect(find.byKey(const Key('drive_change_account')), findsOneWidget);
     await tester.scrollUntilVisible(
-      find.textContaining('UPI Lite'),
+      find.byKey(const Key('drive_sync')),
       300,
-      scrollable: find.byType(Scrollable).first,
+      scrollable: find.byType(Scrollable).last,
     );
-    expect(
-      find.textContaining('iPhone does not let apps read SMS'),
-      findsOneWidget,
-    );
+    expect(find.text('Keep in sync with SpendSense'), findsOneWidget);
   });
 }

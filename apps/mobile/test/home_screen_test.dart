@@ -1,15 +1,27 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:http/http.dart' as http;
 import 'package:lifeos_mobile/main.dart';
+import 'package:lifeos_mobile/screens/home_screen.dart' show navLabels;
+import 'package:lifeos_mobile/spendsense/core/money.dart' as ss;
+import 'spendsense/widget/helpers.dart' show settle, io;
 import 'support/auth_fixture.dart';
 import 'support/workspace_fixture.dart';
 
 void main() {
   Future<void> openSpace(WidgetTester tester, int index) async {
-    await tester.tap(find.byType(NavigationDestination).at(index));
-    await tester.pumpAndSettle();
+    if (find.byKey(const Key('money_exit')).evaluate().isNotEmpty) {
+      await tester.tap(find.byKey(const Key('money_exit')));
+      await settle(tester);
+    }
+    await tester.tap(find.byKey(Key('nav_${navLabels[index].toLowerCase()}')));
+    // Money (SpendSense) reads its database with real I/O.
+    if (index == 1) {
+      await settle(tester, rounds: 10);
+      // First visit shows SpendSense's Google sign-in / restore.
+      await skipMoneyWelcome(tester);
+    } else {
+      await tester.pumpAndSettle();
+    }
   }
 
   Future<void> openWorkouts(WidgetTester tester) async {
@@ -28,30 +40,22 @@ void main() {
 
   Finder field(String label) => find.widgetWithText(TextFormField, label);
 
-  testWidgets('restores Today and opens all independent spaces', (
-    tester,
-  ) async {
+  lifeTest('restores Today and opens all independent spaces', (tester) async {
     final controller = makeController(
       store: MemoryTokenStore()..token = 'saved-session',
       respond: (_) async => jsonResponse({'user': testAccount}),
     );
     addTearDown(controller.dispose);
     await controller.restoreSession();
-    await tester.pumpWidget(LifeOsApp(controller: controller));
+    await tester.pumpWidget(withMoney(LifeOsApp(controller: controller)));
     await tester.pumpAndSettle();
-    expect(find.byType(NavigationDestination), findsNWidgets(5));
-    for (final label in ['Today', 'Money', 'Notes', 'Habits', 'More']) {
-      expect(
-        find.descendant(
-          of: find.byType(NavigationBar),
-          matching: find.text(label),
-        ),
-        findsOneWidget,
-      );
+    for (final label in navLabels) {
+      expect(find.byKey(Key('nav_${label.toLowerCase()}')), findsOneWidget);
+      expect(find.bySemanticsLabel(label), findsWidgets);
     }
     expect(find.byKey(const Key('today_hero')), findsOneWidget);
     for (final entry in {
-      1: 'Overview',
+      1: 'SpendSense',
       2: 'Notes & reminders',
       3: 'Daily routines',
       4: 'Appearance',
@@ -64,7 +68,7 @@ void main() {
     expect(find.text('Workout tracker'), findsOneWidget);
   });
 
-  testWidgets('creates and edits a note through the shared authenticated API', (
+  lifeTest('creates and edits a note through the shared authenticated API', (
     tester,
   ) async {
     final fixture = WorkspaceFixture();
@@ -75,7 +79,7 @@ void main() {
     );
     addTearDown(controller.dispose);
     await controller.restoreSession();
-    await tester.pumpWidget(LifeOsApp(controller: controller));
+    await tester.pumpWidget(withMoney(LifeOsApp(controller: controller)));
     await tester.pumpAndSettle();
     await openSpace(tester, 2);
     await tester.tap(find.text('New note'));
@@ -100,7 +104,7 @@ void main() {
     expect(fixture.data['notes']!.length, 1);
   });
 
-  testWidgets('creates a routine and persists reversible daily check-ins', (
+  lifeTest('creates a routine and persists reversible daily check-ins', (
     tester,
   ) async {
     final fixture = WorkspaceFixture();
@@ -111,7 +115,7 @@ void main() {
     );
     addTearDown(controller.dispose);
     await controller.restoreSession();
-    await tester.pumpWidget(LifeOsApp(controller: controller));
+    await tester.pumpWidget(withMoney(LifeOsApp(controller: controller)));
     await tester.pumpAndSettle();
     await openSpace(tester, 3);
     await tester.tap(find.text('Add routine'));
@@ -133,28 +137,21 @@ void main() {
     expect(fixture.data['routines']!.first['completedDates'], isEmpty);
   });
 
-  testWidgets('logs a workout and adds an exact payment through /api/money', (
+  lifeTest('logs a workout; Today\'s Payment opens Money and saves there', (
     tester,
   ) async {
     final fixture = WorkspaceFixture();
-    final moneyCalls = <http.Request>[];
     final controller = makeController(
       store: MemoryTokenStore()..token = 'saved-session',
       respond: (_) async => jsonResponse({'user': testAccount}),
       workspaceRespond: fixture.respond,
-      moneyRespond: (request) async {
-        moneyCalls.add(request);
-        if (request.method == 'POST' && request.url.path == '/api/money/txns') {
-          return jsonResponse({
-            'txn': {'id': 't1', ...jsonDecode(request.body) as Map},
-          }, 201);
-        }
-        return emptyMoney(request);
-      },
     );
     addTearDown(controller.dispose);
     await controller.restoreSession();
-    await tester.pumpWidget(LifeOsApp(controller: controller));
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 2.6;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(withMoney(LifeOsApp(controller: controller)));
     await tester.pumpAndSettle();
     await openWorkouts(tester);
     await tester.tap(find.text('Log workout'));
@@ -162,27 +159,33 @@ void main() {
     await tester.tap(find.text('A walk'));
     await save(tester);
     expect(fixture.data['workouts']!.first['duration'], 20);
-    await openSpace(tester, 1);
-    await tester.tap(find.byKey(const Key('money_add')));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const Key('txn_amount')), '25.05');
-    await tester.enterText(find.byKey(const Key('txn_title')), 'Lunch');
-    await tester.ensureVisible(find.byKey(const Key('txn_save')));
-    await tester.tap(find.byKey(const Key('txn_save')));
-    await tester.pumpAndSettle();
-    final post = moneyCalls.firstWhere(
-      (request) =>
-          request.method == 'POST' && request.url.path == '/api/money/txns',
+
+    await openSpace(tester, 0);
+    await tester.ensureVisible(find.text('Payment'));
+    await tester.tap(find.text('Payment'));
+    await settle(tester, rounds: 14);
+    expect(find.byKey(const Key('money_nav')), findsOneWidget);
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Amount'),
+      '25.05',
     );
-    final body = jsonDecode(post.body) as Map<String, dynamic>;
-    expect(body['amountMinor'], 2505);
-    expect(body['amountMinor'], isA<int>());
-    expect(body['direction'], 'debit');
-    expect(body['title'], 'Lunch');
-    expect(post.headers['Authorization'], 'Bearer saved-session');
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Paid to / description'),
+      'Lunch',
+    );
+    await tester.ensureVisible(find.text('Save'));
+    await tester.tap(find.text('Save'));
+    await settle(tester, rounds: 14);
+    final rows = await io(
+      tester,
+      () => moneyEnv.db.select(moneyEnv.db.transactions).get(),
+    );
+    expect(rows, hasLength(1));
+    expect(rows.single.amountPaise, 2505);
+    expect(ss.Money.format(rows.single.amountPaise), contains('25.05'));
   });
 
-  testWidgets('failed saves retain the draft and never claim success', (
+  lifeTest('failed saves retain the draft and never claim success', (
     tester,
   ) async {
     final fixture = WorkspaceFixture();
@@ -193,7 +196,7 @@ void main() {
     );
     addTearDown(controller.dispose);
     await controller.restoreSession();
-    await tester.pumpWidget(LifeOsApp(controller: controller));
+    await tester.pumpWidget(withMoney(LifeOsApp(controller: controller)));
     await tester.pumpAndSettle();
     await openSpace(tester, 2);
     await tester.tap(find.text('New note'));
@@ -209,7 +212,7 @@ void main() {
     expect(fixture.data['notes'], isEmpty);
   });
 
-  testWidgets(
+  lifeTest(
     'logout errors remain visible and successful logout returns to login',
     (tester) async {
       var failLogout = true;
@@ -226,7 +229,7 @@ void main() {
       );
       addTearDown(controller.dispose);
       await controller.restoreSession();
-      await tester.pumpWidget(LifeOsApp(controller: controller));
+      await tester.pumpWidget(withMoney(LifeOsApp(controller: controller)));
       await tester.pumpAndSettle();
       await openSpace(tester, 4);
       await tester.ensureVisible(find.byKey(const Key('more_sign_out')));
@@ -238,12 +241,12 @@ void main() {
       await tester.tap(find.byKey(const Key('more_sign_out')));
       await tester.pumpAndSettle();
       expect(find.text('Welcome back.'), findsOneWidget);
-      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.byKey(const Key('main_nav')), findsNothing);
       expect(tokenStore.token, isNull);
     },
   );
 
-  testWidgets('expired sessions close the editor and return to login', (
+  lifeTest('expired sessions close the editor and return to login', (
     tester,
   ) async {
     final fixture = WorkspaceFixture();
@@ -259,7 +262,7 @@ void main() {
     );
     addTearDown(controller.dispose);
     await controller.restoreSession();
-    await tester.pumpWidget(LifeOsApp(controller: controller));
+    await tester.pumpWidget(withMoney(LifeOsApp(controller: controller)));
     await tester.pumpAndSettle();
     await openSpace(tester, 2);
     await tester.tap(find.text('New note'));
@@ -273,7 +276,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('all entry editors fit a narrow phone with enlarged text', (
+  lifeTest('all entry editors fit a narrow phone with enlarged text', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(280, 640);
@@ -288,7 +291,7 @@ void main() {
     );
     addTearDown(controller.dispose);
     await controller.restoreSession();
-    await tester.pumpWidget(LifeOsApp(controller: controller));
+    await tester.pumpWidget(withMoney(LifeOsApp(controller: controller)));
     await tester.pumpAndSettle();
     for (final entry in [
       (2, 'New note'),
@@ -319,7 +322,7 @@ void main() {
     const Size(844, 390),
     const Size(1024, 768),
   ]) {
-    testWidgets('spaces fit $size with enlarged text', (tester) async {
+    lifeTest('spaces fit $size with enlarged text', (tester) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       tester.platformDispatcher.textScaleFactorTestValue = 2;
@@ -332,18 +335,22 @@ void main() {
       );
       addTearDown(controller.dispose);
       await controller.restoreSession();
-      await tester.pumpWidget(LifeOsApp(controller: controller));
+      await tester.pumpWidget(withMoney(LifeOsApp(controller: controller)));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       for (var index = 1; index < 5; index++) {
         await openSpace(tester, index);
-        expect(tester.takeException(), isNull);
+        final e = tester.takeException();
+        if (e != null) debugPrint('OVERFLOW at space $index: $e');
+        expect(e, isNull);
       }
       await openSpace(tester, 1);
-      for (final tab in ['Transactions', 'Khata', 'Accounts', 'Trips']) {
-        await tester.tap(find.byKey(Key('money_tab_$tab')));
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull);
+      for (final tab in ['payments', 'accounts', 'khata', 'insights', 'home']) {
+        await tester.tap(find.byKey(Key('money_nav_$tab')));
+        await settle(tester, rounds: 8);
+        final e = tester.takeException();
+        if (e != null) debugPrint('OVERFLOW at $tab: $e');
+        expect(e, isNull);
       }
     });
   }

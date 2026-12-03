@@ -1,11 +1,19 @@
 import 'dart:convert';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lifeos_mobile/main.dart' show configureMoney;
+import 'package:lifeos_mobile/spendsense/providers.dart';
+import 'package:lifeos_mobile/widgets/motion.dart';
+import 'package:lifeos_mobile/spendsense/services/drive_backup.dart';
+import 'package:lifeos_mobile/spendsense/services/ocr_service.dart';
+import '../spendsense/widget/helpers.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:lifeos_mobile/auth/auth_api.dart';
 import 'package:lifeos_mobile/auth/auth_controller.dart';
 import 'package:lifeos_mobile/auth/google_identity.dart';
 import 'package:lifeos_mobile/auth/token_store.dart';
-import 'package:lifeos_mobile/money/capture/capture_bridge.dart';
 
 const testAccount = {
   'id': 'user-1',
@@ -47,69 +55,6 @@ class FakeGoogleIdentity implements GoogleIdentity {
   Future<void> signOut() async {}
 }
 
-/// In-memory stand-in for the native capture layer (queue, inbox, status).
-class FakeCaptureBridge extends CaptureBridge {
-  final List<CapturedEvent> queue = [];
-  final List<CapturedEvent> inbox = [];
-  final List<String> acked = [];
-  final List<String> sharedImages = [];
-  CaptureStatus current = const CaptureStatus(supported: true);
-  bool smsGrant = true;
-  int enableSmsCalls = 0;
-  String? configuredUser;
-
-  @override
-  bool get platformSupported => true;
-  @override
-  Future<bool> takeReviewRequest() async => false;
-  @override
-  void listen({
-    void Function()? onEvents,
-    void Function()? onSharedImages,
-    void Function()? onReview,
-  }) {}
-  @override
-  Future<void> configure({
-    required String baseUrl,
-    String? userId,
-    String? token,
-  }) async => configuredUser = userId;
-  @override
-  Future<CaptureStatus> status() async => current;
-  @override
-  Future<bool> enableSms() async {
-    enableSmsCalls++;
-    if (smsGrant) {
-      current = CaptureStatus(
-        supported: true,
-        smsEnabled: true,
-        smsPermission: true,
-        pending: queue.length,
-      );
-    }
-    return smsGrant;
-  }
-
-  @override
-  Future<List<CapturedEvent>> peekEvents({int limit = 200}) async =>
-      queue.take(limit).toList();
-  @override
-  Future<void> ack(List<String> ids) async {
-    acked.addAll(ids);
-    queue.removeWhere((event) => ids.contains(event.id));
-  }
-
-  @override
-  Future<List<CapturedEvent>> readSmsInbox({required DateTime since}) async =>
-      inbox.where((event) => event.timestamp.isAfter(since)).toList();
-  @override
-  Future<List<String>> takeSharedImages() async {
-    final out = List<String>.from(sharedImages);
-    sharedImages.clear();
-    return out;
-  }
-}
-
 http.Response jsonResponse(Map<String, dynamic> body, [int status = 200]) =>
     http.Response(
       jsonEncode(body),
@@ -145,7 +90,6 @@ AuthController makeController({
   Future<http.Response> Function(http.Request)? aiRespond,
   MemoryTokenStore? store,
   FakeGoogleIdentity? google,
-  CaptureBridge? capture,
 }) => AuthController(
   api: AuthApi(
     baseUrl: 'http://localhost:4000/api',
@@ -174,5 +118,61 @@ AuthController makeController({
   ),
   tokenStore: store ?? MemoryTokenStore(),
   google: google ?? FakeGoogleIdentity(),
-  capture: capture ?? FakeCaptureBridge(),
 );
+
+/// LifeOS with its Money space (SpendSense) on an in-memory database and
+/// fake phone / Google layers. Call [endMoney] at the end of the test.
+Widget withMoney(Widget app) {
+  final env = newEnv();
+  _moneyEnv = env;
+  AuroraBackground.animate = false;
+  configureMoney();
+  return ProviderScope(
+    overrides: [
+      dbProvider.overrideWithValue(env.db),
+      nativeBridgeProvider.overrideWithValue(env.bridge),
+      ocrServiceProvider.overrideWithValue(FakeOcrService(const [])),
+      driveAuthProvider.overrideWithValue(env.driveAuth),
+      deviceAuthProvider.overrideWithValue(env.deviceAuth),
+      secretStoreProvider.overrideWithValue(env.secrets),
+      driveBackupProvider.overrideWithValue(
+        DriveBackupService(
+          env.db,
+          DriveAppDataClient(env.driveAuth, env.drive.client),
+          env.secrets,
+          kdfIterations: 1000,
+        ),
+      ),
+    ],
+    child: app,
+  );
+}
+
+TestEnv? _moneyEnv;
+TestEnv get moneyEnv => _moneyEnv!;
+
+/// Unmounts the app and closes the Money database (drift needs real time).
+Future<void> endMoney(WidgetTester tester) async {
+  final env = _moneyEnv;
+  if (env != null) await disposeEnv(tester, env);
+  _moneyEnv = null;
+}
+
+/// testWidgets that always closes the Money database at the end.
+void lifeTest(String description, WidgetTesterCallback body, {bool? skip}) =>
+    testWidgets(description, (tester) async {
+      await body(tester);
+      await endMoney(tester);
+    }, skip: skip);
+
+/// First Money visit shows SpendSense's Google sign-in; skip it.
+Future<void> skipMoneyWelcome(WidgetTester tester) async {
+  if (find.text('Welcome to SpendSense').evaluate().isEmpty) return;
+  await tester.scrollUntilVisible(
+    find.text('Skip for now'),
+    200,
+    scrollable: find.byType(Scrollable).last,
+  );
+  await tester.tap(find.text('Skip for now'));
+  await settle(tester, rounds: 10);
+}

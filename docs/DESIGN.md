@@ -1,4 +1,29 @@
-# LifeOS look — "Midnight + mint"
+# LifeOS look
+
+## Mobile 0.3.0: "Neon glass"
+
+The Android app moved to a bolder, Gen Z look; the website still uses "Midnight + mint" below.
+Tokens: `apps/mobile/lib/theme/tokens.dart`. No violet.
+
+| token | dark | light |
+|---|---|---|
+| bg | `#07080D` | `#F4F5EE` |
+| surface (cards) | `#14161F` at 85% + white 12% hairline | white 90% + `#E2E5D8` |
+| text / muted | `#F4F6FB` / `#9CA3B8` | `#0B0D12` / `#555C6B` |
+| primary (electric lime) | `#C6F135` on ink `#0B0F02` | `#4D7C0F` on white |
+| accent (hot rose) / info (cyan) | `#FF4D7D` / `#22D3EE` | `#D61F69` / `#0E7490` |
+
+- Type: headings **Plus Jakarta Sans** 800, tight tracking (−1.2 at 28 px+); body Manrope.
+  The greeting name is a lime → cyan → rose gradient.
+- Ground: a slowly drifting aurora (lime, cyan, rose blobs; 24 s loop, one painter in a
+  RepaintBoundary; still frame under reduced motion).
+- Nav: a floating frosted pill. The selected item grows into a glowing pill with its label;
+  inside Money it morphs into SpendSense's five sections plus a back arrow.
+- Motion: screens enter once with a 55 ms stagger (rise 18 px + fade, 460 ms); exits are
+  faster (280 ms); every tappable card springs to 96% while pressed; nothing moves on scroll.
+- Money (SpendSense screens) uses the same palette through `AppTheme.palette`.
+
+## Website: "Midnight + mint"
 
 One design language for the website and the Flutter app. Modern, calm, a little playful.
 It must not copy SpendSense (no glassmorphism purple gradient, no Plus Jakarta Sans, no "Chillar").

@@ -1,15 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../auth/auth_controller.dart';
-import '../money/api/money_api.dart';
-import '../money/capture/capture_pipeline.dart';
-import '../money/capture/capture_screen.dart';
-import '../money/capture/screenshot_import.dart';
-import '../money/ui/lists_screens.dart';
-import '../money/ui/money_space.dart';
-import '../money/ui/money_store.dart';
-import '../money/ui/txn_sheets.dart';
+import '../money/money_space.dart';
+import '../spendsense/core/format.dart' show startOfMonth;
+import '../spendsense/providers.dart';
 import '../theme/theme_controller.dart';
 import '../theme/tokens.dart';
+import '../widgets/glass_nav.dart';
+import '../widgets/motion.dart';
 import '../widgets/ui.dart';
 import '../workspaces/habits_space.dart';
 import '../workspaces/notes_space.dart';
@@ -21,6 +20,40 @@ import 'delete_account_dialog.dart';
 import 'more_space.dart';
 
 const navLabels = ['Today', 'Money', 'Notes', 'Habits', 'More'];
+const moneyTab = 1;
+
+const _lifeItems = [
+  NavItem(
+    Icons.wb_sunny_outlined,
+    Icons.wb_sunny_rounded,
+    'Today',
+    LifeColors.today,
+  ),
+  NavItem(
+    Icons.account_balance_wallet_outlined,
+    Icons.account_balance_wallet_rounded,
+    'Money',
+    LifeColors.money,
+  ),
+  NavItem(
+    Icons.edit_note_outlined,
+    Icons.edit_note_rounded,
+    'Notes',
+    LifeColors.notes,
+  ),
+  NavItem(
+    Icons.favorite_border_rounded,
+    Icons.favorite_rounded,
+    'Habits',
+    LifeColors.workouts,
+  ),
+  NavItem(
+    Icons.grid_view_outlined,
+    Icons.grid_view_rounded,
+    'More',
+    LifeColors.routines,
+  ),
+];
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.controller, this.theme});
@@ -32,11 +65,15 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   late final WorkspaceController _store;
-  late final MoneyStore _money;
-  late final CapturePipeline _pipeline;
   late final ThemeController _theme =
       widget.theme ?? ThemeController(MemoryPreferenceStore());
+  final _moneyNav = MoneyNav();
+  final _moneyVisible = ValueNotifier<bool>(false);
   int _selected = 0;
+
+  /// The LifeOS tab to go back to from Money.
+  int _lastLife = 0;
+  bool _moneyStarted = false;
   int _habitsTab = 0;
   bool _aiAvailable = false;
 
@@ -47,21 +84,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     super.initState();
     _store = WorkspaceController(auth);
     _store.load();
-    final api = MoneyApi.of(auth);
-    _money = MoneyStore(api);
-    _pipeline = CapturePipeline(bridge: auth.capture, api: api);
     WidgetsBinding.instance.addObserver(this);
     _loadAiStatus();
-    auth.capture.listen(
-      onEvents: _drainCapture,
-      onSharedImages: _openSharedImages,
-      onReview: _openReview,
-    );
-    _drainCapture();
-    _openSharedImages();
-    auth.capture.takeReviewRequest().then((requested) {
-      if (requested && mounted) _openReview();
-    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _claimBack());
+  }
+
+  /// Home always handles Android back itself ([_back]). Flutter skips this
+  /// signal when Home appears before the app is fully started (and the Money
+  /// space must not turn it off), so say it explicitly.
+  void _claimBack() {
+    if (mounted) SystemNavigator.setFrameworkHandlesBack(true);
   }
 
   Future<void> _loadAiStatus() async {
@@ -78,49 +110,29 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _drainCapture() async {
-    if (!mounted || auth.account == null || auth.busy) return;
-    try {
-      final run = await _pipeline.drain();
-      if (mounted && run.sent > 0) _money.changed();
-    } catch (_) {
-      // Everything stays queued on the phone; the next start retries.
-    }
+  void _select(int index) {
+    _claimBack();
+    if (index == _selected) return;
+    HapticFeedback.selectionClick();
+    setState(() {
+      if (index != moneyTab) _lastLife = index;
+      _selected = index;
+      if (index == moneyTab) _moneyStarted = true;
+    });
+    _moneyVisible.value = index == moneyTab;
   }
 
-  Future<void> _openSharedImages() async {
-    final paths = await auth.capture.takeSharedImages();
-    if (paths.isEmpty || !mounted) return;
-    setState(() => _selected = 1);
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => ScreenshotImportScreen(
-          api: _money.api,
-          paths: paths,
-          onSaved: _money.changed,
-        ),
-      ),
-    );
+  /// Opens Money and then one of its screens (from More / Today).
+  void _openMoney([String? route]) {
+    _select(moneyTab);
+    if (route == null) return;
+    // The Money router exists after its first frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _moneyNav.router?.push(route);
+      });
+    });
   }
-
-  void _openReview() {
-    if (!mounted) return;
-    setState(() => _selected = 1);
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute(builder: (_) => ReviewScreen(store: _money)));
-  }
-
-  void _openCapture() => Navigator.of(context).push(
-    MaterialPageRoute(
-      builder: (_) => CaptureScreen(
-        bridge: auth.capture,
-        pipeline: _pipeline,
-        api: _money.api,
-        onChanged: _money.changed,
-      ),
-    ),
-  );
 
   void _openAi() => Navigator.of(context).push(
     MaterialPageRoute(
@@ -146,18 +158,33 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _refresh();
-      _drainCapture();
-      _openSharedImages();
+      _claimBack();
     }
   }
 
   @override
   void dispose() {
     _store.dispose();
-    _money.dispose();
+    _moneyNav.dispose();
+    _moneyVisible.dispose();
     WidgetsBinding.instance.removeObserver(this);
-    auth.capture.listen();
+    // Back to the sign-in screen: let Android handle back again.
+    SystemNavigator.setFrameworkHandlesBack(false);
     super.dispose();
+  }
+
+  /// Back: close the open Money screen, then leave Money, then go to Today,
+  /// then leave the app.
+  void _back() {
+    if (_selected == moneyTab && _moneyNav.canPop) {
+      _moneyNav.pop();
+    } else if (_selected == moneyTab) {
+      _select(_lastLife);
+    } else if (_selected != 0) {
+      _select(0);
+    } else {
+      SystemNavigator.pop();
+    }
   }
 
   void _today(TodayAction action) {
@@ -169,15 +196,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       case TodayAction.workout:
         openEditor(context, _store, 'workouts');
       case TodayAction.payment:
-        showTxnForm(context, _money);
+        _openMoney('/txn/new');
       case TodayAction.ai:
         _openAi();
       case TodayAction.money:
-        setState(() => _selected = 1);
+        _openMoney();
       case TodayAction.notes:
-        setState(() => _selected = 2);
+        _select(2);
       case TodayAction.habits:
-        setState(() => _selected = 3);
+        _select(3);
     }
   }
 
@@ -219,16 +246,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _ => null,
   };
 
-  Widget _page() {
+  Widget _lifePage() {
     final account = auth.account!;
-    if (_selected == 1) {
-      return MoneySpace(
-        key: const ValueKey('money'),
-        store: _money,
-        workspace: _store,
-        onOpenCapture: _openCapture,
-      );
-    }
     final content = _selected == 4
         ? MoreSpace(
             account: account,
@@ -236,7 +255,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             aiAvailable: _aiAvailable,
             busy: auth.busy,
             onOpenAi: _openAi,
-            onOpenCapture: _openCapture,
+            onOpenMoney: _openMoney,
             onSignOut: auth.logout,
             onDeleteAccount: _deleteAccount,
           )
@@ -254,14 +273,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         : switch (_selected) {
             0 => AnimatedBuilder(
               animation: _theme,
-              builder: (context, _) => TodaySpace(
-                store: _store,
-                money: _money,
-                name: account.name,
-                onAction: _today,
-                aiAvailable: _aiAvailable,
-                lumiEnabled: _theme.lumiEnabled,
-                avatarPair: _theme.avatarPair,
+              builder: (context, _) => Consumer(
+                builder: (context, ref, _) => TodaySpace(
+                  store: _store,
+                  money: _moneySnapshot(ref),
+                  name: account.name,
+                  onAction: _today,
+                  aiAvailable: _aiAvailable,
+                  lumiEnabled: _theme.lumiEnabled,
+                  avatarPair: _theme.avatarPair,
+                ),
               ),
             ),
             2 => NotesSpace(store: _store),
@@ -273,7 +294,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           };
     return SingleChildScrollView(
       key: ValueKey('page-$_selected'),
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 110),
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 120),
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 850),
@@ -302,87 +323,164 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final c = context.lc;
-    return Scaffold(
-      floatingActionButton: _fab(),
-      bottomNavigationBar: NavigationBar(
-        key: const Key('main_nav'),
-        selectedIndex: _selected,
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-        onDestinationSelected: auth.busy
-            ? null
-            : (index) => setState(() => _selected = index),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.wb_sunny_outlined),
-            selectedIcon: Icon(Icons.wb_sunny),
-            label: 'Today',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.account_balance_wallet_outlined),
-            selectedIcon: Icon(Icons.account_balance_wallet),
-            label: 'Money',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.edit_note_outlined),
-            selectedIcon: Icon(Icons.edit_note),
-            label: 'Notes',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.favorite_border),
-            selectedIcon: Icon(Icons.favorite),
-            label: 'Habits',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.menu),
-            selectedIcon: Icon(Icons.menu_open),
-            label: 'More',
-          ),
-        ],
-      ),
-      body: DecoratedBox(
-        decoration: BoxDecoration(
-          color: c.bg,
-          gradient: RadialGradient(
-            center: const Alignment(-1, -1),
-            radius: 1.2,
-            colors: [
-              c.primary.withValues(alpha: .06),
-              c.bg.withValues(alpha: 0),
-            ],
+  /// This month's spending from the Money space, for Today.
+  MoneySnapshot? _moneySnapshot(WidgetRef ref) {
+    final month = ref.watch(monthDataProvider(startOfMonth(DateTime.now())));
+    final review = ref.watch(reviewCountProvider).valueOrNull ?? 0;
+    final data = month.valueOrNull;
+    if (data == null) return null;
+    return MoneySnapshot(
+      spentPaise: data.totals.expensePaise - data.totals.refundPaise,
+      reviewCount: review,
+    );
+  }
+
+  Widget _nav() => AnimatedBuilder(
+    animation: _moneyNav,
+    builder: (context, _) {
+      final inMoney = _selected == moneyTab && _moneyNav.ready;
+      final reduce = context.reduceMotion;
+      return AnimatedSwitcher(
+        duration: reduce ? Duration.zero : Motion.enter,
+        reverseDuration: reduce ? Duration.zero : Motion.exit,
+        switchInCurve: Curves.easeOutBack,
+        transitionBuilder: (child, a) => FadeTransition(
+          opacity: a,
+          child: ScaleTransition(
+            scale: Tween(begin: .92, end: 1.0).animate(a),
+            child: child,
           ),
         ),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: RadialGradient(
-              center: const Alignment(1, 1),
-              radius: 1.2,
-              colors: [
-                c.info.withValues(alpha: .05),
-                c.bg.withValues(alpha: 0),
-              ],
-            ),
-          ),
-          child: SafeArea(
-            bottom: false,
-            child: Column(
-              children: [
-                if (auth.busy) const LinearProgressIndicator(minHeight: 3),
-                Expanded(
-                  child: AnimatedBuilder(
-                    animation: Listenable.merge([_store, auth]),
-                    builder: (context, _) => AnimatedSwitcher(
-                      duration: context.reduceMotion
-                          ? Duration.zero
-                          : const Duration(milliseconds: 200),
-                      child: _page(),
+        child: inMoney
+            ? GlassNavBar(
+                key: const Key('money_nav'),
+                keyPrefix: 'money_nav',
+                items: [
+                  for (final s in MoneyNav.sections)
+                    NavItem(s.$1, s.$2, s.$3, LifeColors.money),
+                ],
+                selected: _moneyNav.index,
+                onTap: (i) {
+                  HapticFeedback.selectionClick();
+                  _moneyNav.go(i);
+                },
+                leading: Tooltip(
+                  message: 'Back to LifeOS',
+                  child: Semantics(
+                    button: true,
+                    label: 'Back to LifeOS',
+                    excludeSemantics: true,
+                    child: Pressable(
+                      child: IconButton(
+                        key: const Key('money_exit'),
+                        onPressed: () => _select(_lastLife),
+                        icon: Icon(
+                          Icons.arrow_back_rounded,
+                          color: context.lc.text,
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ],
-            ),
+              )
+            : GlassNavBar(
+                key: const Key('main_nav'),
+                items: _lifeItems,
+                selected: _selected,
+                onTap: auth.busy ? null : _select,
+              ),
+      );
+    },
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final reduce = context.reduceMotion;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final navSpace = GlassNavBar.height + 16 + bottomInset;
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _back();
+      },
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        extendBody: true,
+        floatingActionButton: _selected == moneyTab
+            ? null
+            : Padding(
+                padding: EdgeInsets.only(bottom: GlassNavBar.height),
+                child: _fab(),
+              ),
+        bottomNavigationBar: Padding(
+          padding: EdgeInsets.fromLTRB(14, 0, 14, 10 + bottomInset),
+          child: _nav(),
+        ),
+        body: AuroraBackground(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              // LifeOS spaces.
+              Offstage(
+                offstage: _selected == moneyTab,
+                child: TickerMode(
+                  enabled: _selected != moneyTab,
+                  child: SafeArea(
+                    bottom: false,
+                    child: Column(
+                      children: [
+                        if (auth.busy)
+                          const LinearProgressIndicator(minHeight: 3),
+                        Expanded(
+                          child: AnimatedBuilder(
+                            animation: Listenable.merge([_store, auth]),
+                            builder: (context, _) => AnimatedSwitcher(
+                              duration: reduce ? Duration.zero : Motion.enter,
+                              reverseDuration: reduce
+                                  ? Duration.zero
+                                  : Motion.exit,
+                              transitionBuilder: (child, a) => FadeTransition(
+                                opacity: a,
+                                child: ScaleTransition(
+                                  scale: Tween(begin: .97, end: 1.0).animate(a),
+                                  child: child,
+                                ),
+                              ),
+                              child: _selected == moneyTab
+                                  ? const SizedBox.shrink()
+                                  : _lifePage(),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              // Money (SpendSense), started on first visit and kept alive.
+              if (_moneyStarted)
+                Offstage(
+                  offstage: _selected != moneyTab,
+                  child: TickerMode(
+                    enabled: _selected == moneyTab,
+                    child: Padding(
+                      padding: EdgeInsets.only(bottom: navSpace),
+                      child: MediaQuery.removePadding(
+                        context: context,
+                        removeBottom: true,
+                        child: AnimatedBuilder(
+                          animation: _theme,
+                          builder: (context, _) => MoneySpace(
+                            nav: _moneyNav,
+                            visible: _moneyVisible,
+                            themeMode: _theme.mode,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
         ),
       ),

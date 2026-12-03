@@ -1,11 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Nothing is backed up by Android: money data goes only to the user's own
+     encrypted Google Drive backup (opt-in). -->
 <data-extraction-rules>
     <cloud-backup>
-        <exclude domain="sharedpref" path="notification_tracking.xml" />
-        <exclude domain="sharedpref" path="notification_tracking_health.xml" />
+        <exclude domain="root" />
+        <exclude domain="file" />
+        <exclude domain="database" />
+        <exclude domain="sharedpref" />
+        <exclude domain="external" />
     </cloud-backup>
     <device-transfer>
-        <exclude domain="sharedpref" path="notification_tracking.xml" />
-        <exclude domain="sharedpref" path="notification_tracking_health.xml" />
+        <exclude domain="root" />
+        <exclude domain="file" />
+        <exclude domain="database" />
+        <exclude domain="sharedpref" />
+        <exclude domain="external" />
     </device-transfer>
 </data-extraction-rules>

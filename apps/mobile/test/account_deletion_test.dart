@@ -17,21 +17,6 @@ class TrackingGoogleIdentity extends FakeGoogleIdentity {
   }
 }
 
-class TrackingNotificationBridge extends FakeCaptureBridge {
-  final configurations = <Map<String, String?>>[];
-  bool failClear = false;
-
-  @override
-  Future<void> configure({
-    required String baseUrl,
-    String? userId,
-    String? token,
-  }) async {
-    configurations.add({'userId': userId, 'token': token});
-    if (userId == null && failClear) throw StateError('Cleanup unavailable');
-  }
-}
-
 class FailingDeleteTokenStore extends MemoryTokenStore {
   @override
   Future<void> delete() async {
@@ -44,7 +29,7 @@ Finder deletionField(String label) => find.byWidgetPredicate(
 );
 
 Future<void> openDeletion(WidgetTester tester) async {
-  await tester.tap(find.text('More'));
+  await tester.tap(find.byKey(const Key('nav_more')));
   await tester.pumpAndSettle();
   await tester.scrollUntilVisible(
     find.byKey(const Key('more_delete')),
@@ -57,16 +42,14 @@ Future<void> openDeletion(WidgetTester tester) async {
 
 void main() {
   test(
-    'deletion clears the session, notification queue and Google picker after server success',
+    'deletion clears the session and Google picker after server success',
     () async {
       final store = MemoryTokenStore()..token = 'saved-session';
       final google = TrackingGoogleIdentity();
-      final notifications = TrackingNotificationBridge();
       var deletions = 0;
       final controller = makeController(
         store: store,
         google: google,
-        capture: notifications,
         respond: (request) async {
           if (request.method == 'DELETE') {
             deletions++;
@@ -78,7 +61,6 @@ void main() {
               'password': 'account-password',
             });
             expect(store.token, 'saved-session');
-            expect(notifications.configurations.last['userId'], 'user-1');
             return jsonResponse({}, 204);
           }
           return jsonResponse({'user': testAccount});
@@ -91,10 +73,6 @@ void main() {
       expect(controller.account, isNull);
       expect(controller.error, isNull);
       expect(store.token, isNull);
-      expect(notifications.configurations.last, {
-        'userId': null,
-        'token': null,
-      });
       expect(google.signOutCalls, 1);
       expect(google.signInCalls, 0);
       await expectLater(
@@ -104,36 +82,30 @@ void main() {
     },
   );
 
-  test(
-    'server failures leave the local account and notifications intact',
-    () async {
-      final store = MemoryTokenStore()..token = 'saved-session';
-      final google = TrackingGoogleIdentity();
-      final notifications = TrackingNotificationBridge();
-      final controller = makeController(
-        store: store,
-        google: google,
-        capture: notifications,
-        respond: (request) async => request.method == 'DELETE'
-            ? jsonResponse({
-                'message': 'Incorrect password. Your account was not deleted.',
-              }, 401)
-            : jsonResponse({'user': testAccount}),
-      );
-      addTearDown(controller.dispose);
-      await controller.restoreSession();
-      await controller.deleteAccount(password: 'wrong-password');
-      expect(controller.account?.id, 'user-1');
-      expect(store.token, 'saved-session');
-      expect(notifications.configurations.length, 1);
-      expect(google.signOutCalls, 0);
-      expect(
-        controller.error,
-        'Incorrect password. Your account was not deleted.',
-      );
-      expect(controller.busy, isFalse);
-    },
-  );
+  test('server failures leave the local account intact', () async {
+    final store = MemoryTokenStore()..token = 'saved-session';
+    final google = TrackingGoogleIdentity();
+    final controller = makeController(
+      store: store,
+      google: google,
+      respond: (request) async => request.method == 'DELETE'
+          ? jsonResponse({
+              'message': 'Incorrect password. Your account was not deleted.',
+            }, 401)
+          : jsonResponse({'user': testAccount}),
+    );
+    addTearDown(controller.dispose);
+    await controller.restoreSession();
+    await controller.deleteAccount(password: 'wrong-password');
+    expect(controller.account?.id, 'user-1');
+    expect(store.token, 'saved-session');
+    expect(google.signOutCalls, 0);
+    expect(
+      controller.error,
+      'Incorrect password. Your account was not deleted.',
+    );
+    expect(controller.busy, isFalse);
+  });
 
   test(
     'Google deletion requests a fresh Google identity instead of a password',
@@ -198,11 +170,9 @@ void main() {
     () async {
       final store = FailingDeleteTokenStore()..token = 'saved-session';
       final google = TrackingGoogleIdentity();
-      final notifications = TrackingNotificationBridge()..failClear = true;
       final controller = makeController(
         store: store,
         google: google,
-        capture: notifications,
         respond: (request) async => request.method == 'DELETE'
             ? jsonResponse({}, 204)
             : jsonResponse({'user': testAccount}),
@@ -253,7 +223,7 @@ void main() {
     expect(controller.account, isNull);
   });
 
-  testWidgets(
+  lifeTest(
     'the menu requires a password and typed confirmation before deleting',
     (tester) async {
       final store = MemoryTokenStore()..token = 'saved-session';
@@ -270,7 +240,7 @@ void main() {
       );
       addTearDown(controller.dispose);
       await controller.restoreSession();
-      await tester.pumpWidget(LifeOsApp(controller: controller));
+      await tester.pumpWidget(withMoney(LifeOsApp(controller: controller)));
       await tester.pumpAndSettle();
       await openDeletion(tester);
       final button = find.widgetWithText(FilledButton, 'Delete account');
@@ -295,7 +265,7 @@ void main() {
     },
   );
 
-  testWidgets('Cancel closes the deletion dialog without deleting', (
+  lifeTest('Cancel closes the deletion dialog without deleting', (
     tester,
   ) async {
     final requests = <http.Request>[];
@@ -308,7 +278,7 @@ void main() {
     );
     addTearDown(controller.dispose);
     await controller.restoreSession();
-    await tester.pumpWidget(LifeOsApp(controller: controller));
+    await tester.pumpWidget(withMoney(LifeOsApp(controller: controller)));
     await tester.pumpAndSettle();
     await openDeletion(tester);
     await tester.tap(find.text('Cancel'));
@@ -318,7 +288,7 @@ void main() {
     expect(find.byType(DeleteAccountDialog), findsNothing);
   });
 
-  testWidgets('Google accounts confirm with Google without a password field', (
+  lifeTest('Google accounts confirm with Google without a password field', (
     tester,
   ) async {
     final google = TrackingGoogleIdentity();
@@ -333,7 +303,7 @@ void main() {
     );
     addTearDown(controller.dispose);
     await controller.restoreSession();
-    await tester.pumpWidget(LifeOsApp(controller: controller));
+    await tester.pumpWidget(withMoney(LifeOsApp(controller: controller)));
     await tester.pumpAndSettle();
     await openDeletion(tester);
     expect(deletionField('Your password'), findsNothing);
@@ -350,7 +320,7 @@ void main() {
     expect(find.text('Welcome back.'), findsOneWidget);
   });
 
-  testWidgets('the deletion dialog fits a narrow screen with enlarged text', (
+  lifeTest('the deletion dialog fits a narrow screen with enlarged text', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(280, 640);
@@ -365,7 +335,7 @@ void main() {
     );
     addTearDown(controller.dispose);
     await controller.restoreSession();
-    await tester.pumpWidget(LifeOsApp(controller: controller));
+    await tester.pumpWidget(withMoney(LifeOsApp(controller: controller)));
     await tester.pumpAndSettle();
     await openDeletion(tester);
     expect(find.byType(DeleteAccountDialog), findsOneWidget);
