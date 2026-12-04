@@ -129,7 +129,7 @@ class _GymSpaceState extends State<GymSpace> {
                             CountUp(
                               day,
                               textKey: const Key('gym_day_number'),
-                              style: display.copyWith(color: c.primary),
+                              style: display.copyWith(color: c.link),
                             ),
                           ],
                         ),
@@ -138,7 +138,7 @@ class _GymSpaceState extends State<GymSpace> {
                       Text(
                         'LVL ${xp.level} ${xp.title.toUpperCase()} · ${xp.into} / ${xp.span} XP',
                         key: const Key('gym_level'),
-                        style: t.labelMedium?.copyWith(color: c.primary),
+                        style: t.labelMedium?.copyWith(color: c.link),
                       ),
                       const SizedBox(height: 2),
                       SyncLine(gym: gym),
@@ -183,7 +183,7 @@ class _GymSpaceState extends State<GymSpace> {
                   key: const Key('gym_xp'),
                   style: t.labelLarge?.copyWith(
                     fontSize: 9,
-                    color: LifeColors.pixelGreen,
+                    color: c.ink(LifeColors.pixelGreen),
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -356,13 +356,16 @@ class _TabPill extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14),
             decoration: c.arcade
                 ? BoxDecoration(
-                    color: selected ? on : const Color(0xFF000000),
-                    boxShadow: selected ? LifeColors.pixelFrame(3) : null,
+                    // Light: white blocks in a black pixel edge.
+                    color: selected ? on : c.well,
+                    boxShadow: selected || !c.dark
+                        ? LifeColors.pixelFrame(3)
+                        : null,
                   )
                 : ShapeDecoration(
                     color: selected ? on : c.surface,
                     shape: selected
-                        ? const SkewBorder()
+                        ? SkewBorder(side: c.fillEdge)
                         : RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(4),
                             side: BorderSide(color: c.border),

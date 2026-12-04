@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-/// The three looks (docs/design/LOOKS.md). Beast Mode and Level Up are
-/// dark-only; Classic is the original light/dark "neon glass" look.
+/// The three looks (docs/design/LOOKS.md). Every look has a light and a dark
+/// version and follows the Light / Dark / System choice.
 enum Look {
   beast('beast', 'Beast Mode'),
   arcade('arcade', 'Level Up'),
@@ -10,8 +10,6 @@ enum Look {
   const Look(this.id, this.label);
   final String id;
   final String label;
-
-  bool get darkOnly => this != Look.classic;
 
   static Look fromId(String? id) => switch (id) {
     'arcade' => Look.arcade,
@@ -120,6 +118,45 @@ class LifeColors extends ThemeExtension<LifeColors> {
     look: Look.beast,
   );
 
+  /// Beast Mode light (LOOKS.md §1b): concrete, white, black ink; lime and
+  /// orange stay fills with black text.
+  static const beastLightTokens = LifeColors(
+    bg: Color(0xFFF2F2EC),
+    bgElevated: Color(0xFFFFFFFF),
+    surface: Color(0xFFFFFFFF),
+    border: Color(0xFFD6D6CC),
+    surface2: Color(0xFFE9E9E2),
+    text: Color(0xFF0B0B0B),
+    muted: Color(0xFF55554F),
+    primary: lime,
+    primaryInk: Color(0xFF0B0B0B),
+    accent: hotOrange,
+    info: Color(0xFF0B0B0B),
+    warn: Color(0xFF8A5A00),
+    danger: Color(0xFFC62828),
+    dark: false,
+    look: Look.beast,
+  );
+
+  /// Level Up light, "daylight arcade" (LOOKS.md §1b).
+  static const arcadeLightTokens = LifeColors(
+    bg: Color(0xFFF1ECFF),
+    bgElevated: Color(0xFFFFFFFF),
+    surface: Color(0xFFFFFFFF),
+    border: Color(0xFF000000),
+    surface2: Color(0xFFE4DCFF),
+    text: Color(0xFF1A1040),
+    muted: Color(0xFF4A3F7A),
+    primary: pixelPink,
+    primaryInk: Color(0xFF000000),
+    accent: pixelPink,
+    info: cyanInk,
+    warn: yellowInk,
+    danger: Color(0xFFC62828),
+    dark: false,
+    look: Look.arcade,
+  );
+
   /// Level Up: night purple, pixel yellow / pink / cyan / green.
   static const arcadeTokens = LifeColors(
     bg: Color(0xFF140C2B),
@@ -146,12 +183,68 @@ class LifeColors extends ThemeExtension<LifeColors> {
   static const pixelCyan = Color(0xFF5EF0FF);
   static const pixelGreen = Color(0xFF7DFF6B);
 
-  /// Tokens for a look and brightness (Beast / Level Up are dark-only).
-  static LifeColors of(Look look, Brightness brightness) => switch (look) {
-    Look.beast => beastTokens,
-    Look.arcade => arcadeTokens,
-    Look.classic => brightness == Brightness.dark ? darkTokens : lightTokens,
+  /// Darker inks for the loud accents as text on light grounds (§1b).
+  static const olive = Color(0xFF4A5C00);
+  static const hotInk = Color(0xFFB83200);
+  static const cyanInk = Color(0xFF006E7F);
+  static const greenInk = Color(0xFF1F6B12);
+  static const yellowInk = Color(0xFF7A5600);
+  static const pinkInk = Color(0xFFB0005A);
+
+  /// Tokens for a look and brightness.
+  static LifeColors of(Look look, Brightness brightness) {
+    final dark = brightness == Brightness.dark;
+    return switch (look) {
+      Look.beast => dark ? beastTokens : beastLightTokens,
+      Look.arcade => dark ? arcadeTokens : arcadeLightTokens,
+      Look.classic => dark ? darkTokens : lightTokens,
+    };
+  }
+
+  /// Beast Mode / Level Up in light mode.
+  bool get loudLight => !classic && !dark;
+
+  /// A loud accent used as text, an icon or a thin line: unchanged on dark
+  /// grounds and in Classic, the darker ink of §1b on light ones.
+  Color ink(Color color) {
+    if (classic || dark) return color;
+    final v = color.toARGB32();
+    if (v == lime.toARGB32()) return olive;
+    if (v == hotOrange.toARGB32()) return hotInk;
+    if (v == pixelCyan.toARGB32()) return cyanInk;
+    if (v == pixelGreen.toARGB32()) return greenInk;
+    if (v == pixelYellow.toARGB32()) return yellowInk;
+    if (v == pixelPink.toARGB32()) return pinkInk;
+    if (v == 0xFFF4F4F4 || v == 0xFFFFFFFF) return text;
+    return color;
+  }
+
+  /// Links, focus and the accent as text (Beast lime / olive, Level Up cyan).
+  Color get link => switch (look) {
+    Look.beast => ink(lime),
+    Look.arcade => info,
+    Look.classic => primary,
   };
+
+  /// Beast Mode light: the 2 px black outline that makes lime fills read on
+  /// a light ground (Go card, primary buttons, active tabs).
+  BorderSide get fillEdge => beast && !dark
+      ? const BorderSide(color: Color(0xFF0B0B0B), width: 2)
+      : BorderSide.none;
+
+  /// Inset ground (inputs, steppers): black in Level Up dark, white in light.
+  Color get well => arcade
+      ? (dark ? const Color(0xFF000000) : const Color(0xFFFFFFFF))
+      : surface2;
+
+  /// Level Up light headings: a hard pink pixel shadow (like the dark logo).
+  List<Shadow>? headingShadows(double size) {
+    if (!arcade || dark) return null;
+    // One pixel of the font (size / 8), in half-pixel steps: 1.5 px on
+    // small headings, about 3 px on the big ones.
+    final d = ((size / 8) * 2).round().clamp(3, 8) / 2;
+    return [Shadow(color: pixelPink, offset: Offset(d, d))];
+  }
 
   /// Hot accent: records, streaks, celebrations.
   Color get hot => switch (look) {
@@ -167,8 +260,9 @@ class LifeColors extends ThemeExtension<LifeColors> {
     Look.classic => primary,
   };
 
-  /// Heading colour (Level Up headings are yellow).
-  Color get heading => arcade ? pixelYellow : text;
+  /// Heading colour (Level Up headings are yellow; ink with a pink shadow
+  /// in light).
+  Color get heading => arcade && dark ? pixelYellow : text;
 
   /// Card corner radius per look.
   double get radius => switch (look) {
@@ -207,7 +301,12 @@ class LifeColors extends ThemeExtension<LifeColors> {
 
   /// Maps a Classic space accent to this look's palette, so screens can keep
   /// passing [LifeColors.gym] etc. and still match the look.
-  Color tone(Color color) {
+  Color tone(Color color) => _tone(color, dark);
+
+  /// [tone] for icons on the black tiles both loud looks keep in light mode.
+  Color toneOnBlack(Color color) => _tone(color, true);
+
+  Color _tone(Color color, bool dark) {
     if (classic) return color;
     final v = color.toARGB32();
     if (beast) {
@@ -220,7 +319,7 @@ class LifeColors extends ThemeExtension<LifeColors> {
       if (v == today.toARGB32() ||
           v == notes.toARGB32() ||
           v == routines.toARGB32()) {
-        return const Color(0xFFF4F4F4);
+        return dark ? const Color(0xFFF4F4F4) : const Color(0xFF0B0B0B);
       }
       return color;
     }

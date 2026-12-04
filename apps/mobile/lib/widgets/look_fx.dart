@@ -99,15 +99,28 @@ void celebrate(BuildContext context, String word) {
               LifeColors.pixelCyan,
               LifeColors.pixelGreen,
             ]
-          : const [LifeColors.lime, LifeColors.hotOrange, Color(0xFFFFFFFF)],
+          // Light: black squares instead of white ones, so they show.
+          : [
+              LifeColors.lime,
+              LifeColors.hotOrange,
+              c.dark ? const Color(0xFFFFFFFF) : const Color(0xFF0B0B0B),
+            ],
       pixel: c.arcade,
       wordStyle: TextStyle(
+        // The overlay has no Material: without this the word gets Flutter's
+        // yellow "missing text style" underline.
+        decoration: TextDecoration.none,
         fontFamily: c.displayFont,
         fontSize: c.arcade ? 13 : 26,
-        color: c.arcade ? LifeColors.pixelYellow : LifeColors.lime,
+        color: c.dark
+            ? (c.arcade ? LifeColors.pixelYellow : LifeColors.lime)
+            : c.text,
         shadows: c.arcade
-            ? const [Shadow(color: Color(0xFFFF2E88), offset: Offset(2, 2))]
-            : const [Shadow(color: Color(0x99000000), blurRadius: 10)],
+            ? const [Shadow(color: LifeColors.pixelPink, offset: Offset(2, 2))]
+            : c.dark
+            ? const [Shadow(color: Color(0x99000000), blurRadius: 10)]
+            // Beast light: black word with a hard lime shadow.
+            : const [Shadow(color: LifeColors.lime, offset: Offset(3, 3))],
       ),
       onDone: () => entry.remove(),
     ),
@@ -412,7 +425,9 @@ class _BeastMarqueeState extends State<BeastMarquee>
       foreground: Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.2
-        ..color = const Color(0xFF2A2A2A),
+        ..color = context.lc.dark
+            ? const Color(0xFF2A2A2A)
+            : const Color(0xFFD6D6CC),
     );
     final painter = TextPainter(
       text: TextSpan(text: BeastMarquee.words, style: style),
@@ -554,14 +569,20 @@ class _ArcadeStarsState extends State<ArcadeStars> {
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
     child: RepaintBoundary(
-      child: CustomPaint(painter: _StarPainter(_phase), size: Size.infinite),
+      child: CustomPaint(
+        painter: _StarPainter(_phase, light: !context.lc.dark),
+        size: Size.infinite,
+      ),
     ),
   );
 }
 
 class _StarPainter extends CustomPainter {
-  _StarPainter(this.phase) : super(repaint: phase);
+  _StarPainter(this.phase, {this.light = false}) : super(repaint: phase);
   final ValueNotifier<int> phase;
+
+  /// Light mode: small lavender (#C9BFFF) pixels instead of white ones.
+  final bool light;
   static final _stars = () {
     final r = math.Random(7);
     return [
@@ -570,8 +591,10 @@ class _StarPainter extends CustomPainter {
   }();
   @override
   void paint(Canvas canvas, Size size) {
-    final on = Paint()..color = const Color(0xCCFFFFFF);
-    final dim = Paint()..color = const Color(0x40FFFFFF);
+    final on = Paint()
+      ..color = light ? const Color(0xFFC9BFFF) : const Color(0xCCFFFFFF);
+    final dim = Paint()
+      ..color = light ? const Color(0x66C9BFFF) : const Color(0x40FFFFFF);
     for (final (x, y, group) in _stars) {
       canvas.drawRect(
         Rect.fromLTWH(
@@ -586,34 +609,41 @@ class _StarPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_StarPainter old) => false;
+  bool shouldRepaint(_StarPainter old) => old.light != light;
 }
 
 /// Level Up: faint CRT scanlines over everything (static, never repaints).
 class Scanlines extends StatelessWidget {
   const Scanlines({super.key});
   @override
-  Widget build(BuildContext context) => const IgnorePointer(
+  Widget build(BuildContext context) => IgnorePointer(
     child: ExcludeSemantics(
       child: RepaintBoundary(
-        child: CustomPaint(painter: _ScanPainter(), size: Size.infinite),
+        child: CustomPaint(
+          painter: _ScanPainter(
+            // Light: rgba(26, 16, 64, .05) (LOOKS.md §1b).
+            context.lc.dark ? const Color(0x1A000000) : const Color(0x0D1A1040),
+          ),
+          size: Size.infinite,
+        ),
       ),
     ),
   );
 }
 
 class _ScanPainter extends CustomPainter {
-  const _ScanPainter();
+  const _ScanPainter(this.color);
+  final Color color;
   @override
   void paint(Canvas canvas, Size size) {
-    final p = Paint()..color = const Color(0x1A000000);
+    final p = Paint()..color = color;
     for (var y = 0.0; y < size.height; y += 4) {
       canvas.drawRect(Rect.fromLTWH(0, y, size.width, 2), p);
     }
   }
 
   @override
-  bool shouldRepaint(_ScanPainter old) => false;
+  bool shouldRepaint(_ScanPainter old) => old.color != color;
 }
 
 /// Level Up: the small pixel lifter (16 × 16) that hops in two steps.

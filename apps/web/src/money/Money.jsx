@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Download, Plus, Smartphone } from 'lucide-react';
 import { apiBase } from '../api.js';
-import { MoneyContext, useMoneyClient, useLoad } from './client.js';
+import { MoneyContext, useMoneyClient, useLoad, useSync } from './client.js';
 import { monthKey } from './format.js';
 import Overview from './Overview.jsx';
 import Transactions from './Transactions.jsx';
@@ -14,6 +14,7 @@ import Subscriptions from './Subscriptions.jsx';
 import Insights from './Insights.jsx';
 import Review from './Review.jsx';
 import Trips from './Trips.jsx';
+import { SyncBadge } from './SyncStatus.jsx';
 import './money.css';
 
 export const moneyTabs = [
@@ -32,6 +33,7 @@ function MoneyBody({ path, params, store, create }) {
   const [tab = '', detail] = path;
   const [adding, setAdding] = useState(create);
   const { data: overview } = useLoad(`/overview?month=${monthKey()}`);
+  const linked = Boolean(useSync()?.linked);
   const counts = {
     review: overview?.reviewCount,
     khata: overview?.leftCount,
@@ -45,6 +47,7 @@ function MoneyBody({ path, params, store, create }) {
           <span className="eyebrow">Money</span>
           <h1>Money</h1>
           <p>Spending, people, cards and trips in one place.</p>
+          <SyncBadge />
         </div>
         <div className="page-actions">
           <a
@@ -82,11 +85,13 @@ function MoneyBody({ path, params, store, create }) {
           </a>
         ))}
       </nav>
-      <p className="web-note">
-        <Smartphone size={15} aria-hidden="true" />
-        Automatic capture of bank SMS works in the Android app. On the web, add
-        payments by hand or import.
-      </p>
+      {!linked && (
+        <p className="web-note">
+          <Smartphone size={15} aria-hidden="true" />
+          Automatic capture of bank SMS works in the Android app. On the web,
+          add payments by hand or import.
+        </p>
+      )}
       {known === '' && <Overview />}
       {known === 'txns' && (
         <Transactions initialQuery={params.get('q') ?? ''} />

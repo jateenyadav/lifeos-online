@@ -64,7 +64,7 @@ class BackupService {
       'format': format,
       'version': version,
       'schema': kSchemaVersion,
-      'exportedAt': DateTime.now().toIso8601String(),
+      'exportedAt': DateTime.now().toUtc().toIso8601String(),
       'tables': tables,
     };
   }
@@ -134,7 +134,9 @@ class BackupService {
   }
 
   /// Replaces all local data with the backup, atomically. On any error the
-  /// existing data is kept (transaction rollback).
+  /// existing data is kept (transaction rollback). Rows from a backup made
+  /// before schema v6 get uids; [SettingKeys.syncRestoredFrom] is set to the
+  /// backup's exportedAt (epoch ms) so LifeOS sync can tell a restore happened.
   Future<int> restore(Map<String, dynamic> data) async {
     if (data['format'] != format) throw BackupException('Invalid backup');
     if ((data['schema'] as int? ?? 0) > kSchemaVersion) {
@@ -154,6 +156,9 @@ class BackupService {
           count++;
         }
       }
+      await db.ensureUids();
+      final exported = DateTime.tryParse(data['exportedAt'] as String? ?? '') ?? DateTime.now();
+      await SettingsRepo(db).set(SettingKeys.syncRestoredFrom, '${exported.millisecondsSinceEpoch}');
     });
     return count;
   }
@@ -164,6 +169,14 @@ class BackupService {
     final out = <String, dynamic>{};
     for (final c in t.$columns) {
       final camel = _camel(c.name);
+      if (c.name == 'uid' && json[camel] == null) {
+        // Backup from before schema v6: system categories get their fixed
+        // uid now, every other row a new one (db.ensureUids).
+        if (t.actualTableName == db.categories.actualTableName && json['isSystem'] == true && json['name'] is String) {
+          out[c.name] = systemCategoryUid(json['name'] as String);
+        }
+        continue;
+      }
       if (!json.containsKey(camel)) {
         // Older backup without this column: use the column's default.
         final d = c.defaultValue;

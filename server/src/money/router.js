@@ -9,9 +9,7 @@ import { ApiError } from '../auth.js';
 import {
   accountTypes,
   captureSources,
-  categories,
   channels,
-  expenseCategories,
   sources,
   statuses,
 } from './constants.js';
@@ -20,6 +18,7 @@ import { peerTags } from './peer.js';
 import { bulkChoices } from './bulk-import.js';
 import { createMoneyService, txnOut } from './service.js';
 import { createMigrator } from './migrate.js';
+import { addMoneySyncRoutes } from './sync-router.js';
 
 const id = z.string().regex(/^[a-f\d]{24}$/i, 'Invalid ID.');
 const day = z
@@ -50,6 +49,8 @@ const name = z.string().trim().min(1, 'Enter a name.').max(80);
 const last4 = z
   .string()
   .regex(/^\d{2,6}$/, 'Use only the last digits of the account.');
+/** Checked against the user's own categories after parsing (checkCategory below). */
+const category = z.string().trim().min(1, 'Choose a category.').max(60);
 const flag = z
   .enum(['1', 'true', '0', 'false'])
   .transform((value) => value === '1' || value === 'true');
@@ -60,7 +61,7 @@ const txnFields = {
   amountMinor: amount,
   direction: z.enum(['debit', 'credit']),
   title,
-  category: z.enum(categories).optional(),
+  category: category.optional(),
   purpose: text(200).optional(),
   channel: z.enum(channels).optional(),
   accountId: id.nullable().optional(),
@@ -74,7 +75,7 @@ const createTxnSchema = z
 const patchTxnSchema = z
   .object({
     title: title.optional(),
-    category: z.enum(categories).optional(),
+    category: category.optional(),
     purpose: text(200).optional(),
     note: text(2000).optional(),
     date: day.optional(),
@@ -125,7 +126,7 @@ const listSchema = z
     from: day.optional(),
     to: day.optional(),
     q: text(100).optional(),
-    category: z.enum(categories).optional(),
+    category: category.optional(),
     accountId: id.optional(),
     direction: z.enum(['debit', 'credit']).optional(),
     source: z.enum(sources).optional(),
@@ -193,7 +194,7 @@ const entrySchema = z
     note: text(300).optional(),
     dueDate: day.nullable().optional(),
     paidForMe: z.boolean().optional(),
-    category: z.enum(expenseCategories).optional(),
+    category: category.optional(),
   })
   .strict();
 const entryPatchSchema = entrySchema
@@ -252,7 +253,7 @@ const saveSchema = z
   .strict();
 const photoSchema = z
   .object({
-    ownerType: z.enum(['khata_contact', 'txn']),
+    ownerType: z.enum(['khata_contact', 'txn', 'khata_entry']),
     ownerId: id.nullable().optional(),
     mime: z.enum(['image/jpeg', 'image/png', 'image/webp']),
     data: z.string().min(8).max(2150000),
@@ -262,17 +263,24 @@ const photoSchema = z
 const budgetSchema = z
   .object({
     month,
-    category: z.union([z.literal('*'), z.enum(expenseCategories)]),
+    category: z.union([z.literal('*'), category]),
     limitMinor: amount,
   })
   .strict();
 const merchantPatchSchema = z
-  .object({ title: title.optional(), category: z.enum(categories).optional() })
+  .object({ title: title.optional(), category: category.optional() })
   .strict()
   .refine(
     (value) => Object.keys(value).length > 0,
     'Choose something to change.',
   );
+const settleSchema = z
+  .object({
+    amountMinor: amount.optional(),
+    date: day.optional(),
+    note: text(300).optional(),
+  })
+  .strict();
 const claimIds = z.object({ claimIds: z.array(id).min(1).max(100) }).strict();
 const empty = z.object({}).strict();
 const body = (request) => request.body ?? {};
@@ -287,6 +295,21 @@ export function createMoneyApiRouter({ store, workspaces, currentUser, now }) {
   const user = (request) => request.moneyUser.id;
   const param = (request, key = 'id') => id.parse(request.params[key]);
   const txn = (row) => ({ txn: txnOut(row) });
+  /** A category must be one of the user's (their phone's list once linked). */
+  async function checkCategory(
+    request,
+    values,
+    { expenseOnly = false, allowStar = false } = {},
+  ) {
+    if (values.category === undefined) return values;
+    if (allowStar && values.category === '*') return values;
+    const name = await service.categoryName(user(request), values.category, {
+      expenseOnly,
+      allowNone: !allowStar,
+    });
+    if (!name) throw new ApiError(400, 'Choose one of your categories.');
+    return { ...values, category: name };
+  }
 
   router.use(async (request, _response, next) => {
     request.moneyUser = (await currentUser(request)).user;
@@ -302,6 +325,26 @@ export function createMoneyApiRouter({ store, workspaces, currentUser, now }) {
     }
     next();
   });
+  // A linked user's requests run one at a time, together with phone syncs (store-switch.js), so
+  // the service never sees half of a sync. /link takes the same lock itself.
+  router.use(async (request, response, next) => {
+    const userId = user(request);
+    if (!store.serial || request.path === '/link') return next();
+    if ((await store.mode(userId)) !== 'records') return next();
+    void store.serial(
+      userId,
+      () =>
+        new Promise((done) => {
+          response.once('finish', done);
+          response.once('close', done);
+          next();
+        }),
+    );
+  });
+  addMoneySyncRoutes(router, { store });
+  router.get('/categories', async (request, response) => {
+    response.json(await service.listCategories(user(request)));
+  });
 
   // ---------- overview & transactions ----------
   router.get('/overview', async (request, response) => {
@@ -313,13 +356,16 @@ export function createMoneyApiRouter({ store, workspaces, currentUser, now }) {
   });
   router.get('/txns', async (request, response) => {
     response.json(
-      await service.listTxns(user(request), listSchema.parse(request.query)),
+      await service.listTxns(
+        user(request),
+        await checkCategory(request, listSchema.parse(request.query)),
+      ),
     );
   });
   router.post('/txns', async (request, response) => {
     const result = await service.addTxn(
       user(request),
-      createTxnSchema.parse(body(request)),
+      await checkCategory(request, createTxnSchema.parse(body(request))),
     );
     response.status(result.created ? 201 : 200).json(txn(result.txn));
   });
@@ -334,7 +380,7 @@ export function createMoneyApiRouter({ store, workspaces, currentUser, now }) {
         await service.patchTxn(
           user(request),
           param(request),
-          patchTxnSchema.parse(body(request)),
+          await checkCategory(request, patchTxnSchema.parse(body(request))),
         ),
       ),
     );
@@ -514,7 +560,9 @@ export function createMoneyApiRouter({ store, workspaces, currentUser, now }) {
       entry: await service.addEntry(
         user(request),
         param(request),
-        entrySchema.parse(body(request)),
+        await checkCategory(request, entrySchema.parse(body(request)), {
+          expenseOnly: true,
+        }),
       ),
     });
   });
@@ -523,13 +571,26 @@ export function createMoneyApiRouter({ store, workspaces, currentUser, now }) {
       entry: await service.patchEntry(
         user(request),
         param(request),
-        entryPatchSchema.parse(body(request)),
+        await checkCategory(request, entryPatchSchema.parse(body(request)), {
+          expenseOnly: true,
+        }),
       ),
     });
   });
   router.delete('/khata/entries/:id', async (request, response) => {
     await service.deleteEntry(user(request), param(request));
     response.status(204).end();
+  });
+  router.post('/khata/contacts/:id/settle', async (request, response) => {
+    response
+      .status(201)
+      .json(
+        await service.settle(
+          user(request),
+          param(request),
+          settleSchema.parse(body(request)),
+        ),
+      );
   });
   router.post('/khata/contacts/:id/adjustments', async (request, response) => {
     response.status(201).json({
@@ -611,6 +672,11 @@ export function createMoneyApiRouter({ store, workspaces, currentUser, now }) {
   );
   router.get('/photos/:id', async (request, response) => {
     const photo = await service.getPhoto(user(request), param(request));
+    if (!photo.data)
+      throw new ApiError(
+        404,
+        'This photo is still on the phone. Open the app to upload it.',
+      );
     response.set('Cache-Control', 'private, max-age=86400');
     response.set('Content-Type', photo.mime);
     response.set('X-Content-Type-Options', 'nosniff');
@@ -640,7 +706,10 @@ export function createMoneyApiRouter({ store, workspaces, currentUser, now }) {
     response.json({
       budget: await service.putBudget(
         user(request),
-        budgetSchema.parse(body(request)),
+        await checkCategory(request, budgetSchema.parse(body(request)), {
+          expenseOnly: true,
+          allowStar: true,
+        }),
       ),
     });
   });
@@ -657,7 +726,7 @@ export function createMoneyApiRouter({ store, workspaces, currentUser, now }) {
       await service.patchMerchant(
         user(request),
         key,
-        merchantPatchSchema.parse(body(request)),
+        await checkCategory(request, merchantPatchSchema.parse(body(request))),
       ),
     );
   });

@@ -27,9 +27,8 @@ import DeleteAccount from './DeleteAccount.jsx';
 import { apiRequest } from './api.js';
 import Avatar, { avatarPairs } from './ui/Avatar.jsx';
 import { Sheet, Switch } from './ui/Sheet.jsx';
-import { darkOnly, useLook, usePrefs, useTheme } from './ui/prefs.js';
+import { usePrefs, useTheme } from './ui/prefs.js';
 import LookPicker, { LookMenu } from './ui/LookPicker.jsx';
-import { lookNames } from './ui/looks.js';
 import ThemeToggle, { themeIcons, themeNames } from './ui/ThemeToggle.jsx';
 import Lumi from './ui/Lumi.jsx';
 
@@ -109,36 +108,29 @@ export function readRoute() {
 
 function SettingsPanel({ user, onClose, onAccountDeleted }) {
   const [prefs, setPref] = usePrefs();
-  const look = useLook();
   return (
     <Sheet title="Settings" onClose={onClose}>
       <div className="settings">
         <LookPicker />
-        {darkOnly(look) ? (
-          <p className="field-hint">
-            {lookNames[look]} is dark only. Pick Classic for the light theme.
-          </p>
-        ) : (
-          <fieldset className="segmented">
-            <legend>Theme</legend>
-            {['system', 'light', 'dark'].map((value) => {
-              const Icon = themeIcons[value];
-              return (
-                <label key={value} data-checked={prefs.theme === value}>
-                  <input
-                    type="radio"
-                    name="theme"
-                    value={value}
-                    checked={prefs.theme === value}
-                    onChange={() => setPref('theme', value)}
-                  />
-                  <Icon size={16} aria-hidden="true" />
-                  {themeNames[value]}
-                </label>
-              );
-            })}
-          </fieldset>
-        )}
+        <fieldset className="segmented">
+          <legend>Theme</legend>
+          {['system', 'light', 'dark'].map((value) => {
+            const Icon = themeIcons[value];
+            return (
+              <label key={value} data-checked={prefs.theme === value}>
+                <input
+                  type="radio"
+                  name="theme"
+                  value={value}
+                  checked={prefs.theme === value}
+                  onChange={() => setPref('theme', value)}
+                />
+                <Icon size={16} aria-hidden="true" />
+                {themeNames[value]}
+              </label>
+            );
+          })}
+        </fieldset>
         <div className="settings-row">
           <Lumi mood="happy" size={52} />
           <Switch

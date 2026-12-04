@@ -6,6 +6,8 @@ import {
   Link2,
   Pencil,
   RotateCcw,
+  Smartphone,
+  Split,
   Trash2,
   Undo2,
   Unlink,
@@ -15,13 +17,17 @@ import { apiBase } from '../api.js';
 import { Chips, Sheet } from '../ui/Sheet.jsx';
 import Avatar from '../ui/Avatar.jsx';
 import { dateKey } from '../workspaces/utils.js';
-import { query, useAction, useLoad, useMoney } from './client.js';
+import {
+  query,
+  useAction,
+  useCategories,
+  useLoad,
+  useMoney,
+} from './client.js';
 import {
   accountTypes,
   channels,
   dayLabel,
-  expenseCategories,
-  incomeCategories,
   inr,
   longDay,
   parseRupees,
@@ -46,7 +52,7 @@ export function TxnForm({ txn, onClose, onSaved }) {
     amount: txn ? toInput(txn.amountMinor) : '',
     title: txn?.title ?? '',
     date: txn?.date ?? dateKey(),
-    category: txn?.category ?? 'Food',
+    category: txn?.category ?? '',
     accountId: txn?.accountId ?? '',
     channel: txn?.channel ?? 'UPI',
     status: txn?.status ?? 'cleared',
@@ -55,8 +61,12 @@ export function TxnForm({ txn, onClose, onSaved }) {
   const { run, busy, error, setError } = useAction();
   const set = (key, value) =>
     setForm((previous) => ({ ...previous, [key]: value }));
-  const categories =
-    form.direction === 'debit' ? expenseCategories : incomeCategories;
+  const book = useCategories();
+  const categories = book.forTxn(form.direction);
+  // Categories load from the server; until the pick is on the list, show the default.
+  const category = categories.includes(form.category)
+    ? form.category
+    : book.pick(form.direction);
   async function submit(event) {
     event.preventDefault();
     const amountMinor = parseRupees(form.amount);
@@ -68,9 +78,7 @@ export function TxnForm({ txn, onClose, onSaved }) {
       amountMinor,
       title: form.title.trim(),
       date: form.date,
-      category: categories.includes(form.category)
-        ? form.category
-        : categories.at(-1),
+      category,
       accountId: form.accountId || null,
       channel: form.channel,
       note: form.note,
@@ -98,7 +106,7 @@ export function TxnForm({ txn, onClose, onSaved }) {
           value={form.direction}
           onChange={(value) => {
             set('direction', value);
-            set('category', value === 'debit' ? 'Food' : 'Salary');
+            set('category', '');
           }}
           options={[
             { value: 'debit', label: 'Money out' },
@@ -131,11 +139,11 @@ export function TxnForm({ txn, onClose, onSaved }) {
           </Field>
           <Field label="Category">
             <select
-              value={form.category}
+              value={category}
               onChange={(event) => set('category', event.target.value)}
             >
-              {categories.map((category) => (
-                <option key={category}>{category}</option>
+              {categories.map((name) => (
+                <option key={name}>{name}</option>
               ))}
             </select>
           </Field>
@@ -663,6 +671,13 @@ function LinksSection({ txn, onChanged }) {
             <Unlink size={14} aria-hidden="true" /> Unlink
           </button>
         </div>
+      ) : txn.isRefund && !txn.refundOfId ? (
+        <div className="link-state">
+          <RotateCcw size={16} aria-hidden="true" />
+          <span>
+            Marked as a refund in the phone app. It lowers your spending.
+          </span>
+        </div>
       ) : txn.refundOfId ? (
         <div className="link-state">
           <RotateCcw size={16} aria-hidden="true" />
@@ -842,6 +857,72 @@ export function PhotoUploader({
 
 export const photoUrl = (id) => `${apiBase()}/money/photos/${id}`;
 
+/**
+ * A money photo. A synced photo may not be on the server yet (GET /photos/:id → 404 until
+ * the phone uploads it), so a picture that fails to load shows a placeholder instead.
+ */
+export function MoneyPhoto({ id, alt = '', large = false, ...rest }) {
+  const [failed, setFailed] = useState(false);
+  if (failed)
+    return (
+      <span
+        className={`photo-missing ${large ? 'is-large' : ''}`}
+        role="img"
+        aria-label="Photo still on the phone"
+      >
+        <Smartphone size={large ? 28 : 20} aria-hidden="true" />
+        <small>
+          {large
+            ? 'This photo is still on the phone. Open the LifeOS app with Money sync on to upload it.'
+            : 'Still on the phone'}
+        </small>
+      </span>
+    );
+  return (
+    <img
+      src={photoUrl(id)}
+      alt={alt}
+      onError={() => setFailed(true)}
+      {...rest}
+    />
+  );
+}
+
+/** The phone's split of one payment into categories (read-only on the web). */
+function SplitSection({ txn }) {
+  const book = useCategories();
+  const parts = txn.splits ?? [];
+  const sum = parts.reduce((total, part) => total + part.amountMinor, 0);
+  return (
+    <section className="drawer-section" aria-labelledby="split-title">
+      <h3 id="split-title">
+        <Split size={16} aria-hidden="true" /> Split into {parts.length}{' '}
+        {parts.length === 1 ? 'category' : 'categories'}
+      </h3>
+      <ul className="split-lines">
+        {parts.map((part, index) => (
+          <li key={`${part.category}-${index}`}>
+            <i
+              className="cat-dot"
+              style={{ '--cat': book.colorOf(part.category) }}
+              aria-hidden="true"
+            />
+            <span>{part.category}</span>
+            <b>{inr(part.amountMinor)}</b>
+          </li>
+        ))}
+      </ul>
+      <p className="hint">
+        {sum !== txn.amountMinor
+          ? `The parts add up to ${inr(sum)} of ${inr(txn.amountMinor)}. `
+          : ''}
+        Each part counts in its own category, like in the phone app. Change the
+        split in the phone app.
+      </p>
+    </section>
+  );
+}
+
 /** The detail drawer for one payment. */
 export default function TxnDrawer({ txn: initial, onClose, accounts = [] }) {
   const [txn, setTxn] = useState(initial);
@@ -863,6 +944,7 @@ export default function TxnDrawer({ txn: initial, onClose, accounts = [] }) {
     const result = await run(`/txns/${txn.id}`, { method: 'PATCH', body });
     if (result) changed(result, body);
   }
+  const book = useCategories();
   if (editing)
     return (
       <TxnForm
@@ -871,8 +953,8 @@ export default function TxnDrawer({ txn: initial, onClose, accounts = [] }) {
         onSaved={(saved) => setTxn(saved)}
       />
     );
-  const categories =
-    txn.direction === 'debit' ? expenseCategories : incomeCategories;
+  const categories = book.forTxn(txn.direction);
+  const split = txn.splits?.length > 0;
   return (
     <Sheet
       title={txn.title || 'Payment'}
@@ -906,6 +988,14 @@ export default function TxnDrawer({ txn: initial, onClose, accounts = [] }) {
               ? ` · Your part ${inr(txn.ownMinor)}`
               : ''}
           </p>
+          {(split || txn.isRefund || txn.refundOfId) && (
+            <p className="txn-badges">
+              {split && <span className="badge badge-info">Split</span>}
+              {(txn.isRefund || txn.refundOfId) && (
+                <span className="badge badge-teal">Refund</span>
+              )}
+            </p>
+          )}
         </div>
         <div className="drawer-tools">
           <button
@@ -955,19 +1045,23 @@ export default function TxnDrawer({ txn: initial, onClose, accounts = [] }) {
           {error}
         </p>
       )}
-      <section className="drawer-section">
-        <h3>Category</h3>
-        <Chips
-          label="Category"
-          size="sm"
-          value={txn.category}
-          onChange={(category) => patch({ category })}
-          options={categories.map((category) => ({
-            value: category,
-            label: category,
-          }))}
-        />
-      </section>
+      {split ? (
+        <SplitSection txn={txn} />
+      ) : (
+        <section className="drawer-section">
+          <h3>Category</h3>
+          <Chips
+            label="Category"
+            size="sm"
+            value={txn.category}
+            onChange={(category) => patch({ category })}
+            options={categories.map((category) => ({
+              value: category,
+              label: category,
+            }))}
+          />
+        </section>
+      )}
       <section className="drawer-section">
         <h3>What was it for?</h3>
         <Chips
@@ -1034,8 +1128,8 @@ export default function TxnDrawer({ txn: initial, onClose, accounts = [] }) {
           <ul className="photo-strip">
             {photos.map((photo) => (
               <li key={photo.id}>
-                <img
-                  src={photoUrl(photo.id)}
+                <MoneyPhoto
+                  id={photo.id}
                   alt={photo.caption || 'Receipt photo'}
                   loading="lazy"
                 />

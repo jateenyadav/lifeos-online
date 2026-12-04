@@ -194,7 +194,8 @@ class _GymProgressTabState extends State<GymProgressTab> {
 
   LineChartBarData _line(List<FlSpot> spots, Color color) => LineChartBarData(
     spots: spots,
-    color: color,
+    // Loud looks in light mode: the darker ink, so the line reads on white.
+    color: context.lc.ink(color),
     isCurved: true,
     preventCurveOverShooting: true,
     barWidth: 3,
@@ -249,6 +250,10 @@ class _GymProgressTabState extends State<GymProgressTab> {
               color: r.$2,
               width: rods.length > 1 ? 8 : 14,
               borderRadius: BorderRadius.circular(4),
+              // Loud looks in light mode: fills keep a black edge (§1b).
+              borderSide: context.lc.loudLight
+                  ? const BorderSide(color: Color(0xFF0B0B0B), width: 1.5)
+                  : null,
             ),
         ],
       );

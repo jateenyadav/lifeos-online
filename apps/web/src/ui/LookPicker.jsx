@@ -67,7 +67,7 @@ export default function LookPicker() {
         ))}
       </div>
       <small className="field-hint">
-        Saved on this device. Beast Mode and Level Up are dark only.
+        Saved on this device. Every look comes in light and dark.
       </small>
     </fieldset>
   );

@@ -300,10 +300,20 @@ class FrostedPanel extends StatelessWidget {
       return Container(
         padding: padding,
         decoration: BoxDecoration(
-          color: c.arcade ? const Color(0xFF000000) : c.bgElevated,
+          color: c.arcade && c.dark ? const Color(0xFF000000) : c.bgElevated,
           borderRadius: BorderRadius.circular(c.smallRadius),
-          border: c.beast ? Border.all(color: c.border) : null,
-          boxShadow: c.arcade ? LifeColors.pixelFrame(3, c.muted) : null,
+          border: c.beast
+              ? Border.all(
+                  color: c.dark ? c.border : const Color(0xFF0B0B0B),
+                  width: c.dark ? 1 : 2,
+                )
+              : null,
+          boxShadow: c.arcade
+              ? LifeColors.pixelFrame(
+                  3,
+                  c.dark ? c.muted : const Color(0xFF000000),
+                )
+              : null,
         ),
         child: child,
       );

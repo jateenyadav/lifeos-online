@@ -1507,6 +1507,146 @@
   color: var(--text-muted);
 }
 
+/* Phone sync (docs/MONEY_SYNC.md §6) */
+.sync-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--money-in);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--money-in) 22%, transparent);
+}
+.sync-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.sync-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--surface-border);
+  background: var(--surface);
+  font-size: var(--text-sm);
+}
+.sync-line > span {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.sync-line small {
+  color: var(--text-muted);
+  font-size: 12.5px;
+}
+.sync-line.is-off {
+  color: var(--text-muted);
+}
+.sync-line.is-off svg {
+  flex-shrink: 0;
+  color: var(--space-money);
+}
+/* Phone category colours are Material colours: lift them on dark looks, deepen them on light
+   ones so the icon stays readable on every look. */
+html[data-theme='dark'] .txn-icon.has-phone-color {
+  color: color-mix(in srgb, var(--cat) 62%, #fff);
+}
+html[data-theme='light'] .txn-icon.has-phone-color {
+  color: color-mix(in srgb, var(--cat) 70%, #000);
+}
+.cat-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  vertical-align: 0;
+  background: var(--cat, var(--space-money));
+}
+.split-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.split-lines li {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+.split-lines li span {
+  flex: 1;
+  min-width: 0;
+}
+.split-lines b {
+  font-variant-numeric: tabular-nums;
+}
+.settle-list li {
+  justify-content: space-between;
+}
+.settle-move {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+  text-align: right;
+  flex-shrink: 0;
+}
+.settle-move b {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.settle-move small {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+.photo-missing {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 4px;
+  width: 96px;
+  height: 96px;
+  padding: 8px;
+  border-radius: 14px;
+  border: 1px dashed var(--surface-border);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+}
+.photo-strip button .photo-missing {
+  border: 0;
+  border-radius: 0;
+}
+.photo-missing svg {
+  color: var(--space-money);
+}
+.photo-missing.is-large {
+  width: min(360px, 100%);
+  height: auto;
+  min-height: 200px;
+  padding: 24px;
+  gap: 10px;
+  border-color: #ffffff40;
+  background: #ffffff0f;
+  color: #e8eef9;
+  font-size: 14px;
+}
+
 @media (max-width: 1100px) {
   .money-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));

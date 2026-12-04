@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'dart:math' as math;
 import 'dart:ui' show Tristate;
 
 import 'package:flutter_test/flutter_test.dart';
@@ -99,9 +100,11 @@ void main() {
   Future<ThemeController> themeFor(
     Look look, [
     MemoryPreferenceStore? p,
+    ThemeMode mode = ThemeMode.dark,
   ]) async {
     final prefs = p ?? MemoryPreferenceStore();
     prefs.values['look'] = look.id;
+    prefs.values['theme'] = mode.name;
     final theme = ThemeController(prefs);
     await theme.load();
     return theme;
@@ -130,7 +133,7 @@ void main() {
       final theme = ThemeController(prefs);
       await theme.load();
       expect(theme.look, Look.beast);
-      expect(theme.effectiveMode, ThemeMode.dark);
+      expect(theme.effectiveMode, ThemeMode.system);
       await theme.setLook(Look.arcade);
       expect(prefs.values['look'], 'arcade');
       final again = ThemeController(prefs);
@@ -153,17 +156,95 @@ void main() {
       expect(Look.values.map((l) => l.id), ['beast', 'arcade', 'classic']);
     });
 
-    test('Beast Mode and Level Up are dark only, whatever the mode', () {
+    test(
+      'every look follows Light / Dark / System, saved per device',
+      () async {
+        for (final look in Look.values) {
+          for (final mode in ThemeMode.values) {
+            final prefs = MemoryPreferenceStore();
+            final theme = ThemeController(prefs);
+            await theme.setLook(look);
+            await theme.setMode(mode);
+            expect(theme.effectiveMode, mode);
+            final again = ThemeController(prefs);
+            await again.load();
+            expect((again.look, again.effectiveMode), (look, mode));
+          }
+        }
+      },
+    );
+
+    test('Beast Mode and Level Up have light and dark palettes (§1b)', () {
+      expect(
+        LifeColors.of(Look.beast, Brightness.dark).bg,
+        LifeColors.beastTokens.bg,
+      );
+      expect(
+        LifeColors.of(Look.arcade, Brightness.dark).bg,
+        LifeColors.arcadeTokens.bg,
+      );
+      final beast = LifeColors.of(Look.beast, Brightness.light);
+      final arcade = LifeColors.of(Look.arcade, Brightness.light);
+      expect(beast.bg, const Color(0xFFF2F2EC));
+      expect(beast.text, const Color(0xFF0B0B0B));
+      expect(beast.primary, LifeColors.lime);
+      expect(beast.link, const Color(0xFF4A5C00));
+      expect(beast.ink(LifeColors.hotOrange), const Color(0xFFB83200));
+      expect(arcade.bg, const Color(0xFFF1ECFF));
+      expect(arcade.text, const Color(0xFF1A1040));
+      expect(arcade.link, const Color(0xFF006E7F));
+      expect(arcade.ink(LifeColors.pixelGreen), const Color(0xFF1F6B12));
+      expect(arcade.headingShadows(16)!.single.color, LifeColors.pixelPink);
       for (final look in [Look.beast, Look.arcade]) {
-        final theme = ThemeController(MemoryPreferenceStore(), look: look)
-          ..mode = ThemeMode.light;
-        expect(theme.effectiveMode, ThemeMode.dark);
+        for (final b in Brightness.values) {
+          final theme = buildTheme(b, look);
+          expect(theme.brightness, b);
+          expect(theme.extension<LifeColors>()!.look, look);
+          expect(theme.extension<LifeColors>()!.dark, b == Brightness.dark);
+        }
+      }
+    });
+
+    test('light palettes keep text and accent inks at 4.5:1 or more', () {
+      double ratio(Color a, Color b) {
+        final la = a.computeLuminance(), lb = b.computeLuminance();
+        return (math.max(la, lb) + .05) / (math.min(la, lb) + .05);
+      }
+
+      for (final look in [Look.beast, Look.arcade]) {
+        final c = LifeColors.of(look, Brightness.light);
+        for (final ground in [c.bg, c.surface, c.surface2]) {
+          for (final ink in [
+            c.text,
+            c.muted,
+            c.link,
+            for (final accent in [
+              LifeColors.lime,
+              LifeColors.hotOrange,
+              LifeColors.pixelCyan,
+              LifeColors.pixelGreen,
+              LifeColors.pixelYellow,
+              LifeColors.pixelPink,
+            ])
+              c.ink(accent),
+          ]) {
+            expect(
+              ratio(ink, ground),
+              greaterThanOrEqualTo(4.5),
+              reason: '${look.id}: $ink on $ground',
+            );
+          }
+        }
+        // Black text on the loud fills.
+        for (final fill in [c.primary, c.hot, LifeColors.lime]) {
+          expect(ratio(const Color(0xFF000000), fill), greaterThan(4.5));
+        }
       }
     });
   });
 
-  lifeTest('the Look picker switches looks, saves them and hides the '
-      'light/dark choice in the dark-only looks', (tester) async {
+  lifeTest('the Look picker switches looks and saves them; the light/dark '
+      'choice shows in every look', (tester) async {
     final prefs = MemoryPreferenceStore();
     final theme = await themeFor(Look.classic, prefs);
     await signedIn(tester, theme);
@@ -175,11 +256,34 @@ void main() {
     await tester.tap(find.byKey(const Key('look_beast')));
     await tester.pumpAndSettle();
     expect(prefs.values['look'], 'beast');
-    expect(find.byKey(const Key('theme_toggle')), findsNothing);
-    expect(find.byKey(const Key('theme_dark_only')), findsOneWidget);
+    expect(find.byKey(const Key('theme_toggle')), findsOneWidget);
     var ctx = tester.element(find.byKey(const Key('look_beast')));
     expect(ctx.lc.bg, LifeColors.beastTokens.bg);
     expect(Theme.of(ctx).brightness, Brightness.dark);
+
+    // Beast Mode light: picked from the same choice, saved, and applied.
+    await tester.ensureVisible(find.byKey(const Key('theme_toggle')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('theme_toggle')),
+        matching: find.text('Light'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(prefs.values['theme'], 'light');
+    ctx = tester.element(find.byKey(const Key('look_beast')));
+    expect(ctx.lc.bg, LifeColors.beastLightTokens.bg);
+    expect(Theme.of(ctx).brightness, Brightness.light);
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('theme_toggle')),
+        matching: find.text('Dark'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(prefs.values['theme'], 'dark');
+    ctx = tester.element(find.byKey(const Key('look_beast')));
     final node = tester.getSemantics(find.byKey(const Key('look_beast')));
     expect(node.label, 'Beast Mode look');
     expect(node.flagsCollection.isSelected, Tristate.isTrue);
@@ -191,6 +295,19 @@ void main() {
     expect(prefs.values['look'], 'arcade');
     ctx = tester.element(find.byKey(const Key('look_arcade')));
     expect(ctx.lc.primary, LifeColors.pixelPink);
+    expect(find.byKey(const Key('theme_toggle')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const Key('theme_toggle')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const Key('theme_toggle')),
+        matching: find.text('Light'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    ctx = tester.element(find.byKey(const Key('look_arcade')));
+    expect(ctx.lc.bg, LifeColors.arcadeLightTokens.bg);
+    expect(Theme.of(ctx).brightness, Brightness.light);
 
     await tester.ensureVisible(find.byKey(const Key('look_classic')));
     await tester.pumpAndSettle();
@@ -281,33 +398,43 @@ void main() {
   });
 
   for (final look in [Look.beast, Look.arcade]) {
-    lifeTest('${look.label}: Gym header shows XP, the tick celebrates', (
-      tester,
-    ) async {
-      await signedIn(tester, await themeFor(look));
-      await tester.tap(find.byKey(const Key('nav_gym')));
-      await tester.pumpAndSettle();
-      if (look == Look.beast) {
-        expect(find.byKey(const Key('gym_day_number')), findsOneWidget);
-        expect(find.text('YOU SAID YOU WOULD.'), findsOneWidget);
-        expect(find.text("STREAK. DON'T BREAK IT."), findsOneWidget);
-      } else {
-        expect(find.byKey(const Key('gym_xp')), findsOneWidget);
-        expect(find.text('SHOW UP'), findsOneWidget);
-        expect(find.text('WEEK COMBO'), findsOneWidget);
-        expect(find.text('FUEL'), findsOneWidget);
-      }
-      expect(find.textContaining('LVL'), findsWidgets);
-      await tester.tap(find.byKey(const Key('gym_tick')));
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(
-        find.text(look == Look.beast ? 'BEAST.' : '+50 XP'),
-        findsOneWidget,
-      );
-      await tester.pumpAndSettle();
-      expect(find.text(look == Look.beast ? 'BEAST.' : '+50 XP'), findsNothing);
-      expect(tester.takeException(), isNull);
-    });
+    for (final mode in [ThemeMode.dark, ThemeMode.light]) {
+      lifeTest('${look.label} ${mode.name}: Gym header shows XP, the tick '
+          'celebrates', (tester) async {
+        await signedIn(tester, await themeFor(look, null, mode));
+        expect(
+          Theme.of(
+            tester.element(find.byKey(const Key('main_nav'))),
+          ).brightness,
+          mode == ThemeMode.dark ? Brightness.dark : Brightness.light,
+        );
+        await tester.tap(find.byKey(const Key('nav_gym')));
+        await tester.pumpAndSettle();
+        if (look == Look.beast) {
+          expect(find.byKey(const Key('gym_day_number')), findsOneWidget);
+          expect(find.text('YOU SAID YOU WOULD.'), findsOneWidget);
+          expect(find.text("STREAK. DON'T BREAK IT."), findsOneWidget);
+        } else {
+          expect(find.byKey(const Key('gym_xp')), findsOneWidget);
+          expect(find.text('SHOW UP'), findsOneWidget);
+          expect(find.text('WEEK COMBO'), findsOneWidget);
+          expect(find.text('FUEL'), findsOneWidget);
+        }
+        expect(find.textContaining('LVL'), findsWidgets);
+        await tester.tap(find.byKey(const Key('gym_tick')));
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(
+          find.text(look == Look.beast ? 'BEAST.' : '+50 XP'),
+          findsOneWidget,
+        );
+        await tester.pumpAndSettle();
+        expect(
+          find.text(look == Look.beast ? 'BEAST.' : '+50 XP'),
+          findsNothing,
+        );
+        expect(tester.takeException(), isNull);
+      });
+    }
 
     lifeTest('${look.label}: no celebration under reduced motion', (
       tester,
@@ -325,108 +452,119 @@ void main() {
       expect(find.text(look == Look.beast ? 'BEAST.' : '+50 XP'), findsNothing);
     });
 
-    for (final size in [
-      const Size(390, 844),
-      const Size(280, 640),
-      const Size(320, 740),
-      const Size(844, 390),
-      const Size(1024, 768),
-    ]) {
-      lifeTest('${look.label}: login, spaces, Gym tabs and a workout fit '
-          '$size with enlarged text', (tester) async {
-        tester.view.physicalSize = size;
-        tester.view.devicePixelRatio = 1;
-        tester.platformDispatcher.textScaleFactorTestValue = 2;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
-        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-        void check(String where) {
-          final e = tester.takeException();
-          if (e != null) debugPrint('OVERFLOW (${look.id}) at $where: $e');
-          expect(e, isNull, reason: where);
-        }
-
-        // Signed out: the login and registration screens.
-        final out = makeController(respond: (_) async => jsonResponse({}));
-        addTearDown(out.dispose);
-        await out.restoreSession();
-        await tester.pumpWidget(
-          withMoney(LifeOsApp(controller: out, theme: await themeFor(look))),
-        );
-        await tester.pumpAndSettle();
-        check('login');
-        final switchText = look == Look.beast ? 'NEW HERE? JOIN' : 'NEW PLAYER';
-        await tester.ensureVisible(find.text(switchText));
-        await tester.tap(find.text(switchText));
-        await tester.pumpAndSettle();
-        check('registration');
-        await endMoney(tester);
-
-        await signedIn(tester, await themeFor(look));
-        check('today');
-        for (var index = 1; index < navLabels.length; index++) {
-          if (find.byKey(const Key('money_exit')).evaluate().isNotEmpty) {
-            await tester.tap(find.byKey(const Key('money_exit')));
-            await settle(tester);
-          }
-          await tester.tap(
-            find.byKey(Key('nav_${navLabels[index].toLowerCase()}')),
-          );
-          if (index == 1) {
-            await settle(tester, rounds: 10);
-            await skipMoneyWelcome(tester);
-            for (final tab in ['payments', 'home']) {
-              await tester.tap(find.byKey(Key('money_nav_$tab')));
-              await settle(tester, rounds: 8);
-              check('money $tab');
+    for (final mode in [ThemeMode.dark, ThemeMode.light]) {
+      for (final size in [
+        const Size(390, 844),
+        const Size(280, 640),
+        const Size(320, 740),
+        const Size(844, 390),
+        const Size(1024, 768),
+      ]) {
+        lifeTest('${look.label} ${mode.name}: login, spaces, Gym tabs and a '
+            'workout fit $size with enlarged text', (tester) async {
+          tester.view.physicalSize = size;
+          tester.view.devicePixelRatio = 1;
+          tester.platformDispatcher.textScaleFactorTestValue = 2;
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          void check(String where) {
+            final e = tester.takeException();
+            if (e != null) {
+              debugPrint('OVERFLOW (${look.id} ${mode.name}) at $where: $e');
             }
-          } else {
-            await tester.pumpAndSettle();
+            expect(e, isNull, reason: where);
           }
-          check('space ${navLabels[index]}');
-        }
-        await tester.tap(find.byKey(const Key('nav_gym')));
-        await tester.pumpAndSettle();
-        for (final tab in [
-          'workout',
-          'food',
-          'progress',
-          'calendar',
-          'today',
-        ]) {
-          final pill = find.byKey(Key('gym_tab_$tab'));
-          for (var i = 0; i < 10 && pill.evaluate().isEmpty; i++) {
-            await tester.drag(
-              find.byKey(const Key('gym_tabs')),
-              Offset(tab == 'today' ? 400 : -150, 0),
+
+          // Signed out: the login and registration screens.
+          final out = makeController(respond: (_) async => jsonResponse({}));
+          addTearDown(out.dispose);
+          await out.restoreSession();
+          await tester.pumpWidget(
+            withMoney(
+              LifeOsApp(
+                controller: out,
+                theme: await themeFor(look, null, mode),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          check('login');
+          final switchText = look == Look.beast
+              ? 'NEW HERE? JOIN'
+              : 'NEW PLAYER';
+          await tester.ensureVisible(find.text(switchText));
+          await tester.tap(find.text(switchText));
+          await tester.pumpAndSettle();
+          check('registration');
+          await endMoney(tester);
+
+          await signedIn(tester, await themeFor(look, null, mode));
+          check('today');
+          for (var index = 1; index < navLabels.length; index++) {
+            if (find.byKey(const Key('money_exit')).evaluate().isNotEmpty) {
+              await tester.tap(find.byKey(const Key('money_exit')));
+              await settle(tester);
+            }
+            await tester.tap(
+              find.byKey(Key('nav_${navLabels[index].toLowerCase()}')),
             );
-            await tester.pumpAndSettle();
+            if (index == 1) {
+              await settle(tester, rounds: 10);
+              await skipMoneyWelcome(tester);
+              for (final tab in ['payments', 'home']) {
+                await tester.tap(find.byKey(Key('money_nav_$tab')));
+                await settle(tester, rounds: 8);
+                check('money $tab');
+              }
+            } else {
+              await tester.pumpAndSettle();
+            }
+            check('space ${navLabels[index]}');
           }
-          await tester.ensureVisible(pill);
+          await tester.tap(find.byKey(const Key('nav_gym')));
           await tester.pumpAndSettle();
-          await tester.tap(find.byKey(Key('gym_tab_$tab')));
+          for (final tab in [
+            'workout',
+            'food',
+            'progress',
+            'calendar',
+            'today',
+          ]) {
+            final pill = find.byKey(Key('gym_tab_$tab'));
+            for (var i = 0; i < 10 && pill.evaluate().isEmpty; i++) {
+              await tester.drag(
+                find.byKey(const Key('gym_tabs')),
+                Offset(tab == 'today' ? 400 : -150, 0),
+              );
+              await tester.pumpAndSettle();
+            }
+            await tester.ensureVisible(pill);
+            await tester.pumpAndSettle();
+            await tester.tap(find.byKey(Key('gym_tab_$tab')));
+            await tester.pumpAndSettle();
+            check('gym $tab');
+          }
+          await tester.ensureVisible(find.byKey(const Key('gym_quick')));
           await tester.pumpAndSettle();
-          check('gym $tab');
-        }
-        await tester.ensureVisible(find.byKey(const Key('gym_quick')));
-        await tester.pumpAndSettle();
-        // Very large text makes the card taller than the screen: tap its top.
-        await tester.tapAt(
-          tester.getTopLeft(find.byKey(const Key('gym_quick'))) +
-              const Offset(24, 24),
-        );
-        await tester.pumpAndSettle();
-        check('workout');
-        expect(find.byKey(const Key('session_clock')), findsOneWidget);
-        final tick = find.byKey(const Key('set_0_0_done'));
-        if (tick.evaluate().isNotEmpty) {
-          await tester.ensureVisible(tick);
+          // Very large text makes the card taller than the screen: tap its top.
+          await tester.tapAt(
+            tester.getTopLeft(find.byKey(const Key('gym_quick'))) +
+                const Offset(24, 24),
+          );
           await tester.pumpAndSettle();
-          await tester.tap(tick);
-          await tester.pumpAndSettle();
-          check('set done');
-        }
-      });
+          check('workout');
+          expect(find.byKey(const Key('session_clock')), findsOneWidget);
+          final tick = find.byKey(const Key('set_0_0_done'));
+          if (tick.evaluate().isNotEmpty) {
+            await tester.ensureVisible(tick);
+            await tester.pumpAndSettle();
+            await tester.tap(tick);
+            await tester.pumpAndSettle();
+            check('set done');
+          }
+        });
+      }
     }
   }
 }

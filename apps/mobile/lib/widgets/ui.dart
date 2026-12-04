@@ -90,8 +90,8 @@ class LCard extends StatelessWidget {
     return onTap == null ? card : Pressable(child: card);
   }
 
-  /// Beast Mode: flat surface with a 4 px lime left edge. Level Up: purple
-  /// panel in a hard black pixel frame.
+  /// Beast Mode: flat surface with a 4 px lime left edge (black in light).
+  /// Level Up: purple (white in light) panel in a hard black pixel frame.
   Widget _look(BuildContext context, LifeColors c) {
     final radius = BorderRadius.circular(c.radius);
     final fill = color ?? c.surface;
@@ -100,11 +100,18 @@ class LCard extends StatelessWidget {
             color: fill,
             borderRadius: radius,
             border: Border(
-              left: BorderSide(color: hero ? c.hot : c.primary, width: 4),
+              left: BorderSide(
+                color: hero
+                    ? c.hot
+                    : (c.dark ? c.primary : const Color(0xFF0B0B0B)),
+                width: 4,
+              ),
             ),
           )
         : BoxDecoration(
-            color: hero ? const Color(0xFF2E1A6E) : fill,
+            color: hero
+                ? (c.dark ? const Color(0xFF2E1A6E) : const Color(0xFFE4DCFF))
+                : fill,
             boxShadow: LifeColors.pixelFrame(),
           );
     final card = Container(
@@ -202,7 +209,8 @@ class IconTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.lc;
     if (!c.classic) {
-      final tone = c.tone(color);
+      // A black tile in both modes, so the accent icon always reads.
+      final tone = c.toneOnBlack(color);
       return Container(
         width: size,
         height: size,
@@ -314,7 +322,11 @@ class StatTile extends StatelessWidget {
           Row(
             children: [
               if (icon != null) ...[
-                Icon(icon, size: 16, color: color ?? context.lc.muted),
+                Icon(
+                  icon,
+                  size: 16,
+                  color: color == null ? lc.muted : lc.ink(color),
+                ),
                 const SizedBox(width: 6),
               ],
               Expanded(
@@ -336,7 +348,7 @@ class StatTile extends StatelessWidget {
               style: Theme.of(context).textTheme.titleLarge?.copyWith(
                 fontFeatures: tabular,
                 color: !lc.classic
-                    ? (lc.arcade ? LifeColors.pixelYellow : lc.text)
+                    ? (lc.arcade ? lc.heading : lc.text)
                     : color == null || context.lc.dark
                     ? color
                     : Color.lerp(color, Colors.black, .35),
@@ -434,7 +446,7 @@ class Banner2 extends StatelessWidget {
   final IconData icon;
   @override
   Widget build(BuildContext context) {
-    final color = tone ?? context.lc.info;
+    final color = context.lc.ink(tone ?? context.lc.info);
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),

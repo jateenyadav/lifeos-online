@@ -579,6 +579,7 @@ class _GoCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: c.arcade ? LifeColors.pixelPink : LifeColors.lime,
         borderRadius: BorderRadius.circular(c.radius),
+        border: Border.fromBorderSide(c.fillEdge),
         boxShadow: c.arcade ? LifeColors.pixelFrame() : null,
       ),
       child: onAccent(context, ink, content),
@@ -694,8 +695,8 @@ class _LookStepsState extends State<_LookSteps> {
     final t = Theme.of(context).textTheme;
     final steps = widget.steps, goal = widget.goal;
     final streakStyle = c.arcade
-        ? t.headlineMedium?.copyWith(color: LifeColors.pixelYellow)
-        : t.headlineMedium?.copyWith(color: LifeColors.hotOrange, fontSize: 32);
+        ? t.headlineMedium?.copyWith(color: c.heading)
+        : t.headlineMedium?.copyWith(color: c.ink(c.hot), fontSize: 32);
     return LCard(
       child: Wrap(
         spacing: 16,
@@ -792,7 +793,10 @@ class _LookQuick extends StatelessWidget {
         child: Row(
           children: [
             if (c.arcade) ...[
-              const Icon(Icons.play_arrow_rounded, color: LifeColors.pixelCyan),
+              Icon(
+                Icons.play_arrow_rounded,
+                color: c.ink(LifeColors.pixelCyan),
+              ),
               const SizedBox(width: 8),
             ],
             Expanded(
@@ -823,15 +827,11 @@ class _LookQuick extends StatelessWidget {
                 '+100 XP',
                 style: t.labelLarge?.copyWith(
                   fontSize: 9,
-                  color: LifeColors.pixelGreen,
+                  color: c.ink(LifeColors.pixelGreen),
                 ),
               )
             else
-              const Icon(
-                Icons.play_arrow_rounded,
-                size: 40,
-                color: Color(0xFFF4F4F4),
-              ),
+              Icon(Icons.play_arrow_rounded, size: 40, color: c.text),
           ],
         ),
       ),

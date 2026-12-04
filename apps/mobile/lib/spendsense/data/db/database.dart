@@ -7,12 +7,14 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'tables.dart';
+import 'uid.dart';
 
 export 'tables.dart';
+export 'uid.dart';
 
 part 'database.g.dart';
 
-const int kSchemaVersion = 5;
+const int kSchemaVersion = 6;
 
 @DriftDatabase(
   tables: [
@@ -89,11 +91,79 @@ class AppDatabase extends _$AppDatabase {
         // payments recorded in the app list above it.
         await markOldKhataAsOpening();
       }
+      // v5 -> v6: stable row uids for LifeOS sync (docs: MONEY_SYNC.md §2).
+      if (from < 6) {
+        for (final t in uidTables) {
+          // Tables created by an earlier step above already have it.
+          final cols = await customSelect('PRAGMA table_info("${t.actualTableName}")').get();
+          if (cols.any((c) => c.read<String>('name') == 'uid')) continue;
+          await m.addColumn(t, t.columnsByName['uid']!);
+        }
+        for (final i in uidIndexes) {
+          await m.createIndex(i);
+        }
+        await ensureUids();
+      }
     },
     beforeOpen: (details) async {
       await customStatement('PRAGMA foreign_keys = ON');
+      await ensureUids();
     },
   );
+
+  /// The tables whose rows carry a stable `uid` (schema v6).
+  List<TableInfo<Table, dynamic>> get uidTables => [
+    bankAccounts,
+    cardDetails,
+    balanceSnapshots,
+    categories,
+    merchants,
+    merchantAliases,
+    transactions,
+    transactionSplits,
+    khataContacts,
+    khataEntries,
+    khataAdjustments,
+    settlements,
+    attachments,
+    budgets,
+  ];
+
+  List<Index> get uidIndexes => [
+    uxBankAccountsUid,
+    uxCardDetailsUid,
+    uxBalanceSnapshotsUid,
+    uxCategoriesUid,
+    uxMerchantsUid,
+    uxMerchantAliasesUid,
+    uxTransactionsUid,
+    uxTransactionSplitsUid,
+    uxKhataContactsUid,
+    uxKhataEntriesUid,
+    uxKhataAdjustmentsUid,
+    uxSettlementsUid,
+    uxAttachmentsUid,
+    uxBudgetsUid,
+  ];
+
+  /// Gives every row without a uid one: system categories get their fixed
+  /// uid ([systemCategoryUid]), everything else a random one. Safe to run
+  /// any time (on open, after a restore of an older backup).
+  Future<void> ensureUids() async {
+    await transaction(() async {
+      final sys = await (select(categories)..where((c) => c.isSystem.equals(true) & c.uid.isNull())).get();
+      for (final c in sys) {
+        final fixed = systemCategoryUid(c.name);
+        final taken = await (select(categories)..where((x) => x.uid.equals(fixed))).getSingleOrNull();
+        await (update(
+          categories,
+        )..where((x) => x.id.equals(c.id))).write(CategoriesCompanion(uid: Value(taken == null ? fixed : newUid())));
+      }
+      for (final t in uidTables) {
+        await customStatement('UPDATE "${t.actualTableName}" SET uid = lower(hex(randomblob(12))) WHERE uid IS NULL');
+      }
+    });
+  }
 
   /// Old khata imported by 1.5 / 1.6 becomes the opening balance.
   Future<void> markOldKhataAsOpening() => customStatement(
@@ -115,6 +185,7 @@ class AppDatabase extends _$AppDatabase {
             kind: Value(c.$4),
             isSystem: const Value(true),
             sortOrder: Value(order++),
+            uid: Value(systemCategoryUid(c.$1)),
           ),
         );
       }

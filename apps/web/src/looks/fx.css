@@ -148,3 +148,13 @@ html[data-motion='off'] .fx-levelup {
     flex-basis: 100%;
   }
 }
+
+/* Light versions: the Beast word gets a full black outline so lime reads on concrete. */
+html[data-theme='light'] .fx-word[data-look='beast'] {
+  text-shadow:
+    -2px 0 0 #0b0b0b,
+    2px 0 0 #0b0b0b,
+    0 -2px 0 #0b0b0b,
+    0 2px 0 #0b0b0b,
+    4px 4px 0 #0b0b0b;
+}

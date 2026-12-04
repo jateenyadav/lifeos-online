@@ -20,8 +20,10 @@ export const ownMinor = (txn) =>
 
 /** Counts in balances and totals: cleared and not deleted. */
 export const counts = (txn) => txn.status === 'cleared' && !txn.deleted;
+/** A credit marked as the refund of a payment (the phone can also flag one without the payment). */
 export const isRefund = (txn) =>
-  txn.direction === 'credit' && Boolean(txn.refundOfId);
+  txn.direction === 'credit' &&
+  (Boolean(txn.refundOfId) || txn.isRefund === true);
 export const signed = (txn) =>
   txn.direction === 'credit' ? txn.amountMinor : -txn.amountMinor;
 
@@ -60,6 +62,33 @@ export function spendDelta(txn) {
   if (!counts(txn) || txn.isTransfer) return 0;
   if (txn.direction === 'debit') return ownMinor(txn);
   return isRefund(txn) ? -ownMinor(txn) : 0;
+}
+
+/**
+ * Spending per category, like the phone's MonthData.categorySpend(): a debit split into
+ * categories (phone TransactionSplits, row `splits`) counts each part in its own category;
+ * everything else adds its spendDelta. Categories at or below 0 are dropped.
+ */
+export function categorySpend(txns) {
+  const totals = new Map();
+  const add = (category, minor) =>
+    totals.set(category, (totals.get(category) ?? 0) + minor);
+  for (const txn of txns) {
+    if (
+      txn.splits?.length &&
+      txn.direction === 'debit' &&
+      counts(txn) &&
+      !txn.isTransfer
+    ) {
+      for (const part of txn.splits) add(part.category, part.amountMinor);
+      continue;
+    }
+    const delta = spendDelta(txn);
+    if (delta) add(txn.category, delta);
+  }
+  for (const [category, minor] of totals)
+    if (minor <= 0) totals.delete(category);
+  return totals;
 }
 
 /** opening + cleared credits − cleared debits. Transfers count (money really moved). */

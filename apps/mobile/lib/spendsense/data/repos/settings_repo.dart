@@ -36,6 +36,10 @@ class SettingKeys {
   /// app on this phone reads them and sync brings them here).
   static const captureHere = 'capture_here';
 
+  /// exportedAt (epoch ms) of the backup last restored on this phone; set by
+  /// every restore. LifeOS sync uses it to notice that int ids changed.
+  static const syncRestoredFrom = 'sync_restored_from';
+
   /// Device-specific Drive state that a restore must not overwrite.
   static const driveKeys = [
     driveConnected,
@@ -52,6 +56,7 @@ class SettingKeys {
     driveSyncSeen,
     driveLastSyncAt,
     captureHere,
+    syncRestoredFrom,
   ];
 }
 

@@ -9,18 +9,23 @@ import {
   Car,
   Clapperboard,
   Fuel,
+  Gift,
   GraduationCap,
   HandCoins,
   HeartPulse,
   Home,
+  Landmark,
+  Plane,
   Receipt,
   ShoppingBag,
   ShoppingCart,
   Sparkles,
+  Store,
   TrendingUp,
   Utensils,
 } from 'lucide-react';
 import Avatar from '../ui/Avatar.jsx';
+import { useCategories } from './client.js';
 import {
   dayLabel,
   inr,
@@ -48,6 +53,18 @@ export const categoryIcons = {
   Gift: Sparkles,
   'Other income': HandCoins,
   Cab: Car,
+  // The phone app's own category names (SpendSense defaults).
+  'Food & Dining': Utensils,
+  Transport: Car,
+  'Bills & Utilities': Receipt,
+  'Personal Care': Sparkles,
+  'EMI & Loans': Landmark,
+  'Gifts & Donations': Gift,
+  'Fees & Charges': Receipt,
+  Business: Store,
+  Cashback: BadgeIndianRupee,
+  'Other Income': HandCoins,
+  Flight: Plane,
 };
 
 /** Coloured amount: money out is coral with "−", money in is mint with "+". */
@@ -150,7 +167,7 @@ export function EmptyState({ icon: Icon = Inbox, title, detail, children }) {
 
 const peerLabels = {
   lent: 'They owe me',
-  split: 'Split',
+  split: 'Split bill',
   repaid: 'Paid back',
   borrowed: 'Borrowed',
   got_back: 'Got back',
@@ -164,16 +181,29 @@ export function TxnRow({ txn, accounts = [], onOpen }) {
     ? ArrowLeftRight
     : (categoryIcons[txn.category] ??
       (txn.direction === 'credit' ? ArrowDownLeft : ArrowUpRight));
+  const book = useCategories();
   const account = accounts.find((entry) => entry.id === txn.accountId);
   const partial =
     txn.ownMinor != null && txn.ownMinor !== txn.amountMinor && !txn.isTransfer;
+  const parts = txn.splits?.length ? txn.splits : null;
+  const color = txn.isTransfer ? null : book.recordColor(txn.category);
+  const categoryText = parts
+    ? parts.length > 2
+      ? `${parts[0].category} + ${parts.length - 1} more`
+      : parts.map((part) => part.category).join(' + ')
+    : txn.category;
   return (
     <li>
       <button type="button" className="txn-row" onClick={() => onOpen(txn)}>
         {txn.isPerson ? (
           <Avatar name={txn.counterparty || txn.title} size={40} />
         ) : (
-          <span className="txn-icon" data-cat={txn.category} aria-hidden="true">
+          <span
+            className={`txn-icon ${color ? 'has-phone-color' : ''}`}
+            data-cat={txn.category}
+            style={color ? { '--cat': color } : undefined}
+            aria-hidden="true"
+          >
             <Icon size={18} />
           </span>
         )}
@@ -182,7 +212,7 @@ export function TxnRow({ txn, accounts = [], onOpen }) {
           <small>
             {dayLabel(txn.date)}
             {txn.time ? ` · ${txn.time}` : ''} ·{' '}
-            {txn.isTransfer ? 'Transfer' : txn.category}
+            {txn.isTransfer ? 'Transfer' : categoryText}
             {account ? ` · ${account.name}` : ''}
           </small>
           <span className="txn-badges">
@@ -205,7 +235,17 @@ export function TxnRow({ txn, accounts = [], onOpen }) {
             {txn.reimburseTag === 'received' && (
               <span className="badge badge-teal">Reimbursement</span>
             )}
-            {txn.refundOfId && <span className="badge badge-teal">Refund</span>}
+            {parts && (
+              <span
+                className="badge badge-info"
+                title={`Split into ${parts.length} categories`}
+              >
+                Split
+              </span>
+            )}
+            {(txn.refundOfId || txn.isRefund) && (
+              <span className="badge badge-teal">Refund</span>
+            )}
             {txn.source !== 'manual' && (
               <span className="badge badge-quiet">
                 {sourceLabels[txn.source] ?? txn.source}

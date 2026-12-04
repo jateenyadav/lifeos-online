@@ -396,8 +396,11 @@ class _LoginScreenState extends State<LoginScreen> {
                       minimumSize: const Size(double.infinity, 50),
                       side: BorderSide(
                         color: context.lc.beast
-                            ? const Color(0xFF333333)
+                            ? (context.lc.dark
+                                  ? const Color(0xFF333333)
+                                  : const Color(0xFF0B0B0B))
                             : context.lc.border,
+                        width: context.lc.loudLight ? 1.5 : 1,
                       ),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 16,
@@ -509,6 +512,7 @@ class _LoginScreenState extends State<LoginScreen> {
         decoration: BoxDecoration(
           color: LifeColors.lime,
           borderRadius: BorderRadius.circular(6),
+          border: Border.fromBorderSide(c.fillEdge),
         ),
         clipBehavior: Clip.antiAlias,
         child: Stack(
@@ -565,11 +569,13 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
       );
     }
+    // Level Up light: a yellow hero, ink heading with the pink shadow.
+    final heroInk = c.dark ? null : const Color(0xFF1A1040);
     return Container(
       margin: const EdgeInsets.all(3),
       padding: const EdgeInsets.fromLTRB(20, 22, 20, 24),
       decoration: BoxDecoration(
-        color: const Color(0xFF2E1A6E),
+        color: c.dark ? const Color(0xFF2E1A6E) : LifeColors.pixelYellow,
         boxShadow: LifeColors.pixelFrame(4),
       ),
       child: Column(
@@ -584,7 +590,7 @@ class _LoginScreenState extends State<LoginScreen> {
               textScaler: big,
               style: t.displaySmall?.copyWith(
                 fontSize: box.maxWidth < 360 ? 18 : 22,
-                color: LifeColors.pixelYellow,
+                color: heroInk ?? LifeColors.pixelYellow,
                 shadows: const [
                   Shadow(color: LifeColors.pixelPink, offset: Offset(3, 3)),
                 ],
@@ -594,7 +600,7 @@ class _LoginScreenState extends State<LoginScreen> {
           const SizedBox(height: 14),
           Text(
             'Daily quests: lift, eat, walk. Earn XP. Level up your life.',
-            style: t.bodyLarge?.copyWith(color: c.muted),
+            style: t.bodyLarge?.copyWith(color: heroInk ?? c.muted),
           ),
         ],
       ),
@@ -634,12 +640,19 @@ class _LoginScreenState extends State<LoginScreen> {
                                 : EdgeInsets.zero,
                             padding: const EdgeInsets.fromLTRB(20, 22, 20, 22),
                             decoration: BoxDecoration(
-                              color: c.arcade
+                              color: !c.dark
+                                  ? c.surface
+                                  : c.arcade
                                   ? const Color(0xFF1A1040)
                                   : const Color(0xFF0F0F0F),
                               borderRadius: BorderRadius.circular(c.radius),
                               border: c.beast
-                                  ? Border.all(color: c.border)
+                                  ? Border.all(
+                                      color: c.dark
+                                          ? c.border
+                                          : const Color(0xFF0B0B0B),
+                                      width: c.dark ? 1 : 2,
+                                    )
                                   : null,
                               boxShadow: c.arcade
                                   ? LifeColors.pixelFrame(4)
@@ -662,7 +675,11 @@ class _LoginScreenState extends State<LoginScreen> {
                                         ),
                                   style: c.arcade
                                       ? t.headlineMedium?.copyWith(
-                                          color: LifeColors.pixelCyan,
+                                          // Light: an ink heading with
+                                          // the pink pixel shadow.
+                                          color: c.dark
+                                              ? LifeColors.pixelCyan
+                                              : c.heading,
                                         )
                                       : t.headlineMedium?.copyWith(
                                           fontSize: 30,

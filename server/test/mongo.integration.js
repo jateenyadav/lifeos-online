@@ -12,6 +12,10 @@ import { AiKnowledge, mongoAiKnowledge } from '../src/ai-models.js';
 import { moneyModels, mongoMoney } from '../src/money/store-mongo.js';
 import { createAccountDeletion } from '../src/account-deletion.js';
 import { gymModels, mongoGym } from '../src/gym/store-mongo.js';
+import {
+  moneyRecordModels,
+  mongoMoneyRecords,
+} from '../src/money/records-mongo.js';
 
 test('password login, shared sessions, expiry and logout against real MongoDB', async () => {
   const uri =
@@ -945,6 +949,188 @@ test('Gym sync against real MongoDB: last write wins, seq paging, limits, deleti
   } finally {
     if (owner) {
       await mongoGym.deleteUser(owner._id);
+      await Session.deleteMany({ userId: owner._id });
+      await User.deleteOne({ _id: owner._id });
+    }
+    await mongoose.disconnect();
+  }
+});
+
+test('Money sync against real MongoDB: link, records, ext, blobs, stop syncing', async () => {
+  const uri =
+    process.env.TEST_MONGODB_URI || 'mongodb://127.0.0.1:27017/lifeos_test';
+  if (!new URL(uri).pathname.slice(1).endsWith('_test'))
+    throw new Error(
+      'Integration tests require a database name ending in _test.',
+    );
+  let owner;
+  try {
+    await mongoose.connect(uri, { serverSelectionTimeoutMS: 10000 });
+    await Promise.all(
+      [
+        User,
+        Session,
+        ...Object.values(moneyModels),
+        ...Object.values(moneyRecordModels),
+      ].map((model) => model.createIndexes()),
+    );
+    owner = await User.create({
+      name: 'Money sync learner',
+      email: `${randomUUID()}@example.com`,
+    });
+    const token = randomBytes(32).toString('base64url');
+    await Session.create({
+      userId: owner._id,
+      tokenHash: hashToken(token),
+      expiresAt: new Date(Date.now() + 60000),
+    });
+    const app = createApp({
+      config: {
+        webOrigins: ['http://localhost:5173'],
+        sessionDays: 7,
+        cookieSameSite: 'lax',
+        production: false,
+        trustProxyHops: 0,
+      },
+      users: mongoUsers,
+      sessions: mongoSessions,
+      money: mongoMoney,
+      moneyRecords: mongoMoneyRecords,
+      verifyGoogle: async () => {},
+    });
+    const call = (method, path, body, phone = true) => {
+      const agent = request(app);
+      const pending = agent[method](`/api/money${path}`)
+        .set('X-Client-Type', 'mobile')
+        .set('Authorization', `Bearer ${token}`);
+      if (phone) pending.set('X-LifeOS-Client', 'mobile');
+      return body === undefined ? pending : pending.send(body);
+    };
+    const uid = () => randomBytes(12).toString('hex');
+    await call('post', '/txns', {
+      date: '2026-10-01',
+      amountMinor: 5000,
+      direction: 'debit',
+      title: 'Old test data',
+    }).expect(201);
+    const linked = (await call('post', '/link', {}).expect(200)).body;
+    assert.equal(linked.linked, true);
+    assert.equal(
+      await moneyModels.txns.countDocuments({ userId: owner._id }),
+      0,
+    );
+    const category = {
+      col: 'category',
+      id: uid(),
+      updatedAt: 1,
+      deleted: false,
+      data: { name: 'Food', kind: 'expense', sortOrder: 0 },
+    };
+    const txn = {
+      col: 'txn',
+      id: uid(),
+      updatedAt: 10,
+      deleted: false,
+      data: {
+        amountPaise: 25000,
+        direction: 'debit',
+        occurredAt: Date.parse('2026-10-03T08:15:00Z'),
+        merchantRaw: 'Swiggy',
+        categoryId: category.id,
+        channel: 'upi',
+        status: 'cleared',
+        source: 'sms',
+        confidence: 100,
+      },
+    };
+    await call('post', '/sync', { cursor: 0, changes: [category, txn] }).expect(
+      200,
+    );
+    // A website edit keeps the phone's fields and adds a server-only one.
+    await call('patch', `/txns/${txn.id}`, { purpose: 'Office' }, false).expect(
+      200,
+    );
+    // The phone's next change keeps it (ext is never sent, never lost).
+    await call('post', '/sync', {
+      cursor: 0,
+      changes: [
+        { ...txn, updatedAt: Date.now(), data: { ...txn.data, note: 'x' } },
+      ],
+    }).expect(200);
+    const row = (await call('get', '/txns', undefined, false).expect(200)).body
+      .items[0];
+    assert.deepEqual(
+      [row.purpose, row.note, row.category, row.date, row.time],
+      ['Office', 'x', 'Food', '2026-10-03', '13:45'],
+    );
+    const stored = await moneyRecordModels.records
+      .findOne({ userId: owner._id, col: 'txn', id: txn.id })
+      .lean();
+    assert.equal(stored.ext.purpose, 'Office');
+    // Tie keeps the stored copy.
+    const before = (await mongoMoneyRecords.status(owner._id)).seq;
+    await call('post', '/sync', {
+      cursor: 0,
+      changes: [
+        {
+          ...txn,
+          updatedAt: stored.updatedAt,
+          data: { ...txn.data, note: 'tie' },
+        },
+      ],
+    }).expect(200);
+    assert.equal((await mongoMoneyRecords.status(owner._id)).seq, before);
+
+    // Photo bytes round-trip through moneyblobs.
+    const bytes = Buffer.concat([
+      Buffer.from([0xff, 0xd8, 0xff, 0xe0]),
+      Buffer.alloc(300, 9),
+    ]);
+    const attachment = {
+      col: 'attachment',
+      id: uid(),
+      updatedAt: 20,
+      deleted: false,
+      data: {
+        ownerType: 'transaction',
+        ownerId: txn.id,
+        mimeType: 'image/jpeg',
+      },
+    };
+    await call('post', '/sync', { cursor: 0, changes: [attachment] }).expect(
+      200,
+    );
+    await call('put', `/sync/blobs/${attachment.id}`)
+      .set('Content-Type', 'image/jpeg')
+      .send(bytes)
+      .expect(200);
+    const photo = await call(
+      'get',
+      `/photos/${attachment.id}`,
+      undefined,
+      false,
+    ).expect(200);
+    assert.ok(Buffer.from(photo.body).equals(bytes));
+
+    const stopped = (
+      await call('delete', '/link', undefined, false).expect(200)
+    ).body;
+    assert.equal(stopped.linked, false);
+    for (const name of ['records', 'blobs'])
+      assert.equal(
+        await moneyRecordModels[name].countDocuments({ userId: owner._id }),
+        0,
+        name,
+      );
+    assert.ok(
+      (await mongoMoneyRecords.purgeTombstones(Date.now())) >= 0,
+      'purge runs',
+    );
+  } finally {
+    if (owner) {
+      await mongoMoneyRecords.deleteUser(owner._id);
+      for (const model of Object.values(moneyModels))
+        await model.deleteMany({ userId: owner._id });
       await Session.deleteMany({ userId: owner._id });
       await User.deleteOne({ _id: owner._id });
     }

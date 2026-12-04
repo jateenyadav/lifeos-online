@@ -23,6 +23,12 @@ const userSchema = new mongoose.Schema(
     demoExpiresAt: { type: Date, index: { sparse: true } },
     // Set once the old spending space was copied into Money v2 (docs/MONEY.md §3).
     moneyMigratedAt: { type: Date },
+    // 'records' once the phone linked Money sync (docs/MONEY_SYNC.md §1); default 'mongo'.
+    moneyStore: {
+      type: String,
+      enum: ['mongo', 'records'],
+      default: undefined,
+    },
   },
   { timestamps: true },
 );

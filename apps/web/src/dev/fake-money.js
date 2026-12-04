@@ -24,9 +24,64 @@ const shift = (month, delta) => {
 };
 const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
 
+const fixedExpense = [
+  'Food',
+  'Groceries',
+  'Travel',
+  'Fuel',
+  'Shopping',
+  'Bills',
+  'Rent',
+  'Health',
+  'Entertainment',
+  'Education',
+  'Investments',
+  'Other',
+];
+const fixedIncome = ['Salary', 'Refund', 'Interest', 'Gift', 'Other income'];
+/** The phone app's default categories (SpendSense database.dart), Material colours. */
+const phoneCategories = [
+  ['Groceries', 0xff4caf50, 'expense'],
+  ['Food & Dining', 0xffff5722, 'expense'],
+  ['Shopping', 0xffe91e63, 'expense'],
+  ['Transport', 0xff2196f3, 'expense'],
+  ['Fuel', 0xff795548, 'expense'],
+  ['Bills & Utilities', 0xff3f51b5, 'expense'],
+  ['Rent', 0xff009688, 'expense'],
+  ['Health', 0xfff44336, 'expense'],
+  ['Entertainment', 0xff9c27b0, 'expense'],
+  ['Travel', 0xff00bcd4, 'expense'],
+  ['Education', 0xffffc107, 'expense'],
+  ['Personal Care', 0xffcddc39, 'expense'],
+  ['EMI & Loans', 0xff607d8b, 'expense'],
+  ['Investments', 0xff8bc34a, 'expense'],
+  ['Gifts & Donations', 0xff673ab7, 'expense'],
+  ['Fees & Charges', 0xff9e9e9e, 'expense'],
+  ['Other', 0xff607d8b, 'expense'],
+  ['Salary', 0xff4caf50, 'income'],
+  ['Business', 0xff009688, 'income'],
+  ['Interest', 0xff03a9f4, 'income'],
+  ['Cashback', 0xffff9800, 'income'],
+  ['Other Income', 0xff4caf50, 'income'],
+];
+/** Fixed names → the phone's names, for the synced demo story. */
+const phoneName = {
+  Food: 'Food & Dining',
+  Bills: 'Bills & Utilities',
+  Gift: 'Gifts & Donations',
+  'Other income': 'Other Income',
+};
+const UNCATEGORIZED = 'Uncategorized';
+
+/**
+ * synced: true acts like an account linked to the phone (docs/MONEY_SYNC.md): the phone's
+ * categories with colours, budgets that repeat every month, settlements, split payments,
+ * a sync status whose seq moves on every change, and phoneSync() to fake a phone sync.
+ */
 export function createFakeMoney({
   today = dayKey(new Date()),
   seed = true,
+  synced = false,
 } = {}) {
   let counter = 0;
   const id = (prefix) =>
@@ -40,7 +95,43 @@ export function createFakeMoney({
     photos: [],
     budgets: [],
     merchants: [],
+    settlements: [],
+    categories: synced
+      ? phoneCategories.map(([name, colorValue, kind], index) => ({
+          id: `c${(index + 1).toString(16).padStart(23, '0')}`,
+          name,
+          kind,
+          color: `#${(colorValue & 0xffffff).toString(16).padStart(6, '0')}`,
+          iconCode: null,
+          colorValue,
+          isSystem: true,
+          sortOrder: index,
+        }))
+      : [
+          ...fixedExpense.map((name) => ({ name, kind: 'expense' })),
+          ...fixedIncome.map((name) => ({ name, kind: 'income' })),
+        ].map((item, index) => ({
+          id: null,
+          ...item,
+          color: null,
+          iconCode: null,
+          colorValue: null,
+          isSystem: true,
+          sortOrder: index,
+        })),
+    sync: {
+      seq: synced ? 41 : 0,
+      lastPhoneSyncAt: synced
+        ? new Date(Date.now() - 2 * 60000).toISOString()
+        : null,
+    },
   };
+  const categoryKnown = (name, { expenseOnly = false } = {}) =>
+    state.categories.some(
+      (c) =>
+        c.name.toLowerCase() === String(name).toLowerCase() &&
+        (!expenseOnly || c.kind !== 'income'),
+    );
 
   const own = (t) =>
     clamp(
@@ -85,6 +176,7 @@ export function createFakeMoney({
       isTransfer: false,
       transferId: null,
       refundOfId: null,
+      isRefund: false,
       possibleDuplicateOf: null,
       reimburseTag: null,
       reimburseMinor: 0,
@@ -135,13 +227,16 @@ export function createFakeMoney({
     for (const t of list) {
       if (!counts(t)) continue;
       if (t.direction === 'debit') spent += own(t);
-      else if (t.refundOfId) spent -= own(t);
+      else if (t.refundOfId || t.isRefund) spent -= own(t);
     }
     return Math.max(0, spent);
   }
   const incomeOf = (list) =>
     list
-      .filter((t) => counts(t) && t.direction === 'credit' && !t.refundOfId)
+      .filter(
+        (t) =>
+          counts(t) && t.direction === 'credit' && !t.refundOfId && !t.isRefund,
+      )
       .reduce((s, t) => s + own(t), 0);
   const inMonth = (month) => live().filter((t) => t.date.startsWith(month));
 
@@ -277,12 +372,18 @@ export function createFakeMoney({
     const spentMinor = spendOf(list);
     const incomeMinor = incomeOf(list);
     const budgetRow = state.budgets.find(
-      (b) => b.month === month && b.category === '*',
+      (b) => (synced || b.month === month) && b.category === '*',
     );
+    // Like the server's categorySpend(): a split payment counts each part in its category.
     const byCategory = new Map();
+    const addCategory = (name, minor) =>
+      byCategory.set(name, (byCategory.get(name) || 0) + minor);
     for (const t of list)
-      if (counts(t) && t.direction === 'debit' && own(t) > 0)
-        byCategory.set(t.category, (byCategory.get(t.category) || 0) + own(t));
+      if (counts(t) && t.direction === 'debit' && t.splits?.length)
+        for (const part of t.splits)
+          addCategory(part.category, part.amountMinor);
+      else if (counts(t) && t.direction === 'debit' && own(t) > 0)
+        addCategory(t.category, own(t));
     const [y, m] = month.split('-').map(Number);
     const days = new Date(y, m, 0).getDate();
     const daily = Array.from({ length: days }, (_, i) => {
@@ -579,16 +680,38 @@ export function createFakeMoney({
     const q = Object.fromEntries(parsed.searchParams);
     const parts = path.split('/').filter(Boolean);
     try {
-      return route(method, parts, q, body || {});
+      const result = route(method, parts, q, body || {});
+      // A website change becomes record changes on a synced account: the seq moves.
+      if (synced && method !== 'GET' && result.status < 400)
+        state.sync.seq += 1;
+      return result;
     } catch (error) {
       return fail(error.status || 400, error.message);
     }
+  }
+
+  /** Fakes one phone sync: the time moves, the seq moves, maybe a new phone payment. */
+  function phoneSync({ txn } = {}) {
+    state.sync.lastPhoneSyncAt = new Date().toISOString();
+    state.sync.seq += 1;
+    return txn ? view(addTxn({ source: 'sms', ...txn })) : null;
   }
 
   function route(method, parts, q, body) {
     const [head, second, third, fourth] = parts;
     if (head === 'overview' && method === 'GET')
       return ok(overview(q.month || monthOf(today)));
+    if (head === 'categories' && method === 'GET')
+      return ok({
+        source: synced ? 'records' : 'fixed',
+        items: state.categories,
+      });
+    if (head === 'sync' && second === 'status' && method === 'GET')
+      return ok({
+        linked: synced,
+        lastPhoneSyncAt: state.sync.lastPhoneSyncAt,
+        seq: state.sync.seq,
+      });
 
     if (head === 'txns' && !second) {
       if (method === 'POST') {
@@ -668,7 +791,8 @@ export function createFakeMoney({
       }
       if (third === 'refund-of') {
         txn.refundOfId = body.originalId ?? null;
-        if (txn.refundOfId) txn.category = 'Refund';
+        txn.isRefund = Boolean(txn.refundOfId);
+        if (txn.refundOfId && !synced) txn.category = 'Refund';
         return ok({ txn: view(txn) });
       }
       if (third === 'transfer') {
@@ -916,7 +1040,51 @@ export function createFakeMoney({
                 p.ownerType === 'khata_contact' && p.ownerId === contact.id,
             )
             .map((p) => ({ id: p.id, caption: p.caption })),
+          settlements: state.settlements
+            .filter((x) => x.contactId === contact.id)
+            .sort(
+              (a, b) =>
+                b.date.localeCompare(a.date) || b.id.localeCompare(a.id),
+            ),
         });
+      }
+      if (fourth === 'settle' && method === 'POST') {
+        const before = contactBalance(contact.id).adjustedMinor;
+        if (before === 0) return fail(400, 'Already settled.');
+        const amountMinor = body.amountMinor ?? Math.abs(before);
+        const direction = before > 0 ? 'got' : 'gave';
+        const entry = addEntry({
+          contactId: contact.id,
+          direction,
+          amountMinor,
+          date: body.date || today,
+          note: body.note || 'Settlement',
+        });
+        const after = contactBalance(contact.id).adjustedMinor;
+        let settlement = null;
+        if (synced) {
+          settlement = {
+            id: id('s'),
+            contactId: contact.id,
+            entryId: entry.id,
+            amountMinor,
+            direction,
+            balanceBeforeMinor: before,
+            balanceAfterMinor: after,
+            date: entry.date,
+            note: body.note ?? '',
+          };
+          state.settlements.push(settlement);
+        }
+        return ok(
+          {
+            entry,
+            settlement,
+            balanceBeforeMinor: before,
+            balanceAfterMinor: after,
+          },
+          201,
+        );
       }
       if (!fourth && method === 'PATCH') {
         Object.assign(contact, body);
@@ -929,6 +1097,9 @@ export function createFakeMoney({
           (a) => a.contactId !== contact.id,
         );
         state.photos = state.photos.filter((p) => p.ownerId !== contact.id);
+        state.settlements = state.settlements.filter(
+          (x) => x.contactId !== contact.id,
+        );
         return { status: 204, body: null };
       }
       if (fourth === 'entries') {
@@ -1097,18 +1268,40 @@ export function createFakeMoney({
         state.photos = state.photos.filter((p) => p !== photo);
         return { status: 204, body: null };
       }
+      if (!photo.data)
+        return fail(
+          404,
+          'This photo is still on the phone. Open the app to upload it.',
+        );
       return { status: 200, bytes: { mime: photo.mime, base64: photo.data } };
     }
 
     if (head === 'subscriptions') return ok({ items: subscriptions() });
     if (head === 'budgets') {
+      // Synced: phone budgets repeat every month, so each one shows in the month asked for.
       if (method === 'GET')
         return ok({
-          items: state.budgets.filter((b) => !q.month || b.month === q.month),
+          items: synced
+            ? state.budgets.map((b) => ({
+                ...b,
+                month: q.month || monthOf(today),
+              }))
+            : state.budgets.filter((b) => !q.month || b.month === q.month),
         });
       if (method === 'PUT') {
+        if (
+          body.category !== '*' &&
+          !categoryKnown(body.category, { expenseOnly: true })
+        )
+          return fail(
+            400,
+            body.category === UNCATEGORIZED
+              ? 'Budgets need a category.'
+              : 'Pick one of your spending categories.',
+          );
         let row = state.budgets.find(
-          (b) => b.month === body.month && b.category === body.category,
+          (b) =>
+            (synced || b.month === body.month) && b.category === body.category,
         );
         if (!row) {
           row = {
@@ -1482,7 +1675,103 @@ export function createFakeMoney({
       source: 'sms',
     });
     state.accounts[0].bankBalanceMinor = balanceOf(state.accounts[0]) + 125000;
+    if (synced) seedPhoneStory({ bank, card, rahul });
   }
 
-  return { state, handle, today };
+  /** What a linked phone adds: its own category names, splits, refunds, settlements. */
+  function seedPhoneStory({ bank, card, rahul }) {
+    for (const t of state.txns)
+      t.category = phoneName[t.category] ?? t.category;
+    for (const b of state.budgets)
+      b.category = phoneName[b.category] ?? b.category;
+    for (const t of state.txns) if (t.needsReview) t.category = UNCATEGORIZED;
+    addTxn({
+      date: addDays(today, -1),
+      time: '18:42',
+      amountMinor: 345000,
+      title: 'DMart',
+      category: 'Groceries',
+      accountId: bank.id,
+      channel: 'UPI',
+      source: 'sms',
+      splits: [
+        { category: 'Groceries', amountMinor: 260000 },
+        { category: 'Personal Care', amountMinor: 85000 },
+      ],
+    });
+    addTxn({
+      date: addDays(today, -2),
+      amountMinor: 129900,
+      direction: 'credit',
+      title: 'Myntra refund',
+      category: 'Shopping',
+      isRefund: true,
+      accountId: card.id,
+      channel: 'Card',
+      source: 'sms',
+    });
+    // An earlier part payment from Rahul, saved on the phone with "Settle up".
+    addEntry({
+      contactId: rahul.id,
+      direction: 'gave',
+      amountMinor: 50000,
+      date: addDays(today, -30),
+      note: 'Movie tickets',
+    });
+    const part = addEntry({
+      contactId: rahul.id,
+      direction: 'got',
+      amountMinor: 50000,
+      date: addDays(today, -25),
+      note: 'Settlement',
+    });
+    state.settlements.push({
+      id: id('s'),
+      contactId: rahul.id,
+      entryId: part.id,
+      amountMinor: 50000,
+      direction: 'got',
+      balanceBeforeMinor: 250000,
+      balanceAfterMinor: 200000,
+      date: part.date,
+      note: 'Part payment',
+    });
+    // Neha: settled on the phone; her notebook photo is not uploaded yet (GET → 404).
+    const neha = findContact('Neha Gupta');
+    addEntry({
+      contactId: neha.id,
+      direction: 'gave',
+      amountMinor: 180000,
+      date: addDays(today, -20),
+      note: 'Concert tickets',
+    });
+    const paid = addEntry({
+      contactId: neha.id,
+      direction: 'got',
+      amountMinor: 180000,
+      date: addDays(today, -12),
+      note: 'Settlement',
+    });
+    state.settlements.push({
+      id: id('s'),
+      contactId: neha.id,
+      entryId: paid.id,
+      amountMinor: 180000,
+      direction: 'got',
+      balanceBeforeMinor: 180000,
+      balanceAfterMinor: 0,
+      date: paid.date,
+      note: '',
+    });
+    state.photos.push({
+      id: id('p'),
+      ownerType: 'khata_contact',
+      ownerId: neha.id,
+      mime: 'image/jpeg',
+      data: null,
+      caption: 'Notebook page',
+    });
+  }
+
+  return { state, handle, today, synced, phoneSync };
 }

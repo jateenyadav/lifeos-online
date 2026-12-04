@@ -1,0 +1,424 @@
+/*
+ * Beast Mode light (docs/design/LOOKS.md §1b): concrete and white, black type, acid lime
+ * only as fills with black text (and a 2px black outline where lime sits on white).
+ * Lime-coloured text becomes olive (--primary). Shapes, type and motion come from
+ * beast.css; this file only changes colours. Every rule adds [data-theme='light'], so it
+ * wins over beast.css without touching the dark look.
+ */
+
+/* ---------- Base ---------- */
+html[data-look='beast'][data-theme='light'] :focus-visible {
+  outline-color: #0b0b0b;
+}
+
+/* ---------- Buttons: lime fill, black text, 2px black outline ---------- */
+html[data-look='beast'][data-theme='light'] .btn-primary,
+html[data-look='beast'][data-theme='light'] .primary-button,
+html[data-look='beast'][data-theme='light'] .space-primary {
+  background: var(--lime);
+  color: #0b0b0b;
+  box-shadow: 0 0 0 2px #0b0b0b;
+}
+html[data-look='beast'][data-theme='light'] .btn-primary:hover:not(:disabled),
+html[data-look='beast'][data-theme='light']
+  .primary-button:hover:not(:disabled),
+html[data-look='beast'][data-theme='light']
+  .space-primary:hover:not(:disabled) {
+  background: var(--lime);
+  box-shadow:
+    0 0 0 2px #0b0b0b,
+    5px 5px 0 #0b0b0b;
+}
+html[data-look='beast'][data-theme='light'] .btn-quiet,
+html[data-look='beast'][data-theme='light'] .space-secondary {
+  border-color: #0b0b0b;
+}
+html[data-look='beast'][data-theme='light'] .btn-quiet:hover:not(:disabled),
+html[data-look='beast'][data-theme='light']
+  .space-secondary:hover:not(:disabled) {
+  background: var(--lime);
+  border-color: #0b0b0b;
+  color: #0b0b0b;
+}
+/* Selected chips and filters: lime fill, black text. */
+html[data-look='beast'][data-theme='light'] .chip[aria-pressed='true'],
+html[data-look='beast'][data-theme='light']
+  .space-filters
+  button[aria-pressed='true'],
+html[data-look='beast'][data-theme='light'] .btn-quiet[aria-pressed='true'] {
+  background: var(--lime);
+  border-color: #0b0b0b;
+  color: #0b0b0b;
+}
+
+/* ---------- Cards: white on concrete, black left border ---------- */
+html[data-look='beast'][data-theme='light'] .card,
+html[data-look='beast'][data-theme='light'] .space-stat,
+html[data-look='beast'][data-theme='light'] .space-editor,
+html[data-look='beast'][data-theme='light'] .workout-record,
+html[data-look='beast'][data-theme='light'] .routine-record,
+html[data-look='beast'][data-theme='light'] .today-checklist,
+html[data-look='beast'][data-theme='light'] .today-reminders,
+html[data-look='beast'][data-theme='light'] .quick-space,
+html[data-look='beast'][data-theme='light'] .activity-strip,
+html[data-look='beast'][data-theme='light'] .space-empty,
+html[data-look='beast'][data-theme='light'] .unscheduled-list,
+html[data-look='beast'][data-theme='light'] .lumi-card {
+  border-left-color: #0b0b0b;
+  box-shadow: inset 0 0 0 1px #d6d6cc;
+}
+html[data-look='beast'][data-theme='light'] .gym-hero {
+  box-shadow: none;
+}
+html[data-look='beast'][data-theme='light'] a.space-stat:hover,
+html[data-look='beast'][data-theme='light'] .quick-space:hover {
+  border-color: #0b0b0b;
+  background: #ffffff;
+  box-shadow:
+    inset 0 0 0 1px #0b0b0b,
+    5px 5px 0 var(--lime);
+}
+html[data-look='beast'][data-theme='light'] .stat-icon,
+html[data-look='beast'][data-theme='light'] .quick-icon {
+  color: var(--lime);
+}
+html[data-look='beast'][data-theme='light'] .demo-banner,
+html[data-look='beast'][data-theme='light'] .workspace-notice {
+  border-color: #d6d6cc;
+  border-left-color: var(--hot-fill);
+  background: #ffffff;
+}
+html[data-look='beast'][data-theme='light'] .field input,
+html[data-look='beast'][data-theme='light'] .field select,
+html[data-look='beast'][data-theme='light'] .field textarea,
+html[data-look='beast'][data-theme='light'] .search-box,
+html[data-look='beast'][data-theme='light'] .global-search,
+html[data-look='beast'][data-theme='light'] .amount-input,
+html[data-look='beast'][data-theme='light'] .gym-num,
+html[data-look='beast'][data-theme='light'] .workspace-shell textarea,
+html[data-look='beast'][data-theme='light']
+  .login-panel
+  input:not([type='checkbox']) {
+  border-color: #8a8a80;
+  background: #ffffff;
+}
+html[data-look='beast'][data-theme='light'] .field input:focus,
+html[data-look='beast'][data-theme='light'] .field select:focus,
+html[data-look='beast'][data-theme='light'] .field textarea:focus,
+html[data-look='beast'][data-theme='light'] .global-search:focus-within,
+html[data-look='beast'][data-theme='light'] .search-box:focus-within,
+html[data-look='beast'][data-theme='light'] .login-panel input:focus,
+html[data-look='beast'][data-theme='light'] .gym-num:focus {
+  border-color: #0b0b0b;
+  box-shadow:
+    0 0 0 1px #0b0b0b,
+    0 0 0 4px var(--lime);
+}
+
+/* ---------- Shell ---------- */
+html[data-look='beast'][data-theme='light'] .brand-mark {
+  background: var(--lime);
+  box-shadow: 0 0 0 2px #0b0b0b;
+}
+html[data-look='beast'][data-theme='light'] .workspace-sidebar {
+  background: #ffffff;
+  border-right-color: #0b0b0b;
+}
+@media (min-width: 900px) {
+  html[data-look='beast'][data-theme='light'] .workspace-shell {
+    background: linear-gradient(
+      to right,
+      #ffffff calc(var(--rail, var(--sidebar)) - 1px),
+      #0b0b0b calc(var(--rail, var(--sidebar)) - 1px),
+      #0b0b0b var(--rail, var(--sidebar)),
+      transparent var(--rail, var(--sidebar))
+    );
+  }
+  html[data-look='beast'][data-theme='light']
+    .workspace-sidebar
+    nav
+    a[aria-current='page'] {
+    background: var(--lime);
+    color: #0b0b0b;
+    box-shadow: 0 0 0 2px #0b0b0b;
+  }
+  html[data-look='beast'][data-theme='light']
+    .workspace-sidebar
+    nav
+    a[aria-current='page']::before {
+    display: none;
+  }
+  html[data-look='beast'][data-theme='light']
+    .workspace-sidebar
+    nav
+    a[aria-current='page']
+    .nav-icon {
+    background: #0b0b0b;
+    color: var(--lime);
+  }
+}
+html[data-look='beast'][data-theme='light'] .nav-icon {
+  background: #e9e9e2;
+}
+html[data-look='beast'][data-theme='light'] .workspace-topbar {
+  background: color-mix(in srgb, #f2f2ec 92%, transparent);
+  border-bottom: 2px solid #0b0b0b;
+}
+html[data-look='beast'][data-theme='light'] .menu,
+html[data-look='beast'][data-theme='light'] .search-results,
+html[data-look='beast'][data-theme='light'] .sheet {
+  background: #ffffff;
+  border: 2px solid #0b0b0b;
+}
+@media (max-width: 899px) {
+  html[data-look='beast'][data-theme='light'] .workspace-sidebar {
+    background: color-mix(in srgb, #ffffff 96%, transparent);
+    border-top: 2px solid #0b0b0b;
+  }
+  html[data-look='beast'][data-theme='light']
+    .workspace-sidebar
+    nav
+    a[aria-current='page'] {
+    color: #0b0b0b;
+  }
+  html[data-look='beast'][data-theme='light']
+    .workspace-sidebar
+    nav
+    a[aria-current='page']
+    .nav-icon {
+    background: var(--lime);
+    color: #0b0b0b;
+    box-shadow: 0 0 0 2px #0b0b0b;
+  }
+}
+
+/* ---------- Tabs ---------- */
+html[data-look='beast'][data-theme='light'] .tabs {
+  border-bottom-color: #d6d6cc;
+}
+html[data-look='beast'][data-theme='light'] .tabs a[aria-current='page'] {
+  color: #0b0b0b;
+}
+html[data-look='beast'][data-theme='light'] .tabs a[aria-current='page']::after,
+html[data-look='beast'][data-theme='light']
+  .gym-tabs
+  a[aria-current='page']::after {
+  background: var(--lime);
+  height: 6px;
+  box-shadow: 0 0 0 2px #0b0b0b;
+}
+
+/* ---------- Marquee ---------- */
+html[data-look='beast'][data-theme='light'] .gym-space > .page-head::before,
+html[data-look='beast'][data-theme='light'] .today-hero::before {
+  -webkit-text-stroke-color: #d6d6cc;
+}
+html[data-look='beast'][data-theme='light'] .look-marquee span {
+  -webkit-text-stroke-color: #d6d6cc;
+}
+
+/* ---------- Rank header ---------- */
+/* "DAY 214": the number sits on a lime block. */
+html[data-look='beast'][data-theme='light'] .rank-beast h1 b {
+  display: inline-block;
+  color: #0b0b0b;
+  background: var(--lime);
+  padding: 0.04em 0.12em 0;
+  border-radius: 4px;
+  box-shadow: 0 0 0 3px #0b0b0b;
+  transform: skew(-6deg);
+}
+html[data-look='beast'][data-theme='light'] .rank-line span {
+  background: #ffffff;
+  box-shadow: inset 0 0 0 1px #0b0b0b;
+}
+html[data-look='beast'][data-theme='light'] .rank-line span:first-child {
+  background: var(--lime);
+  box-shadow: 0 0 0 2px #0b0b0b;
+}
+
+/* ---------- Today ---------- */
+html[data-look='beast'][data-theme='light'] .hero-pill {
+  background: #ffffff;
+  border-color: #0b0b0b;
+}
+html[data-look='beast'][data-theme='light'] .week-dots li {
+  background: #e2e2da;
+}
+html[data-look='beast'][data-theme='light'] .week-dots li.on {
+  background: var(--lime);
+  box-shadow: inset 0 0 0 2px #0b0b0b;
+}
+html[data-look='beast'][data-theme='light'] .progress-ring circle,
+html[data-look='beast'][data-theme='light'] .gym-ring-track {
+  stroke: #e2e2da;
+}
+/* A lime arc on a pale track needs an edge: a hairline black outline around the arc. */
+html[data-look='beast'][data-theme='light'] .progress-ring circle + circle,
+html[data-look='beast'][data-theme='light'] .gym-ring-fill {
+  stroke: var(--lime);
+  filter: drop-shadow(1px 0 0 #0b0b0b) drop-shadow(-1px 0 0 #0b0b0b)
+    drop-shadow(0 1px 0 #0b0b0b) drop-shadow(0 -1px 0 #0b0b0b);
+}
+html[data-look='beast'][data-theme='light']
+  .gym-ring[data-tone='over']
+  .gym-ring-fill {
+  stroke: #77776f;
+  filter: none;
+}
+html[data-look='beast'][data-theme='light'] .daily-progress,
+html[data-look='beast'][data-theme='light'] .gym-meter {
+  background: #e2e2da;
+  box-shadow: inset 0 0 0 1px #0b0b0b;
+}
+html[data-look='beast'][data-theme='light'] .daily-progress > span,
+html[data-look='beast'][data-theme='light'] .gym-meter i {
+  box-shadow: inset 0 0 0 1px #0b0b0b;
+}
+html[data-look='beast'][data-theme='light'] .daily-progress > span {
+  background: linear-gradient(90deg, #d4ff00, #ff3d00);
+}
+html[data-look='beast'][data-theme='light'] .gym-meter[data-tone='neutral'] i {
+  background: #77776f;
+}
+/* The Gym card on Today: the lime "go" card gets its black outline. */
+html[data-look='beast'][data-theme='light'] .space-stat.gym-card.is-todo {
+  background: var(--lime);
+  box-shadow: 0 0 0 2px #0b0b0b;
+}
+html[data-look='beast'][data-theme='light']
+  .space-stat.gym-card.is-todo
+  .stat-icon {
+  color: var(--lime);
+}
+html[data-look='beast'][data-theme='light']
+  .space-stat.gym-card.is-todo
+  strong
+  svg {
+  color: #0b0b0b;
+}
+html[data-look='beast'][data-theme='light']
+  a.space-stat.gym-card.is-todo:hover {
+  background: #e2ff4d;
+  box-shadow:
+    0 0 0 2px #0b0b0b,
+    5px 5px 0 #0b0b0b;
+}
+
+/* ---------- Gym ---------- */
+html[data-look='beast'][data-theme='light'] .gym-hero::before {
+  background: var(--lime);
+  box-shadow: 0 0 0 2px #0b0b0b;
+}
+html[data-look='beast'][data-theme='light'] .gym-hero .btn-primary {
+  background: #0b0b0b;
+  color: var(--lime);
+  box-shadow: none;
+}
+html[data-look='beast'][data-theme='light']
+  .gym-hero
+  .btn-primary:hover:not(:disabled) {
+  background: #0b0b0b;
+  box-shadow:
+    0 0 0 2px var(--lime),
+    0 0 0 4px #0b0b0b;
+}
+html[data-look='beast'][data-theme='light']
+  .gym-hero
+  .btn-quiet:hover:not(:disabled) {
+  background: #0b0b0b14;
+  color: #0b0b0b;
+}
+/* The tick stays a black block with a lime check; done turns hot orange. */
+html[data-look='beast'][data-theme='light'] .gym-tick {
+  color: var(--lime);
+}
+html[data-look='beast'][data-theme='light'] .gym-tick:hover:not(:disabled) {
+  box-shadow:
+    0 0 0 2px var(--bg),
+    0 0 0 4px #0b0b0b;
+}
+html[data-look='beast'][data-theme='light'] .gym-tick-box {
+  border-color: var(--lime);
+}
+html[data-look='beast'][data-theme='light'] .gym-tick.is-on {
+  background: var(--hot-fill);
+  color: #0b0b0b;
+  box-shadow: 0 0 0 2px #0b0b0b;
+}
+html[data-look='beast'][data-theme='light'] .gym-tick.is-on .gym-tick-box {
+  border-color: #0b0b0b;
+  color: var(--hot-fill);
+}
+html[data-look='beast'][data-theme='light'] .sheet .gym-tick:not(.is-on),
+html[data-look='beast'][data-theme='light']
+  .card:not(.gym-hero)
+  .gym-tick:not(.is-on) {
+  box-shadow: none;
+}
+html[data-look='beast'][data-theme='light'] .gym-calm {
+  background: #e9e9e2;
+}
+html[data-look='beast'][data-theme='light'] .gym-cheer,
+html[data-look='beast'][data-theme='light'] .badge-pr {
+  background: var(--hot-fill);
+  color: #0b0b0b;
+}
+html[data-look='beast'][data-theme='light'] .gym-cheer {
+  box-shadow: 0 0 0 2px #0b0b0b;
+}
+html[data-look='beast'][data-theme='light'] .gym-cal-day[data-today='true'] {
+  box-shadow:
+    inset 0 0 0 2px #0b0b0b,
+    inset 0 0 0 5px var(--lime);
+}
+html[data-look='beast'][data-theme='light'] [data-dot='gym'] {
+  background: var(--lime);
+  box-shadow: inset 0 0 0 1px #0b0b0b;
+}
+html[data-look='beast'][data-theme='light'] [data-dot='steps'] {
+  background: #0b0b0b;
+}
+html[data-look='beast'][data-theme='light'] [data-dot='food'] {
+  background: var(--hot-fill);
+}
+
+/* ---------- Sign-in: the hero stays solid lime with black stripes ---------- */
+html[data-look='beast'][data-theme='light'] .look-hero[data-hero='beast'] {
+  background: var(--lime);
+  box-shadow: 0 0 0 2px #0b0b0b;
+}
+html[data-look='beast'][data-theme='light'] .lh-tags li {
+  color: var(--lime);
+}
+html[data-look='beast'][data-theme='light'] .login-panel {
+  background: #ffffff;
+  border: 2px solid #0b0b0b;
+  box-shadow: 8px 8px 0 #0b0b0b;
+}
+html[data-look='beast'][data-theme='light'] .auth-demo {
+  border: 2px dashed #0b0b0b;
+}
+html[data-look='beast'][data-theme='light'] .auth-demo:hover:not(:disabled) {
+  background: var(--lime);
+  color: #0b0b0b;
+}
+html[data-look='beast'][data-theme='light'] .google-placeholder {
+  border-color: #0b0b0b;
+}
+html[data-look='beast'][data-theme='light'] .login-footer {
+  border-top-color: #d6d6cc;
+}
+
+/* ---------- Habits and workouts: "done" marks are lime fills with black text ---------- */
+html[data-look='beast'][data-theme='light'] .done-word,
+html[data-look='beast'][data-theme='light'] .activity-days .active strong,
+html[data-look='beast'][data-theme='light'] .is-done .routine-check,
+html[data-look='beast'][data-theme='light'] .routine-history .done {
+  background: var(--lime);
+  border-color: #0b0b0b;
+  color: #0b0b0b;
+}
+html[data-look='beast'][data-theme='light'] .done-word {
+  box-shadow: inset 0 0 0 1px #0b0b0b;
+}

@@ -242,6 +242,21 @@ class AuthController extends ChangeNotifier {
     (token) => api.gym(path, token, method: method, body: body),
   );
 
+  /// Money sync (docs/MONEY_SYNC.md §4), phone-only routes.
+  Future<Map<String, dynamic>> moneySyncRequest(
+    String path, {
+    String method = 'GET',
+    Map<String, dynamic>? body,
+  }) => _authenticatedRequest(
+    (token) => api.moneySync(path, token, method: method, body: body),
+  );
+
+  Future<void> moneySyncPut(String path, Uint8List bytes, String mime) =>
+      _authenticated((token) => api.moneySyncPut(path, token, bytes, mime));
+
+  Future<Uint8List?> moneySyncBytes(String path) =>
+      _authenticated((token) => api.moneySyncBytes(path, token));
+
   Future<Map<String, dynamic>> aiRequest(
     String path, {
     String method = 'GET',
@@ -252,7 +267,9 @@ class AuthController extends ChangeNotifier {
 
   Future<Map<String, dynamic>> _authenticatedRequest(
     Future<Map<String, dynamic>> Function(String token) send,
-  ) async {
+  ) => _authenticated(send);
+
+  Future<T> _authenticated<T>(Future<T> Function(String token) send) async {
     if (_token == null) {
       throw const ApiException('Please sign in again.', status: 401);
     }

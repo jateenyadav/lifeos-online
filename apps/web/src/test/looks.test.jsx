@@ -22,29 +22,84 @@ const startFresh = () => {
   act(() => resetPrefs());
 };
 
-test('Beast Mode is the default: data-look is set, dark only, no theme toggle', () => {
+test('Beast Mode is the default: data-look is set, the theme follows System, the toggle shows', () => {
   startFresh();
   render(<Shell />);
   expect(document.documentElement.dataset.look).toBe('beast');
-  expect(document.documentElement.dataset.theme).toBe('dark');
-  expect(screen.queryByRole('button', { name: /Theme:/ })).toBeNull();
+  // jsdom has no dark system preference, so System resolves to light.
+  expect(document.documentElement.dataset.theme).toBe('light');
+  expect(
+    screen.getByRole('button', { name: /Theme: System/ }),
+  ).toBeInTheDocument();
   expect(screen.getByRole('radio', { name: /Beast Mode/ })).toBeChecked();
 });
 
-test('picking a look sets data-look, keeps the theme toggle only in Classic, and is saved', async () => {
+test('picking a look sets data-look, keeps the theme toggle in every look, and is saved', async () => {
   startFresh();
   const interactions = userEvent.setup();
   render(<Shell />);
-  await interactions.click(screen.getByRole('radio', { name: /Level Up/ }));
-  expect(document.documentElement.dataset.look).toBe('arcade');
-  expect(document.documentElement.dataset.theme).toBe('dark');
-  expect(screen.queryByRole('button', { name: /Theme:/ })).toBeNull();
-  expect(JSON.parse(localStorage.getItem('lifeos.prefs')).look).toBe('arcade');
+  for (const [name, look] of [
+    [/Level Up/, 'arcade'],
+    [/Classic/, 'classic'],
+    [/Beast Mode/, 'beast'],
+  ]) {
+    await interactions.click(screen.getByRole('radio', { name }));
+    expect(document.documentElement.dataset.look).toBe(look);
+    expect(screen.getByRole('button', { name: /Theme:/ })).toBeInTheDocument();
+    expect(JSON.parse(localStorage.getItem('lifeos.prefs')).look).toBe(look);
+  }
+});
 
-  await interactions.click(screen.getByRole('radio', { name: /Classic/ }));
-  expect(document.documentElement.dataset.look).toBe('classic');
-  expect(screen.getByRole('button', { name: /Theme:/ })).toBeInTheDocument();
-  expect(JSON.parse(localStorage.getItem('lifeos.prefs')).look).toBe('classic');
+test.each(['beast', 'arcade'])(
+  '%s comes in light and dark: the toggle cycles System, Light, Dark',
+  async (look) => {
+    localStorage.setItem('lifeos.prefs', JSON.stringify({ look }));
+    act(() => resetPrefs());
+    const interactions = userEvent.setup();
+    render(<Shell />);
+    const root = document.documentElement;
+    await interactions.click(screen.getByRole('button', { name: /Theme:/ }));
+    expect(root.dataset.look).toBe(look);
+    expect(root.dataset.theme).toBe('light');
+    expect(JSON.parse(localStorage.getItem('lifeos.prefs')).theme).toBe(
+      'light',
+    );
+    await interactions.click(screen.getByRole('button', { name: /Theme:/ }));
+    expect(root.dataset.look).toBe(look);
+    expect(root.dataset.theme).toBe('dark');
+  },
+);
+
+test.each([
+  ['beast', '#F2F2EC'],
+  ['arcade', '#F1ECFF'],
+])(
+  'a saved %s + light choice sets data-look, data-theme and the browser colour',
+  (look, colour) => {
+    const meta = document.createElement('meta');
+    meta.name = 'theme-color';
+    document.head.append(meta);
+    localStorage.setItem(
+      'lifeos.prefs',
+      JSON.stringify({ look, theme: 'light' }),
+    );
+    act(() => resetPrefs());
+    render(<Shell />);
+    expect(document.documentElement.dataset.look).toBe(look);
+    expect(document.documentElement.dataset.theme).toBe('light');
+    expect(meta.getAttribute('content')).toBe(colour);
+    meta.remove();
+  },
+);
+
+test('a saved dark choice keeps Beast Mode dark', () => {
+  localStorage.setItem(
+    'lifeos.prefs',
+    JSON.stringify({ look: 'beast', theme: 'dark' }),
+  );
+  act(() => resetPrefs());
+  render(<Shell />);
+  expect(document.documentElement.dataset.theme).toBe('dark');
 });
 
 test('a saved look survives a reload; an unknown value falls back to Beast Mode', () => {
@@ -124,6 +179,6 @@ test.each([
     expect(
       screen.getByRole('button', { name: /Change look/ }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Theme:/ })).toBeNull();
+    expect(screen.getByRole('button', { name: /Theme:/ })).toBeInTheDocument();
   },
 );

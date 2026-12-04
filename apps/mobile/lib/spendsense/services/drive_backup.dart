@@ -673,6 +673,8 @@ class DriveBackupService {
     }
     final n = await svc.restore(data);
     for (final k in SettingKeys.driveKeys) {
+      // Just written by the restore itself.
+      if (k == SettingKeys.syncRestoredFrom) continue;
       final v = keep[k];
       if (v != null) {
         await _settings.set(k, v);

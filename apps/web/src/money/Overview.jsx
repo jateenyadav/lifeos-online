@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import CountUp from '../ui/CountUp.jsx';
 import { dateKey } from '../workspaces/utils.js';
-import { useAction, useLoad } from './client.js';
+import { useAction, useCategories, useLoad, useSync } from './client.js';
 import { BarChart, Donut, LineChart, Meter, Ring } from './charts.jsx';
 import {
   chartPalette,
@@ -30,16 +30,16 @@ import {
   Loading,
   MonthPicker,
 } from './parts.jsx';
+import { SyncLine } from './SyncStatus.jsx';
 
-export function donutSlices(byCategory, keep = 6) {
+/** colorOf(name) may return the phone's own category colour (null = chart palette). */
+export function donutSlices(byCategory, keep = 6, colorOf = () => null) {
   const sorted = [...byCategory].sort((a, b) => b.minor - a.minor);
-  const head = sorted
-    .slice(0, keep)
-    .map((row, index) => ({
-      label: row.category,
-      value: row.minor,
-      color: chartPalette[index],
-    }));
+  const head = sorted.slice(0, keep).map((row, index) => ({
+    label: row.category,
+    value: row.minor,
+    color: colorOf(row.category) ?? chartPalette[index],
+  }));
   const rest = sorted.slice(keep).reduce((sum, row) => sum + row.minor, 0);
   return rest > 0
     ? [
@@ -57,6 +57,8 @@ const comingIcons = {
 
 function BudgetBox({ month, budget, spent }) {
   const [draft, setDraft] = useState(null);
+  // A synced account's budgets come from the phone and repeat every month.
+  const everyMonth = Boolean(useSync()?.linked);
   const { run, busy, error, setError } = useAction();
   async function save(event) {
     event.preventDefault();
@@ -75,7 +77,11 @@ function BudgetBox({ month, budget, spent }) {
       <form className="budget-form" onSubmit={save}>
         <AmountInput
           id="budget-amount"
-          label={`Budget for ${monthLabel(month, 'short')}`}
+          label={
+            everyMonth
+              ? 'Budget for every month'
+              : `Budget for ${monthLabel(month, 'short')}`
+          }
           value={draft}
           onChange={setDraft}
           autoFocus
@@ -111,7 +117,7 @@ function BudgetBox({ month, budget, spent }) {
           className="btn btn-quiet btn-sm"
           onClick={() => setDraft('')}
         >
-          Set a monthly budget
+          {everyMonth ? 'Set a budget for every month' : 'Set a monthly budget'}
         </button>
       </div>
     );
@@ -137,7 +143,9 @@ function BudgetBox({ month, budget, spent }) {
           className="link-button"
           onClick={() => setDraft(toInput(budget.limitMinor))}
         >
-          Edit budget · {inr(budget.limitMinor)}
+          {everyMonth
+            ? `Edit budget · ${inr(budget.limitMinor)} every month`
+            : `Edit budget · ${inr(budget.limitMinor)}`}
         </button>
       </div>
     </div>
@@ -147,9 +155,11 @@ function BudgetBox({ month, budget, spent }) {
 export default function Overview() {
   const [month, setMonth] = useState(monthKey());
   const { data, error, loading, reload } = useLoad(`/overview?month=${month}`);
+  const categories = useCategories();
   const today = dateKey();
   return (
     <div className="money-page">
+      <SyncLine />
       <div className="toolbar">
         <MonthPicker month={month} onChange={setMonth} />
       </div>
@@ -240,7 +250,11 @@ export default function Overview() {
               {data.byCategory.length ? (
                 <Donut
                   label="Spending by category"
-                  slices={donutSlices(data.byCategory)}
+                  slices={donutSlices(
+                    data.byCategory,
+                    6,
+                    categories.recordColor,
+                  )}
                   centerLabel="Spent"
                 />
               ) : (

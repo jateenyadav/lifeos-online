@@ -17,7 +17,7 @@ const gymColor = LifeColors.gym;
 Color gymAccent(BuildContext context) => context.lc.tone(gymColor);
 
 Color gymInk(BuildContext context) => !context.lc.classic
-    ? gymAccent(context)
+    ? context.lc.ink(gymAccent(context))
     : context.lc.dark
     ? gymColor
     : Color.lerp(gymColor, Colors.black, .35)!;
@@ -57,13 +57,25 @@ class GymRing extends StatelessWidget {
   Widget build(BuildContext context) {
     final v = value.isNaN ? 0.0 : value.clamp(0.0, 1.0);
     final lc = context.lc;
-    final track = lc.arcade ? const Color(0xFF000000) : lc.border;
+    // Light: Beast ring track #E2E2DA; Level Up keeps its black track.
+    final track = lc.arcade
+        ? const Color(0xFF000000)
+        : lc.dark
+        ? lc.border
+        : const Color(0xFFE2E2DA);
     final arc = lc.tone(color);
     // Level Up: thicker black track, butt caps, fills in 12 steps.
     final width = lc.arcade ? stroke + 2 : stroke;
     Widget ring(double t) => CustomPaint(
       size: Size.square(size),
-      painter: _RingPainter(t, arc, track, width, look: lc.look),
+      painter: _RingPainter(
+        t,
+        arc,
+        track,
+        width,
+        look: lc.look,
+        edge: lc.beast && !lc.dark,
+      ),
       child: SizedBox.square(
         dimension: size,
         child: Padding(
@@ -97,7 +109,12 @@ class _RingPainter extends CustomPainter {
     this.track,
     this.stroke, {
     this.look = Look.classic,
+    this.edge = false,
   });
+
+  /// Beast light: a thin black edge round the lime arc, so it reads on
+  /// white.
+  final bool edge;
   final double t;
   final Color color;
   final Color track;
@@ -118,6 +135,19 @@ class _RingPainter extends CustomPainter {
     canvas.drawArc(r, 0, math.pi * 2, false, base);
     if (t <= 0) return;
     if (look != Look.classic) {
+      if (edge) {
+        canvas.drawArc(
+          r,
+          -math.pi / 2,
+          math.pi * 2 * t,
+          false,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = stroke + 3
+            ..strokeCap = StrokeCap.round
+            ..color = const Color(0xFF0B0B0B),
+        );
+      }
       // Solid arc: lime with round caps (Beast), cyan with butt caps (Level Up).
       canvas.drawArc(
         r,
@@ -150,7 +180,8 @@ class _RingPainter extends CustomPainter {
       old.t != t ||
       old.color != color ||
       old.track != track ||
-      old.look != look;
+      old.look != look ||
+      old.edge != edge;
 }
 
 /// Thin horizontal bar (food vs target). Never red (§6).
@@ -207,6 +238,8 @@ class GymBar extends StatelessWidget {
           gradient: const LinearGradient(
             colors: [LifeColors.lime, Color(0xFFFFE600)],
           ),
+          // Light: a black edge, so the lime reads on the pale track.
+          border: Border.fromBorderSide(lc.fillEdge.copyWith(width: 1.5)),
         );
       } else {
         fill = const BoxDecoration(color: LifeColors.pixelGreen);
@@ -218,7 +251,11 @@ class GymBar extends StatelessWidget {
           children: [
             DecoratedBox(
               decoration: BoxDecoration(
-                color: lc.arcade ? const Color(0xFF000000) : lc.border,
+                color: lc.arcade
+                    ? const Color(0xFF000000)
+                    : lc.dark
+                    ? lc.border
+                    : const Color(0xFFE2E2DA),
                 borderRadius: BorderRadius.circular(lc.beast ? 4 : 0),
               ),
             ),
@@ -305,8 +342,10 @@ class GymStepper extends StatelessWidget {
       label: '$label $_text ${suffix ?? ''}',
       child: Container(
         decoration: BoxDecoration(
-          color: c.arcade ? const Color(0xFF000000) : c.surface2,
+          color: c.arcade ? c.well : c.surface2,
           borderRadius: BorderRadius.circular(c.smallRadius),
+          // Level Up light: a white well in a black pixel edge.
+          boxShadow: c.arcade && !c.dark ? LifeColors.pixelFrame(2) : null,
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -405,11 +444,17 @@ class ExercisePicture extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.lc;
+    // Loud looks in light mode: a black tile, like their icon tiles.
     final fallback = Container(
       width: size,
       height: size,
-      color: gymAccent(context).withValues(alpha: .14),
-      child: Icon(Icons.fitness_center_rounded, color: gymInk(context)),
+      color: c.loudLight
+          ? const Color(0xFF0B0B0B)
+          : gymAccent(context).withValues(alpha: .14),
+      child: Icon(
+        Icons.fitness_center_rounded,
+        color: c.loudLight ? c.toneOnBlack(gymColor) : gymInk(context),
+      ),
     );
     final url = exercise.images.length > index ? exercise.images[index] : null;
     return ClipRRect(
@@ -419,7 +464,7 @@ class ExercisePicture extends StatelessWidget {
           : Container(
               width: size,
               height: size,
-              color: c.dark ? Colors.white : c.surface2,
+              color: c.dark || !c.classic ? Colors.white : c.surface2,
               child: CachedNetworkImage(
                 imageUrl: url,
                 cacheManager: GymEnv.images,
@@ -447,11 +492,18 @@ class GymPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final lc = context.lc;
     final col = lc.tone(color ?? lc.muted);
-    final ink = lc.dark ? col : Color.lerp(col, Colors.black, .3)!;
+    // Loud looks in light mode use the darker inks (§1b).
+    final ink = !lc.classic
+        ? lc.ink(col)
+        : lc.dark
+        ? col
+        : Color.lerp(col, Colors.black, .3)!;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: lc.arcade ? const Color(0xFF000000) : col.withValues(alpha: .14),
+        color: lc.arcade ? lc.well : col.withValues(alpha: .14),
+        // Level Up light: a white chip in a black pixel edge.
+        boxShadow: lc.arcade && !lc.dark ? LifeColors.pixelFrame(2) : null,
         borderRadius: BorderRadius.circular(lc.classic ? 20 : lc.smallRadius),
       ),
       child: Row(

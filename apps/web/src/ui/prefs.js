@@ -3,11 +3,9 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 /** Small per-device preferences. Storage can be blocked (private mode), so every access is guarded. */
 const KEY = 'lifeos.prefs';
 export const LOOKS = ['beast', 'arcade', 'classic'];
-/** Beast Mode and Level Up only come in dark (docs/design/LOOKS.md). */
-export const darkOnly = (look) => look !== 'classic';
 const defaults = {
   look: 'beast', // 'beast' | 'arcade' | 'classic'
-  theme: 'system', // 'system' | 'light' | 'dark' (Classic only)
+  theme: 'system', // 'system' | 'light' | 'dark', for every look
   lumi: true,
   motion: true,
   sidebarCollapsed: false,
@@ -76,13 +74,20 @@ export function useLook() {
   const [prefs] = usePrefs();
   return lookOf(prefs);
 }
-const themeColors = { beast: '#0B0B0B', arcade: '#140C2B' };
-/** Sets <html data-look> right away (before React renders) so the first paint is right. */
+/** Browser bar colour per look and theme (docs/design/LOOKS.md §1, §1b). */
+const themeColors = {
+  beast: { dark: '#0B0B0B', light: '#F2F2EC' },
+  arcade: { dark: '#140C2B', light: '#F1ECFF' },
+  classic: { dark: '#0B1220', light: '#F5F7FB' },
+};
+const resolveTheme = (theme, dark) =>
+  theme === 'light' || theme === 'dark' ? theme : dark ? 'dark' : 'light';
+/** Sets <html data-look data-theme> right away (before React renders) so the first paint is right. */
 export function applyLookEarly() {
   try {
-    const look = lookOf(current);
-    document.documentElement.dataset.look = look;
-    if (darkOnly(look)) document.documentElement.dataset.theme = 'dark';
+    const root = document.documentElement;
+    root.dataset.look = lookOf(current);
+    root.dataset.theme = resolveTheme(current.theme, systemDark());
   } catch {
     /* no document */
   }
@@ -105,13 +110,7 @@ export function useTheme() {
     query.addEventListener('change', changed);
     return () => query.removeEventListener('change', changed);
   }, []);
-  const resolved = darkOnly(look)
-    ? 'dark'
-    : prefs.theme === 'system'
-      ? dark
-        ? 'dark'
-        : 'light'
-      : prefs.theme;
+  const resolved = resolveTheme(prefs.theme, dark);
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.look = look;
@@ -119,10 +118,7 @@ export function useTheme() {
     root.dataset.motion = prefs.motion ? 'on' : 'off';
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute(
-        'content',
-        themeColors[look] ?? (resolved === 'dark' ? '#0B1220' : '#F5F7FB'),
-      );
+      ?.setAttribute('content', themeColors[look][resolved]);
   }, [look, resolved, prefs.motion]);
   return resolved;
 }

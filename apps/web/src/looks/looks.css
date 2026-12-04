@@ -1,10 +1,12 @@
 /*
  * Looks (docs/design/LOOKS.md): <html data-look="beast | arcade | classic">, set by ui/prefs.js.
- * Classic is today's look and needs nothing here. Beast Mode and Level Up are dark only,
- * so they always sit on top of the dark tokens. Every rule is prefixed with html[data-look]
+ * Classic is today's look and needs nothing here. Beast Mode and Level Up come in dark
+ * (the base rules) and light (<html data-theme="light">: tokens-looks.css plus beast-light.css
+ * and arcade-light.css, which only change colours). Every rule is prefixed with html[data-look]
  * (tokens: html:root[data-look], to beat :root[data-theme]) so it wins over the base styles, including the Gym and Money chunks that load later.
  * Fonts are bundled (@fontsource), so the site works offline. main.jsx loads this file,
- * then tokens-looks.css, beast.css, arcade.css, fx.css and picker.css.
+ * then tokens-looks.css, beast.css, arcade.css, fx.css, picker.css, beast-light.css and
+ * arcade-light.css.
  */
 @import '@fontsource/anton/400.css';
 @import '@fontsource/archivo/500.css';

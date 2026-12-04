@@ -9,6 +9,7 @@ import { createWorkspaceRouter } from './workspaces.js';
 import { createAiRouter } from './ai.js';
 import { createMoneyApiRouter } from './money/router.js';
 import { createGymRouter } from './gym/router.js';
+import { createSwitchStore } from './money/store-switch.js';
 import { seedDemo } from './demo-data.js';
 
 const loginSchema = z.object({
@@ -63,7 +64,8 @@ export function createApp({
   sessions,
   verifyGoogle,
   workspaces,
-  money,
+  money: moneyStore,
+  moneyRecords,
   gym,
   aiKnowledge,
   cloudAi,
@@ -71,6 +73,12 @@ export function createApp({
   isDatabaseReady = () => true,
 }) {
   const app = express();
+  // With sync records available, each user's Money comes from Mongo or from their phone's
+  // records (docs/MONEY_SYNC.md §1); everything below sees one store.
+  const money =
+    moneyStore && moneyRecords
+      ? createSwitchStore({ base: moneyStore, records: moneyRecords })
+      : moneyStore;
   const auth = createAuthService({
     users,
     sessions,
@@ -105,8 +113,9 @@ export function createApp({
   );
   app.use('/api/ai', express.json({ limit: '64kb' }));
   const smallJson = express.json({ limit: '16kb' });
-  // Photo uploads and gym sync are the big bodies; their routers read them after the session check.
-  const bigBodies = ['/api/money/photos', '/api/gym/sync'];
+  // Photo uploads and the two syncs are the big bodies; their routers read them after the
+  // session check.
+  const bigBodies = ['/api/money/photos', '/api/money/sync', '/api/gym/sync'];
   app.use((request, response, next) =>
     request.method === 'POST' && bigBodies.includes(request.path)
       ? next()

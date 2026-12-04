@@ -8,6 +8,11 @@ const palettes = {
   beast: ['#d4ff00', '#ff3d00', '#ffffff'],
   arcade: ['#ffe14d', '#ff2e88', '#5ef0ff', '#7dff6b'],
 };
+/* On the light versions white confetti would vanish: black and navy pixels instead. */
+const lightPalettes = {
+  beast: ['#d4ff00', '#ff3d00', '#0b0b0b'],
+  arcade: ['#ffe14d', '#ff2e88', '#5ef0ff', '#7dff6b', '#1a1040'],
+};
 
 const activeLook = () => document.documentElement.dataset.look;
 
@@ -78,7 +83,8 @@ function step() {
 
 function burst(x, y, look) {
   if (!ensureCanvas()) return;
-  const colours = palettes[look];
+  const light = document.documentElement.dataset.theme === 'light';
+  const colours = (light ? lightPalettes : palettes)[look];
   const pixel = look === 'arcade';
   for (let i = 0; i < 70; i++) {
     const angle = Math.random() * Math.PI * 2;

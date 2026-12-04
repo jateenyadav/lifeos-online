@@ -218,7 +218,9 @@ class _TodaySpaceState extends State<TodaySpace> {
                       Text(
                         c.caps(widget.lumiEnabled ? 'Lumi says' : 'Today'),
                         style: t.labelMedium?.copyWith(
-                          color: c.arcade ? LifeColors.pixelYellow : c.primary,
+                          color: c.ink(
+                            c.arcade ? LifeColors.pixelYellow : c.primary,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -558,7 +560,7 @@ class _LookHeader extends StatelessWidget {
                 CountUp(
                   day,
                   textKey: const Key('today_day_number'),
-                  style: display.copyWith(color: c.primary),
+                  style: display.copyWith(color: c.link),
                 ),
               ],
             ),
@@ -566,7 +568,7 @@ class _LookHeader extends StatelessWidget {
           Text(
             'LVL ${xp.level} ${xp.title.toUpperCase()} · ${xp.into} / ${xp.span} XP',
             key: const Key('today_level'),
-            style: t.labelMedium?.copyWith(color: c.primary),
+            style: t.labelMedium?.copyWith(color: c.link),
           ),
         ],
       );
@@ -598,7 +600,7 @@ class _LookHeader extends StatelessWidget {
             'XP ${xp.into} / ${xp.span}',
             style: t.labelLarge?.copyWith(
               fontSize: 9,
-              color: LifeColors.pixelGreen,
+              color: c.ink(LifeColors.pixelGreen),
             ),
           ),
           const SizedBox(height: 4),
@@ -643,6 +645,7 @@ class _BeastHero extends StatelessWidget {
           decoration: BoxDecoration(
             color: LifeColors.lime,
             borderRadius: BorderRadius.circular(6),
+            border: Border.fromBorderSide(context.lc.fillEdge),
           ),
           child: onAccent(
             context,

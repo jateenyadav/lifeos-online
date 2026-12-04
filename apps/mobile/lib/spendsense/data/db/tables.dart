@@ -1,8 +1,11 @@
 import 'package:drift/drift.dart';
 
+import 'uid.dart';
+
 // Money columns are integer paise. Enum columns store Enum.name.
 
 @DataClassName('BankAccount')
+@TableIndex(name: 'ux_bank_accounts_uid', columns: {#uid}, unique: true)
 class BankAccounts extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get bankName => text().withLength(min: 1, max: 80)();
@@ -23,9 +26,13 @@ class BankAccounts extends Table {
 
   /// Keep the app balance equal to the balance in the bank's SMS.
   BoolColumn get followBankBalance => boolean().withDefault(const Constant(true))();
+
+  /// Added in schema v6: stable id that survives restores (see uid.dart).
+  TextColumn get uid => text().nullable().clientDefault(newUid)();
 }
 
 @DataClassName('Category')
+@TableIndex(name: 'ux_categories_uid', columns: {#uid}, unique: true)
 class Categories extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get name => text().unique()();
@@ -34,9 +41,13 @@ class Categories extends Table {
   TextColumn get kind => text().withDefault(const Constant('expense'))(); // expense|income
   BoolColumn get isSystem => boolean().withDefault(const Constant(false))();
   IntColumn get sortOrder => integer().withDefault(const Constant(0))();
+
+  /// Added in schema v6: stable id that survives restores (see uid.dart).
+  TextColumn get uid => text().nullable().clientDefault(newUid)();
 }
 
 @DataClassName('Merchant')
+@TableIndex(name: 'ux_merchants_uid', columns: {#uid}, unique: true)
 class Merchants extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get displayName => text()();
@@ -48,14 +59,21 @@ class Merchants extends Table {
   IntColumn get txnCount => integer().withDefault(const Constant(0))();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
   DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+
+  /// Added in schema v6: stable id that survives restores (see uid.dart).
+  TextColumn get uid => text().nullable().clientDefault(newUid)();
 }
 
 @DataClassName('MerchantAlias')
+@TableIndex(name: 'ux_merchant_aliases_uid', columns: {#uid}, unique: true)
 class MerchantAliases extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get merchantId => integer().references(Merchants, #id, onDelete: KeyAction.cascade)();
   TextColumn get alias => text().unique()();
   TextColumn get source => text().withDefault(const Constant('auto'))(); // auto|user
+
+  /// Added in schema v6: stable id that survives restores (see uid.dart).
+  TextColumn get uid => text().nullable().clientDefault(newUid)();
 }
 
 @DataClassName('TxnRow')
@@ -64,6 +82,7 @@ class MerchantAliases extends Table {
 @TableIndex(name: 'idx_txn_reference', columns: {#reference})
 @TableIndex(name: 'idx_txn_merchant', columns: {#merchantId})
 @TableIndex(name: 'idx_txn_category', columns: {#categoryId})
+@TableIndex(name: 'ux_transactions_uid', columns: {#uid}, unique: true)
 class Transactions extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get accountId => integer().nullable().references(BankAccounts, #id, onDelete: KeyAction.restrict)();
@@ -113,10 +132,14 @@ class Transactions extends Table {
 
   /// claim: id of the incoming payment that paid it back (null = still waiting).
   IntColumn get reimbursedById => integer().nullable()();
+
+  /// Added in schema v6: stable id that survives restores (see uid.dart).
+  TextColumn get uid => text().nullable().clientDefault(newUid)();
 }
 
 /// Added in schema v3. Credit-card settings + latest bill, one row per card account.
 @DataClassName('CardDetail')
+@TableIndex(name: 'ux_card_details_uid', columns: {#uid}, unique: true)
 class CardDetails extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get accountId => integer().unique().references(BankAccounts, #id, onDelete: KeyAction.cascade)();
@@ -129,11 +152,15 @@ class CardDetails extends Table {
   DateTimeColumn get lastDueDate => dateTime().nullable()();
   DateTimeColumn get billPaidAt => dateTime().nullable()();
   DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
+
+  /// Added in schema v6: stable id that survives restores (see uid.dart).
+  TextColumn get uid => text().nullable().clientDefault(newUid)();
 }
 
 /// Added in schema v3. Balances reported by the bank (SMS "Avl Bal" / "Avl Lmt").
 @DataClassName('BalanceSnapshot')
 @TableIndex(name: 'idx_balance_snapshot_account', columns: {#accountId, #at})
+@TableIndex(name: 'ux_balance_snapshots_uid', columns: {#uid}, unique: true)
 class BalanceSnapshots extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get accountId => integer().references(BankAccounts, #id, onDelete: KeyAction.cascade)();
@@ -141,19 +168,27 @@ class BalanceSnapshots extends Table {
   TextColumn get kind => text().withDefault(const Constant('balance'))(); // balance|available_limit
   DateTimeColumn get at => dateTime()();
   TextColumn get source => text().withDefault(const Constant('sms'))();
+
+  /// Added in schema v6: stable id that survives restores (see uid.dart).
+  TextColumn get uid => text().nullable().clientDefault(newUid)();
 }
 
 /// Added in schema v2. Category breakdown of a single transaction.
 @DataClassName('TxnSplit')
+@TableIndex(name: 'ux_transaction_splits_uid', columns: {#uid}, unique: true)
 class TransactionSplits extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get transactionId => integer().references(Transactions, #id, onDelete: KeyAction.cascade)();
   IntColumn get categoryId => integer().nullable().references(Categories, #id, onDelete: KeyAction.setNull)();
   IntColumn get amountPaise => integer().check(amountPaise.isBiggerThanValue(0))();
   TextColumn get note => text().nullable()();
+
+  /// Added in schema v6: stable id that survives restores (see uid.dart).
+  TextColumn get uid => text().nullable().clientDefault(newUid)();
 }
 
 @DataClassName('KhataContact')
+@TableIndex(name: 'ux_khata_contacts_uid', columns: {#uid}, unique: true)
 class KhataContacts extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get name => text().withLength(min: 1, max: 80)();
@@ -161,10 +196,14 @@ class KhataContacts extends Table {
   TextColumn get note => text().nullable()();
   BoolColumn get isArchived => boolean().withDefault(const Constant(false))();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+
+  /// Added in schema v6: stable id that survives restores (see uid.dart).
+  TextColumn get uid => text().nullable().clientDefault(newUid)();
 }
 
 @DataClassName('KhataEntry')
 @TableIndex(name: 'idx_khata_entry_contact', columns: {#contactId})
+@TableIndex(name: 'ux_khata_entries_uid', columns: {#uid}, unique: true)
 class KhataEntries extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get contactId => integer().references(KhataContacts, #id, onDelete: KeyAction.cascade)();
@@ -181,10 +220,14 @@ class KhataEntries extends Table {
   /// Added in schema v5: old khata brought in at the start (opening balance).
   /// Always listed before everything recorded in the app, whatever its date.
   BoolColumn get isOpening => boolean().withDefault(const Constant(false))();
+
+  /// Added in schema v6: stable id that survives restores (see uid.dart).
+  TextColumn get uid => text().nullable().clientDefault(newUid)();
 }
 
 @DataClassName('KhataAdjustment')
 @TableIndex(name: 'idx_khata_adj_contact', columns: {#contactId})
+@TableIndex(name: 'ux_khata_adjustments_uid', columns: {#uid}, unique: true)
 class KhataAdjustments extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get contactId => integer().references(KhataContacts, #id, onDelete: KeyAction.cascade)();
@@ -197,9 +240,13 @@ class KhataAdjustments extends Table {
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
   DateTimeColumn get updatedAt => dateTime().withDefault(currentDateAndTime)();
   DateTimeColumn get reversedAt => dateTime().nullable()();
+
+  /// Added in schema v6: stable id that survives restores (see uid.dart).
+  TextColumn get uid => text().nullable().clientDefault(newUid)();
 }
 
 @DataClassName('Settlement')
+@TableIndex(name: 'ux_settlements_uid', columns: {#uid}, unique: true)
 class Settlements extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get contactId => integer().references(KhataContacts, #id, onDelete: KeyAction.cascade)();
@@ -210,10 +257,14 @@ class Settlements extends Table {
   IntColumn get balanceAfterPaise => integer()();
   DateTimeColumn get settledAt => dateTime()();
   TextColumn get note => text().nullable()();
+
+  /// Added in schema v6: stable id that survives restores (see uid.dart).
+  TextColumn get uid => text().nullable().clientDefault(newUid)();
 }
 
 @DataClassName('Attachment')
 @TableIndex(name: 'idx_attachment_owner', columns: {#ownerType, #ownerId})
+@TableIndex(name: 'ux_attachments_uid', columns: {#uid}, unique: true)
 class Attachments extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get ownerType => text()(); // transaction|khata_entry
@@ -221,15 +272,22 @@ class Attachments extends Table {
   TextColumn get filePath => text()();
   TextColumn get mimeType => text().withDefault(const Constant('image/jpeg'))();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+
+  /// Added in schema v6: stable id that survives restores (see uid.dart).
+  TextColumn get uid => text().nullable().clientDefault(newUid)();
 }
 
 @DataClassName('Budget')
+@TableIndex(name: 'ux_budgets_uid', columns: {#uid}, unique: true)
 class Budgets extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get categoryId => integer().nullable().unique().references(Categories, #id, onDelete: KeyAction.cascade)();
   IntColumn get monthlyLimitPaise => integer().check(monthlyLimitPaise.isBiggerThanValue(0))();
   BoolColumn get isActive => boolean().withDefault(const Constant(true))();
   DateTimeColumn get createdAt => dateTime().withDefault(currentDateAndTime)();
+
+  /// Added in schema v6: stable id that survives restores (see uid.dart).
+  TextColumn get uid => text().nullable().clientDefault(newUid)();
 }
 
 @DataClassName('AppSetting')

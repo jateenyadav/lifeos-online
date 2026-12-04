@@ -1,0 +1,378 @@
+/*
+ * Level Up light, the "daylight arcade" (docs/design/LOOKS.md §1b): lavender and white,
+ * navy type, black pixel borders. Yellow, pink, cyan and green stay as fills with black
+ * text; as text they become the darker inks (--cyan-ink, --green-ink, --pink-ink).
+ * Headings are navy with a pink pixel shadow. Shapes, type and motion come from
+ * arcade.css; this file only changes colours. Every rule adds [data-theme='light'], so it
+ * wins over arcade.css without touching the dark look.
+ */
+
+/* Bright space colours for icons on the black pixel tiles (the --space-* tokens are inks). */
+html[data-look='arcade'][data-theme='light'] {
+  --space-bright: #ffe14d;
+}
+html[data-look='arcade'][data-theme='light'] [data-space='notes'],
+html[data-look='arcade'][data-theme='light'] [data-space='money'],
+html[data-look='arcade'][data-theme='light'] [data-space='spending'] {
+  --space-bright: #5ef0ff;
+}
+html[data-look='arcade'][data-theme='light'] [data-space='workouts'],
+html[data-look='arcade'][data-theme='light'] [data-space='gym'] {
+  --space-bright: #ff7ab6;
+}
+html[data-look='arcade'][data-theme='light'] [data-space='routines'],
+html[data-look='arcade'][data-theme='light'] [data-space='ai'] {
+  --space-bright: #7dff6b;
+}
+
+/* ---------- Type ---------- */
+html[data-look='arcade'][data-theme='light'] h1 {
+  color: var(--text);
+  text-shadow: 3px 3px 0 var(--pink);
+}
+html[data-look='arcade'][data-theme='light'] .section-label h2,
+html[data-look='arcade'][data-theme='light'] .page-head h2,
+html[data-look='arcade'][data-theme='light'] .sheet-head h2,
+html[data-look='arcade'][data-theme='light'] .mini-empty h3 {
+  color: var(--text);
+  text-shadow: 2px 2px 0 var(--pink);
+}
+/* The top-bar title is small: navy, no shadow, so it stays crisp. */
+html[data-look='arcade'][data-theme='light'] .topbar-title strong {
+  color: var(--text);
+}
+html[data-look='arcade'][data-theme='light'] .eyebrow,
+html[data-look='arcade'][data-theme='light'] .space-eyebrow,
+html[data-look='arcade'][data-theme='light'] .link-button,
+html[data-look='arcade'][data-theme='light'] .auth-switch,
+html[data-look='arcade'][data-theme='light'] .password-toggle {
+  color: var(--cyan-ink);
+}
+html[data-look='arcade'][data-theme='light'] .mid-number,
+html[data-look='arcade'][data-theme='light'] .big-number,
+html[data-look='arcade'][data-theme='light'] .space-stat strong,
+html[data-look='arcade'][data-theme='light'] .gym-ring-center strong,
+html[data-look='arcade'][data-theme='light'] .amount,
+html[data-look='arcade'][data-theme='light'] .tile-number,
+html[data-look='arcade'][data-theme='light'] .quick-space h3,
+html[data-look='arcade'][data-theme='light'] .lumi-card figcaption strong {
+  color: var(--text);
+}
+html[data-look='arcade'][data-theme='light'] :focus-visible {
+  outline-color: var(--cyan-ink);
+}
+
+/* ---------- Ground: lavender pixels instead of stars, lighter scanlines ---------- */
+html[data-look='arcade'][data-theme='light'] body::before {
+  background-image:
+    radial-gradient(3px 3px at 10% 20%, #c9bfff 50%, transparent 51%),
+    radial-gradient(3px 3px at 70% 10%, #c9bfff 50%, transparent 51%),
+    radial-gradient(3px 3px at 40% 70%, #c9bfff 50%, transparent 51%),
+    radial-gradient(3px 3px at 90% 80%, #c9bfff 50%, transparent 51%),
+    radial-gradient(3px 3px at 25% 90%, #c9bfff 50%, transparent 51%),
+    radial-gradient(3px 3px at 55% 35%, #ffb3d4 50%, transparent 51%),
+    radial-gradient(3px 3px at 82% 48%, #9ee8ff 50%, transparent 51%);
+  opacity: 1;
+}
+html[data-look='arcade'][data-theme='light'] body::after {
+  background: repeating-linear-gradient(
+    0deg,
+    rgba(26, 16, 64, 0.05) 0 2px,
+    transparent 2px 4px
+  );
+}
+
+/* ---------- Buttons ---------- */
+html[data-look='arcade'][data-theme='light'] .btn-danger-quiet {
+  background: #ffffff;
+  color: var(--danger);
+}
+html[data-look='arcade'][data-theme='light'] .chip {
+  background: #ffffff;
+  color: var(--text);
+}
+html[data-look='arcade'][data-theme='light'] .chip[aria-pressed='true'] {
+  background: var(--yellow);
+  color: #000;
+}
+html[data-look='arcade'][data-theme='light']
+  .space-filters
+  button[aria-pressed='true'] {
+  background: var(--yellow);
+  border-color: #000;
+  color: #000;
+}
+
+/* ---------- Cards, tiles, notices ---------- */
+html[data-look='arcade'][data-theme='light'] .stat-icon,
+html[data-look='arcade'][data-theme='light'] .quick-icon,
+html[data-look='arcade'][data-theme='light'] .nav-icon {
+  color: var(--space-bright);
+}
+html[data-look='arcade'][data-theme='light'] a.space-stat:hover,
+html[data-look='arcade'][data-theme='light'] .quick-space:hover {
+  box-shadow:
+    var(--px-sm),
+    5px 5px 0 var(--pink);
+}
+html[data-look='arcade'][data-theme='light'] .demo-banner {
+  background: var(--yellow);
+  color: #000;
+}
+html[data-look='arcade'][data-theme='light'] .demo-banner svg {
+  color: #000;
+}
+html[data-look='arcade'][data-theme='light'] .workspace-notice,
+html[data-look='arcade'][data-theme='light'] .notice,
+html[data-look='arcade'][data-theme='light'] .gym-calm,
+html[data-look='arcade'][data-theme='light'] .gym-parked {
+  background: #ffffff;
+  color: var(--text);
+}
+
+/* ---------- Inputs: white with a black pixel border, cyan-ink caret and focus ---------- */
+html[data-look='arcade'][data-theme='light'] .field input,
+html[data-look='arcade'][data-theme='light'] .field select,
+html[data-look='arcade'][data-theme='light'] .field textarea,
+html[data-look='arcade'][data-theme='light'] .search-box,
+html[data-look='arcade'][data-theme='light'] .global-search,
+html[data-look='arcade'][data-theme='light'] .amount-input,
+html[data-look='arcade'][data-theme='light'] .gym-num,
+html[data-look='arcade'][data-theme='light'] .workspace-shell textarea,
+html[data-look='arcade'][data-theme='light']
+  .login-panel
+  input:not([type='checkbox']) {
+  background: #ffffff;
+  color: var(--text);
+  caret-color: var(--cyan-ink);
+  box-shadow: inset 0 0 0 3px #000;
+}
+html[data-look='arcade'][data-theme='light'] .field input:focus,
+html[data-look='arcade'][data-theme='light'] .field select:focus,
+html[data-look='arcade'][data-theme='light'] .field textarea:focus,
+html[data-look='arcade'][data-theme='light'] .global-search:focus-within,
+html[data-look='arcade'][data-theme='light'] .search-box:focus-within,
+html[data-look='arcade'][data-theme='light'] .login-panel input:focus,
+html[data-look='arcade'][data-theme='light'] .gym-num:focus {
+  box-shadow: inset 0 0 0 3px var(--cyan-ink);
+}
+html[data-look='arcade'][data-theme='light'] ::placeholder {
+  color: #5d5390;
+}
+html[data-look='arcade'][data-theme='light']
+  .field:focus-within
+  > span:first-child::after,
+html[data-look='arcade'][data-theme='light']
+  .login-panel
+  label:has(+ input:focus)::after,
+html[data-look='arcade'][data-theme='light']
+  .login-panel
+  label:has(+ .password-field input:focus)::after {
+  color: var(--cyan-ink);
+}
+html[data-look='arcade'][data-theme='light'] input[type='checkbox'],
+html[data-look='arcade'][data-theme='light'] input[type='radio'] {
+  accent-color: var(--cyan-ink);
+}
+
+/* ---------- Shell ---------- */
+html[data-look='arcade'][data-theme='light'] .brand-word b {
+  color: var(--pink-ink);
+}
+@media (min-width: 900px) {
+  html[data-look='arcade'][data-theme='light']
+    .workspace-sidebar
+    nav
+    a[aria-current='page'] {
+    background: var(--yellow);
+    color: #000;
+  }
+  html[data-look='arcade'][data-theme='light']
+    .workspace-sidebar
+    nav
+    a[aria-current='page']::before {
+    background: #000;
+  }
+}
+html[data-look='arcade'][data-theme='light']
+  .workspace-sidebar
+  nav
+  a[aria-current='page']
+  .nav-icon {
+  background: #000;
+  color: var(--yellow);
+}
+html[data-look='arcade'][data-theme='light'] .menu,
+html[data-look='arcade'][data-theme='light'] .search-results,
+html[data-look='arcade'][data-theme='light'] .sheet {
+  background: #ffffff;
+}
+@media (max-width: 899px) {
+  html[data-look='arcade'][data-theme='light'] .workspace-sidebar {
+    background: #ffffff;
+  }
+  html[data-look='arcade'][data-theme='light']
+    .workspace-sidebar
+    nav
+    a[aria-current='page'] {
+    color: var(--text);
+  }
+  html[data-look='arcade'][data-theme='light']
+    .workspace-sidebar
+    nav
+    a[aria-current='page']::before {
+    background: var(--pink);
+  }
+  html[data-look='arcade'][data-theme='light']
+    .workspace-sidebar
+    nav
+    a
+    .nav-icon {
+    background: transparent;
+    color: var(--text-muted);
+  }
+  html[data-look='arcade'][data-theme='light']
+    .workspace-sidebar
+    nav
+    a[aria-current='page']
+    .nav-icon {
+    background: var(--yellow);
+    color: #000;
+    box-shadow: var(--px-sm);
+  }
+}
+
+/* ---------- Tabs: the active tab is a yellow block ---------- */
+html[data-look='arcade'][data-theme='light'] .tabs a[aria-current='page'] {
+  background: var(--yellow);
+  color: #000;
+}
+html[data-look='arcade'][data-theme='light']
+  .tabs
+  a[aria-current='page']::after {
+  background: #000;
+}
+
+/* ---------- Rank header ---------- */
+html[data-look='arcade'][data-theme='light'] .rank-xp {
+  color: var(--green-ink);
+}
+
+/* ---------- Today ---------- */
+html[data-look='arcade'][data-theme='light'] .hero-pill {
+  background: #ffffff;
+  color: var(--text);
+}
+html[data-look='arcade'][data-theme='light'] .week-dots li {
+  background: #ffffff;
+  box-shadow: inset 0 0 0 2px #000;
+}
+html[data-look='arcade'][data-theme='light'] .week-dots li.on {
+  background: var(--space-bright);
+}
+html[data-look='arcade'][data-theme='light'] .today-routine,
+html[data-look='arcade'][data-theme='light'] .today-reminder {
+  background: var(--bg-elevated);
+  color: var(--text);
+}
+
+/* ---------- Gym ---------- */
+html[data-look='arcade'][data-theme='light'] .gym-tick {
+  background: #ffffff;
+  color: var(--text);
+}
+html[data-look='arcade'][data-theme='light'] .gym-tick small {
+  color: var(--text-muted);
+}
+html[data-look='arcade'][data-theme='light'] .gym-tick:hover:not(:disabled) {
+  box-shadow:
+    var(--px-sm),
+    inset 0 0 0 3px var(--cyan-ink);
+}
+html[data-look='arcade'][data-theme='light'] .gym-tick-box {
+  border-color: #000;
+}
+html[data-look='arcade'][data-theme='light'] .gym-tick.is-on {
+  background: var(--yellow);
+  color: #000;
+}
+html[data-look='arcade'][data-theme='light'] .gym-tick.is-on small {
+  color: #000;
+}
+/* Rings and bars keep their black pixel tracks: bright segments on black read in daylight. */
+html[data-look='arcade'][data-theme='light']
+  .gym-ring[data-tone='over']
+  .gym-ring-fill,
+html[data-look='arcade'][data-theme='light'] .gym-meter[data-tone='neutral'] i {
+  stroke: #c9bfff;
+  background: #c9bfff;
+}
+html[data-look='arcade'][data-theme='light'] .gym-streak strong {
+  color: var(--text);
+  text-shadow: 2px 2px 0 var(--pink);
+}
+html[data-look='arcade'][data-theme='light'] .gym-streak-line {
+  color: var(--pink-ink);
+}
+html[data-look='arcade'][data-theme='light'] .gym-cal-day[data-today='true'] {
+  box-shadow:
+    inset 0 0 0 3px #000,
+    inset 0 0 0 6px var(--yellow);
+}
+html[data-look='arcade'][data-theme='light'] [data-dot] {
+  box-shadow: 0 0 0 1px #000;
+}
+
+/* ---------- Sign-in: a yellow arcade screen ---------- */
+html[data-look='arcade'][data-theme='light'] .look-hero[data-hero='arcade'] {
+  background: var(--yellow);
+  color: var(--text);
+}
+html[data-look='arcade'][data-theme='light'] .lh-stars {
+  background-image:
+    radial-gradient(4px 4px at 12% 18%, #fff 50%, transparent 51%),
+    radial-gradient(3px 3px at 76% 12%, #fff 50%, transparent 51%),
+    radial-gradient(4px 4px at 62% 64%, #ff2e88 50%, transparent 51%),
+    radial-gradient(3px 3px at 88% 84%, #fff 50%, transparent 51%),
+    radial-gradient(3px 3px at 30% 88%, #5ef0ff 50%, transparent 51%),
+    radial-gradient(3px 3px at 46% 30%, #fff 50%, transparent 51%);
+}
+html[data-look='arcade'][data-theme='light'] .look-hero[data-hero='arcade'] h1 {
+  text-shadow: 4px 4px 0 var(--pink);
+}
+html[data-look='arcade'][data-theme='light']
+  .look-hero[data-hero='arcade']
+  .lh-sub {
+  color: var(--text);
+}
+html[data-look='arcade'][data-theme='light'] .lh-quests li {
+  background: #ffffff;
+  color: var(--text);
+}
+html[data-look='arcade'][data-theme='light'] .lh-quests b {
+  color: var(--cyan-ink);
+}
+html[data-look='arcade'][data-theme='light'] .lh-quests em {
+  color: var(--green-ink);
+}
+html[data-look='arcade'][data-theme='light'] .login-panel {
+  background: #ffffff;
+}
+html[data-look='arcade'][data-theme='light'] .login-panel h2 {
+  color: var(--cyan-ink);
+}
+
+/* Links: same weight as arcade.css's link rule, so buttons that are links keep their colours. */
+html[data-look='arcade']:where([data-theme='light']) a {
+  color: var(--cyan-ink);
+}
+
+/* ---------- Habits and workouts: "done" marks are bright fills with black text ---------- */
+html[data-look='arcade'][data-theme='light'] .done-word,
+html[data-look='arcade'][data-theme='light'] .activity-days .active strong,
+html[data-look='arcade'][data-theme='light'] .is-done .routine-check,
+html[data-look='arcade'][data-theme='light'] .routine-history .done {
+  background: var(--space-bright);
+  border-color: #000;
+  color: #000;
+}

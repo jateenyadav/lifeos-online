@@ -5,12 +5,13 @@ import 'tokens.dart';
 const headingFont = 'Jakarta';
 const bodyFont = 'Manrope';
 
-/// The app theme for a look. Beast Mode and Level Up ignore [brightness]
-/// (dark-only); Classic is the original light/dark theme, unchanged.
+/// The app theme for a look and brightness. Classic is the original
+/// light/dark theme, unchanged; Beast Mode and Level Up follow §1 (dark) and
+/// §1b (light) of docs/design/LOOKS.md.
 ThemeData buildTheme(Brightness brightness, [Look look = Look.classic]) =>
     look == Look.classic
     ? _classicTheme(brightness)
-    : _lookTheme(LifeColors.of(look, Brightness.dark));
+    : _lookTheme(LifeColors.of(look, brightness));
 
 ThemeData _classicTheme(Brightness brightness) {
   final c = brightness == Brightness.dark
@@ -241,21 +242,23 @@ ThemeData _classicTheme(Brightness brightness) {
   );
 }
 
-/// Beast Mode / Level Up theme (docs/design/LOOKS.md §1).
+/// Beast Mode / Level Up theme (docs/design/LOOKS.md §1, light §1b).
 ThemeData _lookTheme(LifeColors c) {
   final arcade = c.arcade;
+  final brightness = c.dark ? Brightness.dark : Brightness.light;
+  final light = !c.dark;
   final display = c.displayFont;
   final body = c.bodyFont;
   final scheme = ColorScheme(
-    brightness: Brightness.dark,
+    brightness: brightness,
     primary: c.primary,
     onPrimary: c.primaryInk,
     secondary: c.info,
-    onSecondary: const Color(0xFF000000),
+    onSecondary: light ? const Color(0xFFFFFFFF) : const Color(0xFF000000),
     tertiary: c.hot,
     onTertiary: const Color(0xFF000000),
     error: c.danger,
-    onError: const Color(0xFF000000),
+    onError: light ? const Color(0xFFFFFFFF) : const Color(0xFF000000),
     surface: c.bg,
     onSurface: c.text,
     onSurfaceVariant: c.muted,
@@ -264,12 +267,13 @@ ThemeData _lookTheme(LifeColors c) {
     surfaceContainer: c.surface,
     surfaceContainerHigh: c.surface2,
     surfaceContainerHighest: c.surface2,
-    outline: arcade ? c.muted : c.border,
+    outline: arcade || light ? c.muted : c.border,
     outlineVariant: c.border,
     primaryContainer: c.primary.withValues(alpha: .18),
     onPrimaryContainer: c.text,
-    secondaryContainer: c.primary.withValues(alpha: .18),
-    onSecondaryContainer: c.text,
+    // Light: tonal buttons become solid accent blocks with black ink.
+    secondaryContainer: light ? c.primary : c.primary.withValues(alpha: .18),
+    onSecondaryContainer: light ? c.primaryInk : c.text,
   );
   // Display face: Anton (Beast) or Press Start 2P (Level Up, small sizes).
   TextStyle h(double size, {double? height, double spacing = 0}) => TextStyle(
@@ -279,6 +283,7 @@ ThemeData _lookTheme(LifeColors c) {
     color: c.heading,
     letterSpacing: spacing,
     height: height ?? (arcade ? 1.45 : 1.05),
+    shadows: c.headingShadows(size),
   );
   TextStyle b(double size, [FontWeight weight = FontWeight.w500]) => TextStyle(
     fontFamily: body,
@@ -300,7 +305,7 @@ ThemeData _lookTheme(LifeColors c) {
           bodyLarge: b(22),
           bodyMedium: b(20),
           bodySmall: b(18).copyWith(color: c.muted),
-          labelLarge: h(10, height: 1.4).copyWith(color: c.text),
+          labelLarge: _plain(h(10, height: 1.4)).copyWith(color: c.text),
           labelMedium: b(19),
           labelSmall: b(17).copyWith(color: c.muted),
         )
@@ -320,18 +325,26 @@ ThemeData _lookTheme(LifeColors c) {
           labelSmall: b(11, FontWeight.w700).copyWith(color: c.muted),
         );
   final buttonText = arcade
-      ? h(10, height: 1.4)
+      ? _plain(h(10, height: 1.4))
       : b(15, FontWeight.w900).copyWith(letterSpacing: .9);
   WidgetStateProperty<OutlinedBorder> filledShape(Color? frameBevel) =>
       WidgetStateProperty.resolveWith(
         (s) => arcade
             ? PixelBorder(pressed: s.contains(WidgetState.pressed))
-            : const SkewBorder(),
+            : SkewBorder(side: c.fillEdge),
       );
-  final link = arcade ? c.info : c.primary;
+  final link = c.link;
+  // Beast light: inputs and outlines in black ink; Level Up light: white
+  // inputs in a black pixel border (§1b).
+  final inputEdge = arcade
+      ? BorderSide(color: const Color(0xFF000000), width: light ? 3 : 1)
+      : light
+      ? const BorderSide(color: Color(0xFF0B0B0B), width: 1.5)
+      : const BorderSide(color: Color(0xFF2C2C2C));
+  final outlineEdge = light ? const Color(0xFF0B0B0B) : const Color(0xFF333333);
   return ThemeData(
     useMaterial3: true,
-    brightness: Brightness.dark,
+    brightness: brightness,
     colorScheme: scheme,
     fontFamily: body,
     scaffoldBackgroundColor: c.bg,
@@ -347,9 +360,11 @@ ThemeData _lookTheme(LifeColors c) {
     textTheme: textTheme,
     iconTheme: IconThemeData(color: c.text),
     textSelectionTheme: TextSelectionThemeData(
-      cursorColor: arcade ? c.info : c.primary,
-      selectionColor: (arcade ? c.info : c.primary).withValues(alpha: .35),
-      selectionHandleColor: arcade ? c.info : c.primary,
+      cursorColor: link,
+      selectionColor: (arcade || light ? link : c.primary).withValues(
+        alpha: .35,
+      ),
+      selectionHandleColor: link,
     ),
     appBarTheme: AppBarTheme(
       backgroundColor: c.bg,
@@ -369,31 +384,23 @@ ThemeData _lookTheme(LifeColors c) {
       ),
     ),
     dividerTheme: DividerThemeData(
-      color: arcade ? const Color(0xFF3A2A78) : c.border,
+      color: arcade
+          ? (light ? const Color(0xFFC9BFFF) : const Color(0xFF3A2A78))
+          : c.border,
       space: 1,
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: arcade ? const Color(0xFF000000) : c.surface2,
+      fillColor: arcade || light ? c.well : c.surface2,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       hintStyle: b(arcade ? 20 : 15).copyWith(color: c.muted),
       labelStyle: b(arcade ? 20 : 15).copyWith(color: c.muted),
       errorMaxLines: 3,
-      border: OutlineInputBorder(
-        borderRadius: r,
-        borderSide: BorderSide(
-          color: arcade ? const Color(0xFF000000) : const Color(0xFF2C2C2C),
-        ),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: r,
-        borderSide: BorderSide(
-          color: arcade ? const Color(0xFF000000) : const Color(0xFF2C2C2C),
-        ),
-      ),
+      border: OutlineInputBorder(borderRadius: r, borderSide: inputEdge),
+      enabledBorder: OutlineInputBorder(borderRadius: r, borderSide: inputEdge),
       focusedBorder: OutlineInputBorder(
         borderRadius: r,
-        borderSide: BorderSide(color: arcade ? c.info : c.primary, width: 2),
+        borderSide: BorderSide(color: link, width: light ? 3 : 2),
       ),
     ),
     filledButtonTheme: FilledButtonThemeData(
@@ -419,9 +426,10 @@ ThemeData _lookTheme(LifeColors c) {
         foregroundColor: c.text,
         backgroundColor: arcade ? c.surface : Colors.transparent,
         side: BorderSide(
-          color: arcade ? Colors.transparent : const Color(0xFF333333),
+          color: arcade ? Colors.transparent : outlineEdge,
+          width: arcade || !light ? 1 : 1.5,
         ),
-        textStyle: arcade ? h(9, height: 1.4) : b(14, FontWeight.w700),
+        textStyle: arcade ? _plain(h(9, height: 1.4)) : b(14, FontWeight.w700),
         shape: arcade
             ? const PixelBorder(bevel: 0)
             : RoundedRectangleBorder(borderRadius: r),
@@ -447,7 +455,7 @@ ThemeData _lookTheme(LifeColors c) {
       elevation: 0,
       highlightElevation: 0,
       extendedTextStyle: buttonText,
-      shape: arcade ? const PixelBorder() : const SkewBorder(),
+      shape: arcade ? const PixelBorder() : SkewBorder(side: c.fillEdge),
     ),
     chipTheme: ChipThemeData(
       backgroundColor: c.surface2,
@@ -483,12 +491,20 @@ ThemeData _lookTheme(LifeColors c) {
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: arcade ? const Color(0xFF000000) : c.surface2,
-      contentTextStyle: (arcade ? b(20) : b(14)).copyWith(color: c.text),
-      actionTextColor: link,
+      backgroundColor: light
+          ? c.text
+          : arcade
+          ? const Color(0xFF000000)
+          : c.surface2,
+      contentTextStyle: (arcade ? b(20) : b(14)).copyWith(
+        color: light ? c.bg : c.text,
+      ),
+      actionTextColor: light ? c.primary : link,
       shape: RoundedRectangleBorder(
         borderRadius: r,
-        side: BorderSide(color: arcade ? c.info : c.primary),
+        side: BorderSide(
+          color: light ? c.primary : (arcade ? c.info : c.primary),
+        ),
       ),
     ),
     listTileTheme: ListTileThemeData(
@@ -525,7 +541,9 @@ ThemeData _lookTheme(LifeColors c) {
       style: SegmentedButton.styleFrom(
         selectedBackgroundColor: c.primary,
         selectedForegroundColor: c.primaryInk,
-        side: BorderSide(color: arcade ? c.muted : const Color(0xFF333333)),
+        // Light: unselected segments in ink (lime text would not read).
+        foregroundColor: light ? c.text : null,
+        side: BorderSide(color: arcade ? c.muted : outlineEdge),
         shape: RoundedRectangleBorder(borderRadius: r),
         textStyle: arcade ? b(19) : b(13, FontWeight.w700),
       ),
@@ -536,15 +554,29 @@ ThemeData _lookTheme(LifeColors c) {
     tabBarTheme: TabBarThemeData(
       labelColor: c.text,
       unselectedLabelColor: c.muted,
-      indicatorColor: arcade ? LifeColors.pixelYellow : c.primary,
+      indicatorColor: light
+          ? (arcade ? LifeColors.pixelPink : c.text)
+          : (arcade ? LifeColors.pixelYellow : c.primary),
       dividerColor: Colors.transparent,
-      labelStyle: arcade ? h(9) : b(14, FontWeight.w900),
-      unselectedLabelStyle: arcade ? h(9) : b(14, FontWeight.w700),
+      labelStyle: arcade ? _plain(h(9)) : b(14, FontWeight.w900),
+      unselectedLabelStyle: arcade ? _plain(h(9)) : b(14, FontWeight.w700),
       tabAlignment: TabAlignment.start,
     ),
     progressIndicatorTheme: ProgressIndicatorThemeData(
-      color: arcade ? c.info : c.primary,
+      color: link,
       linearTrackColor: c.surface2,
     ),
   );
 }
+
+/// A display style without the light heading shadow (buttons, labels).
+TextStyle _plain(TextStyle s) => s.shadows == null
+    ? s
+    : TextStyle(
+        fontFamily: s.fontFamily,
+        fontSize: s.fontSize,
+        fontWeight: s.fontWeight,
+        color: s.color,
+        letterSpacing: s.letterSpacing,
+        height: s.height,
+      );

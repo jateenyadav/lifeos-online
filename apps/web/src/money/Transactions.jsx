@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Plus, Search, SlidersHorizontal, X } from 'lucide-react';
-import { query, useLoad, useMoney } from './client.js';
-import { allCategories, inr, sourceLabels, sources } from './format.js';
+import { query, useCategories, useLoad, useMoney } from './client.js';
+import { inr, sourceLabels, sources } from './format.js';
 import TxnDrawer, { listOf, TxnForm } from './TxnDrawer.jsx';
 import { EmptyState, ErrorNote, Field, Loading, TxnRow } from './parts.jsx';
 
@@ -26,6 +26,7 @@ export default function Transactions({ initialQuery = '' }) {
   const [showFilters, setShowFilters] = useState(false);
   const [pages, setPages] = useState({ base: null, items: [], cursor: null });
   const { call } = useMoney();
+  const categories = useCategories();
   useEffect(() => {
     const timer = setTimeout(() => setQ(search.trim()), 250);
     return () => clearTimeout(timer);
@@ -167,7 +168,7 @@ export default function Transactions({ initialQuery = '' }) {
                 onChange={(event) => set('category', event.target.value)}
               >
                 <option value="">All categories</option>
-                {allCategories.map((category) => (
+                {categories.filterList.map((category) => (
                   <option key={category}>{category}</option>
                 ))}
               </select>

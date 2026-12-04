@@ -18,10 +18,11 @@ export const json = (body, status = 200) =>
 export function appFixture({
   ai = false,
   seed = false,
+  synced = false,
   today = dateKey(),
   workspaces = {},
 } = {}) {
-  const money = createFakeMoney({ seed, today });
+  const money = createFakeMoney({ seed, today, synced });
   const spaces = workspaceFixture(workspaces);
   const gym = createFakeGym({ today });
   const fetch = vi.fn(async (url, options = {}) => {

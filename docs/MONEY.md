@@ -294,6 +294,52 @@ could not be followed word for word. Endpoint names and list shapes are exactly 
   The AI context `counts` key for spending is now `txns` (was `expenses`).
 - `GET /api/ai/status` → `{ lifeos: { available, providers, dailyLimit, message } }` only.
 
+## Synced accounts (records mode)
+
+After `POST /api/money/link` an account's Money comes from the phone's SpendSense records
+(docs/MONEY_SYNC.md). The API above stays the same. Code: `store-switch.js` (per-user store,
+user flag `moneyStore`), `record-store.js` (cache + store contract), `translate.js` (record ⇄ row),
+`records-mongo.js` / `records-memory.js`, `sync-router.js`, `sync-schemas.js`, `tz.js`.
+
+**How rows are built.**
+- Dates and times are the phone's instants in the `device/me` time zone (default `Asia/Kolkata`).
+  Changing only a date on the website keeps the stored time of day. A txn saved without a time
+  is stored at local noon and still reads back as `time: null`.
+- Txn `title` = merchant display name, else `merchantRaw`, else the phone's fallback text. A title
+  edit writes `merchantRaw` and unlinks a merchant whose name would hide it.
+- `category` = the user's category name; no category = `Uncategorized`. A merchant's category
+  stays `null` when it has none.
+- Channels: phone `upi, card, netbanking/neft/imps/rtgs, atm/cash, wallet, cheque/other` →
+  `UPI, Card, NetBanking, Cash, Wallet, Other`. Status `reversed` → `failed`. Source `statement`
+  → `import`. A txn with `reference = 'khata:paid_for_me'` → source `khata`. Account types
+  `creditCard` → `credit_card`, `upiLite`/`giftCard` → `wallet`. The phone value is kept when the
+  website does not change that field.
+- `confidence` 0–100 ↔ 0–1. `contactId` comes from the khata entry linked to the txn.
+- Card numbers come from the account's `card` record; `bankBalanceMinor/At` from its newest
+  `balance` snapshot. A website change writes the card record (made when needed) or a new snapshot.
+- Budgets on the phone repeat every month: `GET /budgets?month=X` shows each active one in
+  month X. `PUT /budgets` edits that budget (or brings back a paused one for the category).
+- Split payments (phone `split` records) count each part in its own category (overview
+  `byCategory`, budgets), like the phone.
+- Fields the phone has no column for (purpose, sources, sourceKeys, splitPeople, isPerson,
+  photo captions, …) are kept in the record's `ext`.
+- A website account without a bank gets its name as the phone's bank name (read back as `''`).
+
+**Writes.** Website actions run the same service code; their effects become record changes with
+an `updatedAt` newer than the stored one, so they win. A write that changes nothing makes no new
+version. Deletes become tombstones and follow the phone's foreign keys (a person's entries,
+adjustments and settlements go with them; a payment's splits and photos go with it). A deleted
+bank capture keeps its capture keys, so the same SMS sent again is still a duplicate. Duplicate
+khata names that come from the phone are allowed; the website still refuses a new duplicate.
+Website audit rows are not stored for synced accounts (the phone keeps its own log).
+`POST /khata/contacts/:id/settle {amountMinor?, date?, note?}` → 201 `{ entry, settlement,
+balanceBeforeMinor, balanceAfterMinor }` writes the entry and (synced accounts) a settlement
+record like the phone. `GET /khata/contacts/:id` also returns `settlements` (empty when not synced).
+
+**Order and speed.** A synced account's Money requests and phone syncs run one at a time per
+user. Reads come from a per-user cache that only re-reads records changed since its `seq`.
+20,000 phone transactions: first overview about 170 ms, then about 40 ms (test machine).
+
 ## Running locally
 
 1. Start MongoDB (needs Docker Desktop running): `npm run db:up` (Mongo 8 on 127.0.0.1:27017).
@@ -332,7 +378,18 @@ What the website (`apps/web/`) expects or assumes beyond §4. Nothing here block
   device (`localStorage`). `user.avatar` is used when the server sends it.
 - Tell LifeOS saves to `/api${proposal.path}` and falls back to `/workspaces/<collection>`.
 - Dev only: `MOCK_API=1 npm run dev -w apps/web` serves an in-memory fake of this contract
-  (`apps/web/src/dev/fake-money.js` + `mock-api.js`); the tests use the same fake.
+  (`apps/web/src/dev/fake-money.js` + `mock-api.js`); the tests use the same fake. The dev fake acts
+  like a phone-linked account (phone categories, a fake phone sync every 45 s); add
+  `MOCK_UNLINKED=1` for an account without the phone.
+- Money sync on the website (MONEY_SYNC.md §6, `apps/web/src/money/client.js` + `SyncStatus.jsx`):
+  categories come from `GET /categories` (phone colours on charts, icons and budget rows; the fixed list
+  while loading or if the call fails). `GET /sync/status` is checked on open, every 30 s while the tab
+  is visible, on focus and on `visibilitychange`; a new `seq` reloads every Money view and the
+  categories. The website's own writes note the new `seq` first, so they do not reload twice.
+  Budget wording says "every month" only for a linked account (unlinked budgets stay per month).
+  Split payments show a "Split" chip and read-only split lines (the split is changed on the phone).
+  A photo that fails to load shows "Still on the phone". The txn and khata-entry photo lists are
+  still not served (see the txn photos note above), so only khata-contact photos can show it today.
 
 ## Mobile notes
 

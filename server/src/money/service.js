@@ -9,6 +9,7 @@ import {
   expenseCategories,
   incomeCategories,
 } from './constants.js';
+import { UNCATEGORIZED } from './translate.js';
 import {
   addDays,
   addMonths,
@@ -19,6 +20,7 @@ import {
 } from './dates.js';
 import {
   accountBalance,
+  categorySpend,
   counts,
   findDuplicate,
   findTransferPartner,
@@ -153,12 +155,77 @@ const oldest = (a, b) => -newest(a, b);
 const ownPart = (txn) =>
   Math.max(0, Math.min(txn.amountMinor, txn.amountMinor - txn.peerShareMinor));
 const sum = (values) => values.reduce((total, value) => total + value, 0);
-const categoryFits = (category, direction) =>
-  direction === 'debit' ? expenseCategories.includes(category) : true;
+const lower = (value) => String(value).trim().toLowerCase();
+/** The fixed Money v2 list, for users whose phone is not linked. */
+const fixedCatalog = {
+  custom: false,
+  expense: expenseCategories,
+  income: incomeCategories,
+  items: [
+    ...expenseCategories.map((name, index) => ({
+      id: null,
+      name,
+      kind: 'expense',
+      color: null,
+      iconCode: null,
+      colorValue: null,
+      isSystem: true,
+      sortOrder: index,
+    })),
+    ...incomeCategories.map((name, index) => ({
+      id: null,
+      name,
+      kind: 'income',
+      color: null,
+      iconCode: null,
+      colorValue: null,
+      isSystem: true,
+      sortOrder: expenseCategories.length + index,
+    })),
+  ],
+};
+const categoryFits = (category, direction, catalog) =>
+  direction === 'debit'
+    ? catalog.expense.some((name) => lower(name) === lower(category))
+    : true;
 const isDuplicateKey = (error) => error?.code === 11000;
 
 export function createMoneyService({ store, now = () => new Date() }) {
   const today = () => toDay(now());
+  /** The user's categories: their own (linked phone) or the fixed list. */
+  async function catalog(userId) {
+    const items = await store.categories?.(userId);
+    if (!items) return fixedCatalog;
+    return {
+      custom: true,
+      expense: items
+        .filter((item) => item.kind !== 'income')
+        .map((item) => item.name),
+      income: items
+        .filter((item) => item.kind === 'income')
+        .map((item) => item.name),
+      items,
+    };
+  }
+  /**
+   * The user's spelling of a category name, or null when it is not one of theirs.
+   * `Uncategorized` is always allowed for a linked user (no category on the phone).
+   */
+  async function categoryName(
+    userId,
+    name,
+    { expenseOnly = false, allowNone = true } = {},
+  ) {
+    const cats = await catalog(userId);
+    const names = expenseOnly
+      ? cats.expense
+      : [...cats.expense, ...cats.income];
+    const found = names.find((item) => lower(item) === lower(name));
+    if (found) return found;
+    if (cats.custom && allowNone && lower(name) === lower(UNCATEGORIZED))
+      return UNCATEGORIZED;
+    return null;
+  }
   const audit = (
     userId,
     entity,
@@ -496,11 +563,12 @@ export function createMoneyService({ store, now = () => new Date() }) {
       ? null
       : await recallMerchant(userId, merchantKey, rest.title);
     const remembered = recalled?.memory.category;
+    const cats = await catalog(userId);
     const result = await createTxn(userId, {
       ...rest,
       category:
         rest.category ??
-        (remembered && categoryFits(remembered, rest.direction)
+        (remembered && categoryFits(remembered, rest.direction, cats)
           ? remembered
           : defaultCategory(rest.direction)),
       source: 'manual',
@@ -799,6 +867,7 @@ export function createMoneyService({ store, now = () => new Date() }) {
       counterparty || title,
     );
     const remembered = recalled?.memory.category;
+    const cats = await catalog(userId);
     const isPerson =
       recalled?.memory.isPerson ??
       (item.channel !== 'Card' &&
@@ -818,7 +887,7 @@ export function createMoneyService({ store, now = () => new Date() }) {
           ? recalled.memory.title
           : title,
       category:
-        remembered && categoryFits(remembered, item.direction)
+        remembered && categoryFits(remembered, item.direction, cats)
           ? remembered
           : defaultCategory(item.direction),
       channel: item.channel ?? 'Other',
@@ -1224,7 +1293,7 @@ export function createMoneyService({ store, now = () => new Date() }) {
   }
   async function contactDetail(userId, id) {
     const contact = await getContact(userId, id);
-    const [entries, adjustments, photos] = await Promise.all([
+    const [entries, adjustments, photos, settlements] = await Promise.all([
       store.list('entries', userId, { contactId: id }),
       store.list('adjustments', userId, { contactId: id }),
       store.list(
@@ -1232,6 +1301,9 @@ export function createMoneyService({ store, now = () => new Date() }) {
         userId,
         { ownerType: 'khata_contact', ownerId: id },
         { exclude: ['data'] },
+      ),
+      keepsSettlements(userId).then((keeps) =>
+        keeps ? store.list('settlements', userId, { contactId: id }) : [],
       ),
     ]);
     return {
@@ -1247,6 +1319,66 @@ export function createMoneyService({ store, now = () => new Date() }) {
         mime: photo.mime,
         createdAt: photo.createdAt,
       })),
+      settlements: settlements.sort(
+        (a, b) =>
+          b.date.localeCompare(a.date) ||
+          String(b.id).localeCompare(String(a.id)),
+      ),
+    };
+  }
+  const keepsSettlements = async (userId) =>
+    Boolean(await store.keeps?.(userId, 'settlements'));
+
+  /**
+   * "Settle up" like the phone (khata_repo.dart settle): a money entry for the amount (the whole
+   * balance by default) in the direction that moves it to zero, plus a settlement record with the
+   * balance before and after for a linked user.
+   */
+  async function settle(userId, contactId, { amountMinor, date, note } = {}) {
+    const contact = await getContact(userId, contactId);
+    const balanceOf = async () =>
+      khataBalance(
+        await store.list('entries', userId, { contactId }),
+        await store.list('adjustments', userId, { contactId }),
+      ).adjustedMinor;
+    const before = await balanceOf();
+    if (before === 0) throw new ApiError(400, 'Already settled.');
+    const amount = amountMinor ?? Math.abs(before);
+    // They owe me: they pay me (got). I owe them: I pay them (gave).
+    const direction = before > 0 ? 'got' : 'gave';
+    const entry = await store.create(
+      'entries',
+      userId,
+      newEntry({
+        contactId: contact.id,
+        direction,
+        amountMinor: amount,
+        date: date ?? today(),
+        note: note || 'Settlement',
+      }),
+    );
+    const after = await balanceOf();
+    let settlement = null;
+    if (await keepsSettlements(userId))
+      settlement = await store.create('settlements', userId, {
+        contactId: contact.id,
+        entryId: entry.id,
+        amountMinor: amount,
+        direction,
+        balanceBeforeMinor: before,
+        balanceAfterMinor: after,
+        date: entry.date,
+        note: note ?? '',
+      });
+    await audit(userId, 'khata_contact', contact.id, 'settle', null, {
+      amountMinor: amount,
+      direction,
+    });
+    return {
+      entry,
+      settlement,
+      balanceBeforeMinor: before,
+      balanceAfterMinor: after,
     };
   }
   async function createContact(userId, values) {
@@ -1606,6 +1738,7 @@ export function createMoneyService({ store, now = () => new Date() }) {
       throw new ApiError(400, 'This file is not a JPEG, PNG or WebP picture.');
     if (ownerId) {
       if (ownerType === 'khata_contact') await getContact(userId, ownerId);
+      else if (ownerType === 'khata_entry') await getEntry(userId, ownerId);
       else await getTxn(userId, ownerId);
     }
     const cutoff = now().getTime() - ORPHAN_PHOTO_MS;
@@ -1693,14 +1826,7 @@ export function createMoneyService({ store, now = () => new Date() }) {
         const usedMinor =
           budget.category === '*'
             ? periodTotals(inMonth).spentMinor
-            : Math.max(
-                0,
-                sum(
-                  inMonth
-                    .filter((txn) => txn.category === budget.category)
-                    .map(spendDelta),
-                ),
-              );
+            : (categorySpend(inMonth).get(budget.category) ?? 0);
         return { ...budget, usedMinor };
       });
   }
@@ -1745,7 +1871,10 @@ export function createMoneyService({ store, now = () => new Date() }) {
       });
     let updated = 0;
     if (category) {
-      const direction = incomeCategories.includes(category)
+      const cats = await catalog(userId);
+      const direction = cats.income.some(
+        (name) => lower(name) === lower(category),
+      )
         ? 'credit'
         : 'debit';
       updated = await store.updateMany(
@@ -1776,12 +1905,11 @@ export function createMoneyService({ store, now = () => new Date() }) {
     }
     const inMonth = byMonth.get(selected) ?? [];
     const totals = periodTotals(inMonth);
-    const categories = new Map();
+    const categories = categorySpend(inMonth);
     const perDay = new Map();
     for (const txn of inMonth) {
       const delta = spendDelta(txn);
       if (!delta) continue;
-      categories.set(txn.category, (categories.get(txn.category) ?? 0) + delta);
       perDay.set(txn.date, (perDay.get(txn.date) ?? 0) + delta);
     }
     const merchants = new Map();
@@ -2013,6 +2141,13 @@ export function createMoneyService({ store, now = () => new Date() }) {
     deleteBudget,
     listMerchants: (userId) => store.list('merchants', userId),
     patchMerchant,
+    settle,
+    catalog,
+    categoryName,
+    listCategories: async (userId) => {
+      const cats = await catalog(userId);
+      return { source: cats.custom ? 'records' : 'fixed', items: cats.items };
+    },
     overview,
     exportCsv,
     resolveContact,

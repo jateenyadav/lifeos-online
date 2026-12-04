@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'auth/auth_api.dart';
 import 'auth/auth_controller.dart';
@@ -14,6 +15,7 @@ import 'theme/app_theme.dart';
 import 'theme/theme_controller.dart';
 import 'theme/tokens.dart';
 import 'money/money_palette.dart';
+import 'money/sync/money_sync_state.dart';
 import 'spendsense/app.dart';
 import 'spendsense/core/host_app.dart';
 import 'spendsense/core/theme.dart';
@@ -48,6 +50,8 @@ Future<void> main() async {
     );
     return;
   }
+  // Money sync bookkeeping (never part of a backup, docs/MONEY_SYNC.md §5).
+  final moneySyncState = MoneySyncState.openDefault();
   await AppConfig.loadNativeGoogleSettings();
   final theme = ThemeController(SecurePreferenceStore());
   await theme.load();
@@ -59,11 +63,24 @@ Future<void> main() async {
   controller.restoreSession();
   runApp(
     ProviderScope(
-      overrides: [dbProvider.overrideWithValue(db)],
+      overrides: [
+        dbProvider.overrideWithValue(db),
+        moneySyncStateProvider.overrideWithValue(moneySyncState),
+      ],
       child: LifeOsApp(controller: controller, theme: theme),
     ),
   );
 }
+
+/// Status-bar icons only (the navigation bar is left to the system).
+SystemUiOverlayStyle statusBarFor(Brightness ground) => SystemUiOverlayStyle(
+  statusBarColor: const Color(0x00000000),
+  statusBarIconBrightness: ground == Brightness.dark
+      ? Brightness.light
+      : Brightness.dark,
+  // iOS: the bar's own brightness (light bar = dark icons).
+  statusBarBrightness: ground,
+);
 
 class LifeOsApp extends StatefulWidget {
   const LifeOsApp({super.key, required this.controller, this.theme});
@@ -76,13 +93,11 @@ class LifeOsApp extends StatefulWidget {
 class _LifeOsAppState extends State<LifeOsApp> {
   late final ThemeController _theme =
       widget.theme ?? ThemeController(MemoryPreferenceStore());
-  static final _light = buildTheme(Brightness.light);
-  static final _dark = buildTheme(Brightness.dark);
-  static final _looks = <Look, ThemeData>{};
+  static final _themes = <(Look, Brightness), ThemeData>{};
 
-  /// Beast Mode / Level Up: one dark theme each, built once.
-  static ThemeData _lookTheme(Look look) =>
-      _looks[look] ??= buildTheme(Brightness.dark, look);
+  /// One light and one dark theme per look, each built once.
+  static ThemeData _lookTheme(Look look, Brightness brightness) =>
+      _themes[(look, brightness)] ??= buildTheme(brightness, look);
 
   /// The look on screen. A look change swaps the theme at once: the looks
   /// use different fonts and shapes, which do not blend.
@@ -100,9 +115,15 @@ class _LifeOsAppState extends State<LifeOsApp> {
         themeAnimationDuration: lookChanged
             ? Duration.zero
             : kThemeAnimationDuration,
-        theme: _theme.look.darkOnly ? _lookTheme(_theme.look) : _light,
-        darkTheme: _theme.look.darkOnly ? _lookTheme(_theme.look) : _dark,
+        theme: _lookTheme(_theme.look, Brightness.light),
+        darkTheme: _lookTheme(_theme.look, Brightness.dark),
         themeMode: _theme.effectiveMode,
+        // Status-bar icons that read on the ground: dark on light, light on
+        // dark (pushed screens with an app bar set their own).
+        builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+          value: statusBarFor(Theme.of(context).brightness),
+          child: child ?? const SizedBox.shrink(),
+        ),
         home: AnimatedBuilder(
           animation: widget.controller,
           builder: (context, _) => widget.controller.account == null

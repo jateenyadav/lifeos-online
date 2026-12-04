@@ -282,3 +282,73 @@ html[data-look='beast'] .look-card-name {
     height: 96px;
   }
 }
+
+/* Light theme: each preview shows the light version of its look, so the card matches
+   what you get with the current Light / Dark / System choice. */
+html[data-theme='light'] .look-preview[data-preview='beast'] {
+  background: #f2f2ec;
+  color: #0b0b0b;
+  box-shadow: inset 0 0 0 1px #d6d6cc;
+}
+html[data-theme='light'] [data-preview='beast'] .lp-head b {
+  color: #0b0b0b;
+  background: #d4ff00;
+  padding: 0 2px;
+  box-shadow: 0 0 0 1.5px #0b0b0b;
+}
+html[data-theme='light'] [data-preview='beast'] .lp-go {
+  box-shadow: 0 0 0 1.5px #0b0b0b;
+}
+html[data-theme='light'] [data-preview='beast'] .lp-card {
+  background: #ffffff;
+  border-left-color: #0b0b0b;
+}
+html[data-theme='light'] [data-preview='beast'] .lp-ring {
+  border-color: #0b0b0b;
+  border-right-color: #e2e2da;
+}
+html[data-theme='light'] [data-preview='beast'] .lp-bar {
+  background: #e2e2da;
+  box-shadow: inset 0 0 0 1px #0b0b0b;
+}
+
+html[data-theme='light'] .look-preview[data-preview='arcade'] {
+  background:
+    radial-gradient(2px 2px at 80% 20%, #c9bfff, transparent),
+    radial-gradient(2px 2px at 30% 75%, #c9bfff, transparent), #f1ecff;
+  color: #1a1040;
+}
+html[data-theme='light'] [data-preview='arcade'] .lp-head {
+  color: #1a1040;
+}
+html[data-theme='light'] [data-preview='arcade'] .lp-card {
+  background: #ffffff;
+}
+
+html[data-theme='light'] .look-preview[data-preview='classic'] {
+  background: linear-gradient(135deg, #f5f7fb, #e3efd9);
+  color: #0e1726;
+}
+html[data-theme='light'] [data-preview='classic'] .lp-head b {
+  color: #0fa678;
+}
+html[data-theme='light'] [data-preview='classic'] .lp-go,
+html[data-theme='light'] [data-preview='classic'] .lp-card {
+  background: #ffffff;
+  border-color: #e3e8f2;
+}
+html[data-theme='light'] [data-preview='classic'] .lp-ring {
+  border-color: #0fa678;
+  border-right-color: #e3e9f3;
+}
+html[data-theme='light'] [data-preview='classic'] .lp-bar {
+  background: #e3e9f3;
+}
+html[data-theme='light'] [data-preview='classic'] .lp-bar i {
+  background: #0fa678;
+}
+html[data-look='arcade'][data-theme='light'] .look-card[data-checked='true'] {
+  box-shadow:
+    var(--px-sm),
+    inset 0 0 0 3px var(--pink);
+}

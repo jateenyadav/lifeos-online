@@ -249,4 +249,20 @@ export const mongoMoney = {
       { $set: { moneyMigratedAt: new Date() } },
     );
   },
+  async storeMode(userId) {
+    return (
+      (await User.findById(userId, { moneyStore: 1 }).lean())?.moneyStore ??
+      'mongo'
+    );
+  },
+  async setStoreMode(userId, mode) {
+    await User.updateOne({ _id: userId }, { $set: { moneyStore: mode } });
+  },
+  /** Every Money v2 document of the user (when the phone links, docs/MONEY_SYNC.md §4). */
+  async removeAllFor(userId) {
+    let removed = 0;
+    for (const model of Object.values(moneyModels))
+      removed += (await model.deleteMany({ userId })).deletedCount;
+    return removed;
+  },
 };

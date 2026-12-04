@@ -790,6 +790,7 @@ class _PrBanner extends StatelessWidget {
                 ? BoxDecoration(
                     color: c.hot,
                     borderRadius: BorderRadius.circular(c.smallRadius),
+                    border: Border.fromBorderSide(c.fillEdge),
                     boxShadow: c.arcade ? LifeColors.pixelFrame() : null,
                   )
                 : BoxDecoration(

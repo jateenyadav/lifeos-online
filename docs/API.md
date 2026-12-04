@@ -191,6 +191,24 @@ Reply (`200`), every record of this user with `seq > cursor`, ordered by `seq`, 
 
 Keep calling with the returned `cursor` (and no changes) while `more` is `true`. Records you just sent come back too.
 
+## Money sync
+
+Two-way sync of the phone's Money space (SpendSense) with the server. The contract is [MONEY_SYNC.md](MONEY_SYNC.md); record shapes are §3 there. All routes are under `/api/money` and need the signed-in session.
+
+- `POST /money/link` (phone only, header `X-LifeOS-Client: mobile`): switches the account to synced records and **deletes** the account's old website-only Money documents. Reply `{ linked: true, lastPhoneSyncAt, seq, removed }`. Calling it again changes nothing (`removed: 0`).
+- `POST /money/sync` (phone only, linked): same body, reply, paging and last-write-wins rules as `POST /gym/sync`, with these differences:
+  - `col` is one of `account, card, snapshot, category, merchant, alias, txn, split, contact, entry, adjustment, settlement, attachment, budget, device`.
+  - `id` is the row's `uid`: 24 lowercase hex characters. `device` uses id `me` with `data: { tz }` (an IANA zone; default `Asia/Kolkata`).
+  - `data` is the drift row as JSON without its int `id`; foreign keys are parent uids, DateTimes are epoch ms. Known keys are type-checked; **unknown keys are kept as sent**. At most 16 KB per record, 100,000 records per collection.
+  - `updatedAt` later than now + 5 minutes is stored as now + 5 minutes.
+  - The server keeps server-only fields (purpose, caption, …) in a hidden `ext` that is never sent and never lost when the phone changes the record.
+- `GET /money/sync/status` → `{ linked, lastPhoneSyncAt (ISO or null), seq }`. The website refetches when `seq` changes.
+- `PUT /money/sync/blobs/:id` (phone only, linked): the photo bytes of an `attachment` record, raw body, `Content-Type: image/jpeg|image/png|image/webp` matching the record's `mimeType`, at most 1.5 MB. If the record has `blob.sha256`, the bytes must match. Reply `{ id, bytes, sha256 }`. `GET /money/photos/:id` serves them (404 until uploaded).
+- `DELETE /money/link` ("Stop syncing", phone or website): deletes the server's Money records and photos and goes back to an empty Money store. The phone keeps its data. `seq` never goes back.
+- `GET /money/categories` → `{ source: 'records' | 'fixed', items: [{ id, name, kind, color, iconCode, colorValue, isSystem, sortOrder }] }`. A linked account's category fields accept only these names (any case) or `Uncategorized`.
+
+Error codes (in the body next to `error`): `phone_only` (403), `not_linked` (409), `no_record` (404, sync the attachment first), `hash_mismatch` (409), `bad_image` (400), `too_large` (413), `photo_limit` (400, 500 photos). A bad change is `400 { error, index }` and nothing from that call is saved. Rate limits: 60 syncs and 120 photo uploads per minute per user.
+
 ## Database collections
 
 `users` contains normalized email, optional login ID, display name, optional bcrypt password hash, optional unique Google subject ID and timestamps. Password hashes are excluded from normal queries and never returned in public responses.
@@ -198,6 +216,8 @@ Keep calling with the returned `cursor` (and no changes) while `more` is `true`.
 `sessions` contains a SHA-256 hash of a random 32-byte token, user reference, expiry and timestamps. Token hashes are unique. Expiry has a MongoDB TTL index; the API also checks it on every session lookup.
 
 `gymrecords` holds one row per Gym record (`userId, col, id, updatedAt, deleted, data, seq`; unique `{userId, col, id}`, index `{userId, seq}`). `gymcounters` holds each user's last `seq`.
+
+`moneyrecords` holds one row per synced Money record (`userId, col, id, updatedAt, deleted, data, ext, seq`; unique `{userId, col, id}`, index `{userId, seq}`). `moneycounters` holds each user's last `seq` and last phone sync time. `moneyblobs` holds photo bytes (`userId, id, mime, bytes, sha256, data`). Tombstones older than 90 days are purged daily. Account deletion removes all three.
 
 Session duration defaults to seven days. Sessions are not refreshed indefinitely. Every device/browser gets its own session; a fresh login with an existing session rotates/revokes that old session.
 

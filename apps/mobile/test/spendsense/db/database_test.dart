@@ -139,7 +139,14 @@ void main() {
     final raw = s3.sqlite3.open(path);
     for (final row in ddl) {
       var sql = row.read<String>('sql');
-      // v5 additions (every old version lacks them).
+      // v6 additions (every old version lacks them): uid columns + indexes.
+      if (RegExp(r'CREATE UNIQUE INDEX ux_\w+_uid ').hasMatch(sql)) continue;
+      sql = sql.replaceFirst(', "uid" TEXT NULL', '');
+      if (version >= 5) {
+        raw.execute(sql);
+        continue;
+      }
+      // v5 additions.
       if (sql.contains('CREATE TABLE "khata_entries"')) {
         sql = sql.replaceFirst(
           RegExp(r', "is_opening" INTEGER NOT NULL DEFAULT 0 CHECK \("is_opening" IN \(0, 1\)\)'),
@@ -202,7 +209,8 @@ void main() {
     final accCols = raw.select('PRAGMA table_info(bank_accounts)').map((r) => r['name']).toList();
     expect(accCols.contains('owner_name'), version >= 4);
     final entryCols = raw.select('PRAGMA table_info(khata_entries)').map((r) => r['name']).toList();
-    expect(entryCols.contains('is_opening'), isFalse);
+    expect(entryCols.contains('is_opening'), version >= 5);
+    expect(entryCols.contains('uid'), isFalse);
     final txCols = raw.select('PRAGMA table_info(transactions)').map((r) => r['name']).toList();
     expect(txCols.contains('peer_tag'), version >= 3);
     if (version < 2) {
@@ -302,8 +310,70 @@ void main() {
     final t = (await migrated.select(migrated.transactions).get()).single;
     expect((t.peerTag, t.reimburseTag, t.reimbursePaise, t.reimbursedById), ('owe_owner', null, 0, null));
     final version = await migrated.customSelect('PRAGMA user_version').getSingle();
-    expect(version.data.values.first, 5);
+    expect(version.data.values.first, kSchemaVersion);
     await migrated.close();
     await dir.delete(recursive: true);
+  });
+  test('migration v5 -> v6 (1.7-1.9 users): every row gets a distinct uid, system categories a fixed one', () async {
+    final dir = await Directory.systemTemp.createTemp('ss_mig6');
+    final path = await buildOldDb(
+      dir,
+      5,
+      extra: [
+        "INSERT INTO categories (name, icon_code, color_value, kind, is_system, sort_order) VALUES ('Salary', 1, 1, 'income', 1, 1)",
+        "INSERT INTO categories (name, icon_code, color_value, kind, is_system, sort_order) VALUES ('Pets', 1, 1, 'expense', 0, 2)",
+        "INSERT INTO merchant_aliases (merchant_id, alias, source) VALUES (1, 'SHARMA', 'auto')",
+        "INSERT INTO bank_accounts (bank_name, nickname, suffix, account_type, opening_balance_paise, currency, is_active, created_at) VALUES ('Bank A', 'A', '1111', 'savings', 100, 'INR', 1, 0)",
+        "INSERT INTO bank_accounts (bank_name, nickname, suffix, account_type, opening_balance_paise, currency, is_active, created_at) VALUES ('Bank B', 'B', '2222', 'credit_card', 0, 'INR', 1, 0)",
+        "INSERT INTO card_details (account_id, updated_at) VALUES (2, 0)",
+        "INSERT INTO balance_snapshots (account_id, balance_paise, kind, at, source) VALUES (1, 100, 'balance', 0, 'sms')",
+        for (var i = 0; i < 3; i++)
+          "INSERT INTO transactions (account_id, amount_paise, direction, channel, status, source, occurred_at, merchant_id, category_id, confidence, needs_review, is_verified, is_transfer, is_refund, has_sms_source, has_notification_source, created_at, updated_at) VALUES (1, ${100 + i}, 'debit', 'upi', 'cleared', 'manual', 0, 1, 1, 100, 0, 0, 0, 0, 0, 0, 0, 0)",
+        "INSERT INTO transaction_splits (transaction_id, category_id, amount_paise) VALUES (1, 1, 50)",
+        "INSERT INTO khata_contacts (name, is_archived, created_at) VALUES ('Person', 0, 0)",
+        "INSERT INTO khata_entries (contact_id, direction, amount_paise, occurred_at, created_at, updated_at) VALUES (1, 'gave', 100, 0, 0, 0)",
+        "INSERT INTO khata_adjustments (contact_id, type, delta_paise, is_active, created_at, updated_at) VALUES (1, 'waived', -10, 1, 0, 0)",
+        "INSERT INTO settlements (contact_id, amount_paise, direction, balance_before_paise, balance_after_paise, settled_at) VALUES (1, 90, 'got', 90, 0, 0)",
+        "INSERT INTO attachments (owner_type, owner_id, file_path, mime_type, created_at) VALUES ('transaction', 1, '/x.jpg', 'image/jpeg', 0)",
+        "INSERT INTO budgets (category_id, monthly_limit_paise, is_active, created_at) VALUES (1, 1000, 1, 0)",
+      ],
+    );
+    final migrated = AppDatabase(NativeDatabase(File(path)));
+    final hex24 = RegExp(r'^[0-9a-f]{24}$');
+    final all = <String>[];
+    for (final t in migrated.uidTables) {
+      final rows = await migrated.customSelect('SELECT uid FROM "${t.actualTableName}"').get();
+      expect(rows, isNotEmpty, reason: '${t.actualTableName} has test rows');
+      for (final r in rows) {
+        final uid = r.read<String?>('uid');
+        expect(uid, matches(hex24), reason: t.actualTableName);
+        all.add(uid!);
+      }
+    }
+    expect(all.toSet(), hasLength(all.length), reason: 'uids are distinct');
+    final cats = {for (final c in await migrated.select(migrated.categories).get()) c.name: c.uid};
+    expect(cats['Groceries'], systemCategoryUid('Groceries'));
+    expect(cats['Salary'], systemCategoryUid('Salary'));
+    expect(cats['Pets'], isNot(systemCategoryUid('Pets')), reason: 'user categories get a random uid');
+    final idx = await migrated
+        .customSelect("SELECT name FROM sqlite_master WHERE type='index' AND name LIKE 'ux_%_uid'")
+        .get();
+    expect(idx, hasLength(migrated.uidTables.length));
+    // The unique index rejects a second row with the same uid.
+    await expectLater(
+      migrated.customStatement('UPDATE categories SET uid = ? WHERE name = ?', [cats['Groceries'], 'Pets']),
+      throwsA(anything),
+    );
+    final version = await migrated.customSelect('PRAGMA user_version').getSingle();
+    expect(version.data.values.first, 6);
+    await migrated.close();
+    await dir.delete(recursive: true);
+  });
+
+  test('system category fixed uid is sha1("sys:" + name), first 24 hex chars', () {
+    // Same algorithm the LifeOS server uses (MONEY_SYNC.md §2).
+    // Checked with: printf 'sys:Groceries' | shasum -a 1 | cut -c1-24
+    expect(systemCategoryUid('Groceries'), 'fcf9eef343716f10a875a46b');
+    expect(systemCategoryUid('Food & Dining'), '4023147c6e1f60dabddc3dcc');
   });
 }

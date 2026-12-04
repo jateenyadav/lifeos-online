@@ -15,6 +15,8 @@ import { createAccountDeletion } from './account-deletion.js';
 import { moneyModels, mongoMoney } from './money/store-mongo.js';
 import { gymModels, mongoGym } from './gym/store-mongo.js';
 import { gymLimits } from './gym/schemas.js';
+import { moneyRecordModels, mongoMoneyRecords } from './money/records-mongo.js';
+import { moneySyncLimits } from './money/sync-schemas.js';
 
 const config = readConfig();
 await mongoose.connect(config.mongoUri, { serverSelectionTimeoutMS: 10000 });
@@ -26,6 +28,7 @@ await Promise.all(
     AiUsage,
     ...Object.values(workspaceModels),
     ...Object.values(moneyModels),
+    ...Object.values(moneyRecordModels),
     ...Object.values(gymModels),
   ].map((model) => model.createIndexes()),
 );
@@ -36,6 +39,7 @@ const app = createApp({
   sessions: mongoSessions,
   workspaces: mongoWorkspaces,
   money: mongoMoney,
+  moneyRecords: mongoMoneyRecords,
   gym: mongoGym,
   aiKnowledge: mongoAiKnowledge,
   cloudAi: createCloudAi({ ...config.cloudAi, usage: mongoAiUsage }),
@@ -80,10 +84,22 @@ async function purgeGymTombstones() {
     console.error(`Gym tombstone purge failed: ${error.message}`);
   }
 }
+// Money sync tombstones too (docs/MONEY_SYNC.md §4).
+async function purgeMoneyTombstones() {
+  try {
+    await mongoMoneyRecords.purgeTombstones(
+      Date.now() - moneySyncLimits.tombstoneDays * 86400000,
+    );
+  } catch (error) {
+    console.error(`Money tombstone purge failed: ${error.message}`);
+  }
+}
 void sweepDemoAccounts();
 void purgeGymTombstones();
+void purgeMoneyTombstones();
 setInterval(sweepDemoAccounts, 3600000).unref();
 setInterval(purgeGymTombstones, 24 * 3600000).unref();
+setInterval(purgeMoneyTombstones, 24 * 3600000).unref();
 server.on('error', (error) => {
   console.error(`API could not start: ${error.code}`);
   void mongoose.disconnect().finally(() => process.exit(1));

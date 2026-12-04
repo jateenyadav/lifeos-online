@@ -1,10 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:drift/drift.dart' show TableUpdateQuery;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../auth/auth_controller.dart';
 import '../gym/gym_controller.dart';
 import '../gym/ui/gym_space.dart';
 import '../money/money_space.dart';
+import '../money/sync/money_photos.dart';
+import '../money/sync/money_sync.dart';
+import '../money/sync/money_sync_api.dart';
+import '../money/sync/money_sync_card.dart';
+import '../money/sync/money_sync_controller.dart';
+import '../money/sync/money_sync_state.dart';
 import '../spendsense/core/format.dart' show startOfMonth;
 import '../spendsense/providers.dart';
 import '../spendsense/services/drive_backup.dart' show DriveBackupService;
@@ -88,6 +95,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   int _habitsTab = 0;
   bool _aiAvailable = false;
   late final GymController _gym;
+  MoneySyncController? _moneySync;
 
   AuthController get auth => widget.controller;
 
@@ -100,6 +108,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _gym.start();
     _gym.openRequest.addListener(_gymOpen);
     _gym.moneyShare.addListener(_moneyShared);
+    _moneySync = _makeMoneySync();
+    _moneySync?.start();
     WidgetsBinding.instance.addObserver(this);
     _loadAiStatus();
     WidgetsBinding.instance.addPostFrameCallback((_) => _claimBack());
@@ -120,6 +130,35 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       transport: (body) => auth.gymRequest('/sync', method: 'POST', body: body),
       driveService: drive,
     );
+  }
+
+  /// Money sync with the LifeOS server (docs/MONEY_SYNC.md §5). Null when
+  /// the app runs without its state database (tests, quick-add).
+  MoneySyncController? _makeMoneySync() {
+    try {
+      final container = ProviderScope.containerOf(context, listen: false);
+      final db = container.read(dbProvider);
+      final state = container.read(moneySyncStateProvider);
+      DriveBackupService? drive;
+      try {
+        drive = container.read(driveBackupProvider);
+      } catch (_) {}
+      return MoneySyncController(
+        sync: MoneySync(
+          db: db,
+          state: state,
+          api: HttpMoneySyncApi(auth),
+          photos: MoneyPhotos.device(),
+        ),
+        accountId: auth.account?.id,
+        localChanges: db
+            .tableUpdates(TableUpdateQuery.onAllTables(db.uidTables))
+            .map((_) {}),
+        afterPull: drive == null ? null : () => drive!.syncNow(push: true),
+      );
+    } catch (_) {
+      return null;
+    }
   }
 
   /// A Gym reminder tap / Health Connect link opens the Gym space.
@@ -214,6 +253,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _gym.openRequest.removeListener(_gymOpen);
     _gym.moneyShare.removeListener(_moneyShared);
     _gym.dispose();
+    _moneySync?.dispose();
     _moneyNav.dispose();
     _moneyVisible.dispose();
     WidgetsBinding.instance.removeObserver(this);
@@ -315,6 +355,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             onOpenMoney: _openMoney,
             onSignOut: auth.logout,
             onDeleteAccount: _deleteAccount,
+            moneySync: _moneySync == null
+                ? null
+                : MoneySyncCard(controller: _moneySync!),
           )
         : _store.loading
         ? const Padding(
@@ -481,7 +524,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               )
             // Beast Mode / Level Up: a flat bar along the bottom edge.
             : ColoredBox(
-                color: context.lc.arcade ? Colors.black : context.lc.bg,
+                color: !context.lc.dark
+                    ? context.lc.surface
+                    : context.lc.arcade
+                    ? Colors.black
+                    : context.lc.bg,
                 child: Padding(
                   padding: EdgeInsets.only(bottom: bottomInset),
                   child: _nav(),

@@ -50,8 +50,8 @@ class ThemeController extends ChangeNotifier {
   /// Beast Mode (default), Level Up or Classic (docs/design/LOOKS.md).
   Look look;
 
-  /// The mode actually used: Beast Mode and Level Up are dark-only.
-  ThemeMode get effectiveMode => look.darkOnly ? ThemeMode.dark : mode;
+  /// The mode actually used. Every look has a light and a dark version.
+  ThemeMode get effectiveMode => mode;
   bool lumiEnabled = true;
 
   /// Index into the 8 avatar colour pairs, or null for the name-based pick.

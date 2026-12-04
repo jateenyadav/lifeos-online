@@ -36,6 +36,7 @@ export const matchesFilter = (row, filter) =>
 export function createMemoryMoneyStore() {
   const tables = new Map();
   const migrated = new Map();
+  const modes = new Map();
   let counter = 0;
   const table = (collection) => {
     if (!tables.has(collection)) tables.set(collection, new Map());
@@ -130,6 +131,22 @@ export function createMemoryMoneyStore() {
     },
     async markMigrated(userId) {
       migrated.set(String(userId), new Date().toISOString());
+    },
+    async storeMode(userId) {
+      return modes.get(String(userId)) ?? 'mongo';
+    },
+    async setStoreMode(userId, mode) {
+      modes.set(String(userId), mode);
+    },
+    async removeAllFor(userId) {
+      let removed = 0;
+      for (const rows of tables.values())
+        for (const [id, row] of rows)
+          if (row.userId === String(userId)) {
+            rows.delete(id);
+            removed += 1;
+          }
+      return removed;
     },
   };
 }

@@ -201,3 +201,90 @@ export const categoryColor = (category) => {
     (index < 0 ? allCategories.length : index) % chartPalette.length
   ];
 };
+
+/** A synced phone payment with no category. Allowed on payments, never on budgets. */
+export const UNCATEGORIZED = 'Uncategorized';
+
+const fixedItems = [
+  ...expenseCategories.map((name, index) => ({
+    id: null,
+    name,
+    kind: 'expense',
+    color: null,
+    sortOrder: index,
+  })),
+  ...incomeCategories.map((name, index) => ({
+    id: null,
+    name,
+    kind: 'income',
+    color: null,
+    sortOrder: expenseCategories.length + index,
+  })),
+];
+const hexColor = /^#[0-9a-f]{6}$/i;
+
+/**
+ * The user's categories from GET /money/categories ({ source, items }): the phone's own
+ * list (with colours) for a synced account, the fixed list otherwise. Falls back to the
+ * fixed list while loading or when the call fails.
+ *   expense / income: names for budgets and pickers; forTxn(direction) adds Uncategorized
+ *   for a synced account; colorOf(name): the phone colour, else a stable chart colour.
+ */
+export function categoryBook(result) {
+  const items = Array.isArray(result?.items)
+    ? result.items.filter((item) => item?.name)
+    : [];
+  const synced = result?.source === 'records' && items.length > 0;
+  const list = items.length ? items : fixedItems;
+  const expense = list
+    .filter((item) => item.kind !== 'income')
+    .map((item) => item.name);
+  const income = list
+    .filter((item) => item.kind === 'income')
+    .map((item) => item.name);
+  const all = [...expense, ...income];
+  const colors = new Map(
+    list
+      .filter((item) => hexColor.test(item.color ?? ''))
+      .map((item) => [item.name.toLowerCase(), item.color]),
+  );
+  const extra = synced ? [UNCATEGORIZED] : [];
+  return {
+    source: synced ? 'records' : 'fixed',
+    synced,
+    items: list,
+    expense,
+    income,
+    all,
+    forTxn: (direction) => [
+      ...(direction === 'credit' ? income : expense),
+      ...extra,
+    ],
+    filterList: [...all, ...extra],
+    canBudget: (name) =>
+      expense.some((item) => item.toLowerCase() === String(name).toLowerCase()),
+    recordColor: (name) => colors.get(String(name ?? '').toLowerCase()) ?? null,
+    colorOf(name) {
+      const own = colors.get(String(name ?? '').toLowerCase());
+      if (own) return own;
+      const index = all.indexOf(name);
+      return chartPalette[
+        (index < 0 ? all.length : index) % chartPalette.length
+      ];
+    },
+    /** A sensible starting category for a new payment or khata entry. */
+    pick(direction, wanted) {
+      const names = direction === 'credit' ? income : expense;
+      if (wanted && [...names, ...extra].includes(wanted)) return wanted;
+      return (
+        names.find((name) =>
+          direction === 'credit' ? /^salary/i.test(name) : /^food/i.test(name),
+        ) ??
+        names.find((name) => /^other/i.test(name)) ??
+        names[0] ??
+        extra[0] ??
+        ''
+      );
+    },
+  };
+}

@@ -3,13 +3,22 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
 import { apiRequest } from '../api.js';
+import { categoryBook } from './format.js';
 
-/** Shared plumbing for the Money space: one call() that adds /money, and a refresh counter. */
+/**
+ * Shared plumbing for the Money space: one call() that adds /money, a refresh counter,
+ * the phone sync status and the user's categories.
+ */
 export const MoneyContext = createContext(null);
+
+/** How often the sync status is checked while a Money page is open and visible. */
+export const SYNC_POLL_MS = 30000;
+const fallbackBook = categoryBook(null);
 
 export function useMoneyClient(onSessionExpired) {
   const expired = useRef(onSessionExpired);
@@ -26,10 +35,83 @@ export function useMoneyClient(onSessionExpired) {
     }
   }, []);
   const refresh = useCallback(() => setVersion((value) => value + 1), []);
-  return { call, version, refresh };
+
+  // Phone sync (docs/MONEY_SYNC.md §6): poll GET /sync/status; a new seq means the phone
+  // (or another tab) changed money records, so every Money view reloads.
+  const [sync, setSync] = useState(null);
+  const [syncVersion, setSyncVersion] = useState(0);
+  const seenSeq = useRef(null);
+  const checking = useRef(null);
+  const checkSync = useCallback(
+    ({ quiet = false } = {}) => {
+      if (checking.current) return checking.current;
+      checking.current = call('/sync/status')
+        .then((status) => {
+          if (!status || typeof status !== 'object') return;
+          const changed =
+            seenSeq.current !== null && status.seq !== seenSeq.current;
+          seenSeq.current = status.seq ?? null;
+          setSync(status);
+          if (changed && !quiet) {
+            setSyncVersion((value) => value + 1);
+            setVersion((value) => value + 1);
+          }
+        })
+        .catch(() => {
+          // An older server or a network blip: no status line, nothing else changes.
+        })
+        .finally(() => {
+          checking.current = null;
+        });
+      return checking.current;
+    },
+    [call],
+  );
+  useEffect(() => {
+    void checkSync();
+    const visible = () => document.visibilityState !== 'hidden';
+    const timer = setInterval(() => {
+      if (visible()) void checkSync();
+    }, SYNC_POLL_MS);
+    const onFocus = () => void checkSync();
+    const onVisible = () => {
+      if (visible()) void checkSync();
+    };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [checkSync]);
+
+  // Categories change only on the phone, so they reload when the sync seq moves.
+  const [categoryData, setCategoryData] = useState(null);
+  useEffect(() => {
+    let live = true;
+    call('/categories')
+      .then((result) => live && setCategoryData(result))
+      .catch(() => {
+        // Keep the fixed list (categoryBook fallback).
+      });
+    return () => {
+      live = false;
+    };
+  }, [call, syncVersion]);
+  const categories = useMemo(() => categoryBook(categoryData), [categoryData]);
+
+  return { call, version, refresh, sync, checkSync, categories };
 }
 
 export const useMoney = () => useContext(MoneyContext);
+
+/** The user's categories (see categoryBook in format.js). */
+export const useCategories = () =>
+  useContext(MoneyContext)?.categories ?? fallbackBook;
+
+/** The phone sync status, or null while unknown. */
+export const useSync = () => useContext(MoneyContext)?.sync ?? null;
 
 /** Loads a GET path and reloads it whenever the path or the shared version changes. */
 export function useLoad(path) {
@@ -64,7 +146,7 @@ export function useLoad(path) {
 
 /** Runs one change at a time and reports errors in plain words. */
 export function useAction() {
-  const { call, refresh } = useMoney();
+  const { call, refresh, checkSync } = useMoney();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const locked = useRef(false);
@@ -76,7 +158,12 @@ export function useAction() {
       setError('');
       try {
         const result = await call(path, options);
-        if (!keep) refresh();
+        if (!keep) {
+          // Our own write moved the sync seq: note the new seq first, so the next status
+          // check does not reload everything a second time.
+          await checkSync?.({ quiet: true });
+          refresh();
+        }
         return result ?? true;
       } catch (failure) {
         setError(failure.message);
@@ -86,7 +173,7 @@ export function useAction() {
         setBusy(false);
       }
     },
-    [call, refresh],
+    [call, refresh, checkSync],
   );
   return { run, busy, error, setError };
 }

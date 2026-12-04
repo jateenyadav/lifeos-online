@@ -4,6 +4,7 @@ import { User, Session } from './models.js';
 import { workspaceModels } from './workspace-models.js';
 import { AiKnowledge, AiUsage } from './ai-models.js';
 import { moneyModels } from './money/store-mongo.js';
+import { moneyRecordModels } from './money/records-mongo.js';
 import { gymModels } from './gym/store-mongo.js';
 
 export function createAccountDeletion({
@@ -11,6 +12,7 @@ export function createAccountDeletion({
   sessions = Session,
   workspaces = workspaceModels,
   money = moneyModels,
+  moneyRecords = moneyRecordModels,
   gym = gymModels,
   aiKnowledge = AiKnowledge,
   aiUsage = AiUsage,
@@ -21,6 +23,7 @@ export function createAccountDeletion({
       for (const model of [
         ...Object.values(workspaces),
         ...Object.values(money),
+        ...Object.values(moneyRecords),
         ...Object.values(gym),
       ]) {
         await model.deleteMany({ userId }, { session });

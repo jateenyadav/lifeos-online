@@ -18,6 +18,7 @@ class MoreSpace extends StatelessWidget {
     required this.onSignOut,
     required this.onDeleteAccount,
     this.busy = false,
+    this.moneySync,
   });
   final Account account;
   final ThemeController theme;
@@ -29,6 +30,9 @@ class MoreSpace extends StatelessWidget {
   final VoidCallback onSignOut;
   final VoidCallback onDeleteAccount;
   final bool busy;
+
+  /// The Money sync card (null when sync is not available).
+  final Widget? moneySync;
 
   @override
   Widget build(BuildContext context) {
@@ -114,25 +118,22 @@ class MoreSpace extends StatelessWidget {
               ],
             ),
           ),
+          if (moneySync != null) ...[
+            const SectionHeader('Money sync'),
+            moneySync!,
+          ],
           const SectionHeader('Appearance'),
           LCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (theme.look.darkOnly) ...[
-                  Text(c.caps('Look'), style: t.titleSmall),
-                  const SizedBox(height: 8),
-                  LookPicker(selected: theme.look, onSelected: theme.setLook),
-                  const SizedBox(height: 10),
-                  Text(
-                    '${theme.look.label} is dark only. Pick Classic for light mode.',
-                    key: const Key('theme_dark_only'),
-                    style: t.bodySmall,
-                  ),
-                ] else ...[
-                  Text('Theme', style: t.titleSmall),
-                  const SizedBox(height: 8),
-                  SegmentedButton<ThemeMode>(
+                Text(c.caps('Theme'), style: t.titleSmall),
+                const SizedBox(height: 8),
+                // Rebuilt fresh on a look change: the looks' button fonts
+                // do not blend.
+                KeyedSubtree(
+                  key: ValueKey(theme.look),
+                  child: SegmentedButton<ThemeMode>(
                     key: const Key('theme_toggle'),
                     segments: const [
                       ButtonSegment(
@@ -154,12 +155,12 @@ class MoreSpace extends StatelessWidget {
                     selected: {theme.mode},
                     onSelectionChanged: (value) => theme.setMode(value.first),
                   ),
-                  const SizedBox(height: 16),
-                  // Below the light/dark choice, so Classic keeps its layout.
-                  Text('Look', style: t.titleSmall),
-                  const SizedBox(height: 8),
-                  LookPicker(selected: theme.look, onSelected: theme.setLook),
-                ],
+                ),
+                const SizedBox(height: 16),
+                // Below the light/dark choice, so Classic keeps its layout.
+                Text(c.caps('Look'), style: t.titleSmall),
+                const SizedBox(height: 8),
+                LookPicker(selected: theme.look, onSelected: theme.setLook),
                 const SizedBox(height: 12),
                 SwitchListTile(
                   key: const Key('lumi_toggle'),
@@ -202,7 +203,7 @@ class MoreSpace extends StatelessWidget {
                                     (theme.avatarPair ??
                                             avatarPairFor(account.name)) ==
                                         i
-                                    ? c.primary
+                                    ? c.ink(c.primary)
                                     : Colors.transparent,
                                 width: 2,
                               ),
@@ -304,7 +305,9 @@ class _LookCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.lc;
     final t = Theme.of(context).textTheme;
-    final ring = c.arcade ? LifeColors.pixelYellow : c.primary;
+    final ring = c.dark
+        ? (c.arcade ? LifeColors.pixelYellow : c.primary)
+        : (c.arcade ? LifeColors.pixelPink : c.ink(c.primary));
     final radius = BorderRadius.circular(c.classic ? 16 : c.smallRadius);
     return Semantics(
       button: true,
@@ -350,40 +353,46 @@ class _LookCard extends StatelessWidget {
   }
 }
 
-/// A tiny drawing of each look (fixed fonts, never scaled).
+/// A tiny drawing of each look in the current light/dark mode (fixed
+/// fonts, never scaled).
 class _LookPreview extends StatelessWidget {
   const _LookPreview(this.look);
   final Look look;
   @override
   Widget build(BuildContext context) {
     const none = TextScaler.noScaling;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     switch (look) {
       case Look.beast:
         return Container(
           decoration: BoxDecoration(
-            color: const Color(0xFF0B0B0B),
+            color: dark ? const Color(0xFF0B0B0B) : const Color(0xFFF2F2EC),
             borderRadius: BorderRadius.circular(4),
           ),
           padding: const EdgeInsets.all(8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'DAY 12',
                 textScaler: none,
                 style: TextStyle(
                   fontFamily: 'Anton',
                   fontSize: 16,
                   height: 1,
-                  color: LifeColors.lime,
+                  color: dark ? LifeColors.lime : LifeColors.olive,
                 ),
               ),
               const SizedBox(height: 12),
               Container(
                 height: 16,
-                decoration: const ShapeDecoration(
+                decoration: ShapeDecoration(
                   color: LifeColors.lime,
-                  shape: SkewBorder(),
+                  shape: SkewBorder(
+                    side: dark
+                        ? BorderSide.none
+                        : const BorderSide(color: Color(0xFF0B0B0B), width: 2),
+                  ),
                 ),
               ),
               const SizedBox(height: 4),
@@ -401,18 +410,28 @@ class _LookPreview extends StatelessWidget {
         );
       case Look.arcade:
         return Container(
-          color: const Color(0xFF140C2B),
+          color: dark ? const Color(0xFF140C2B) : const Color(0xFFF1ECFF),
           padding: const EdgeInsets.all(8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'LVL 3',
                 textScaler: none,
                 style: TextStyle(
                   fontFamily: 'PressStart2P',
                   fontSize: 9,
-                  color: LifeColors.pixelYellow,
+                  color: dark
+                      ? LifeColors.pixelYellow
+                      : const Color(0xFF1A1040),
+                  shadows: dark
+                      ? null
+                      : const [
+                          Shadow(
+                            color: LifeColors.pixelPink,
+                            offset: Offset(2, 2),
+                          ),
+                        ],
                 ),
               ),
               const SizedBox(height: 12),
@@ -446,33 +465,51 @@ class _LookPreview extends StatelessWidget {
         return Container(
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
-            gradient: const LinearGradient(
+            gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [Color(0xFF1C2410), Color(0xFF07080D), Color(0xFF2A0F1A)],
+              colors: dark
+                  ? const [
+                      Color(0xFF1C2410),
+                      Color(0xFF07080D),
+                      Color(0xFF2A0F1A),
+                    ]
+                  : const [
+                      Color(0xFFE6F5C4),
+                      Color(0xFFF4F5EE),
+                      Color(0xFFFBE0EA),
+                    ],
             ),
           ),
           padding: const EdgeInsets.all(8),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 'Hello',
                 textScaler: none,
                 style: TextStyle(
                   fontFamily: 'Jakarta',
                   fontWeight: FontWeight.w800,
                   fontSize: 14,
-                  color: Color(0xFFC6F135),
+                  color: dark
+                      ? const Color(0xFFC6F135)
+                      : const Color(0xFF4D7C0F),
                 ),
               ),
               const SizedBox(height: 12),
               Container(
                 height: 16,
                 decoration: BoxDecoration(
-                  color: const Color(0x33FFFFFF),
+                  color: dark
+                      ? const Color(0x33FFFFFF)
+                      : const Color(0xCCFFFFFF),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: const Color(0x33FFFFFF)),
+                  border: Border.all(
+                    color: dark
+                        ? const Color(0x33FFFFFF)
+                        : const Color(0xFFE2E5D8),
+                  ),
                 ),
               ),
             ],

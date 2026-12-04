@@ -111,6 +111,86 @@ class AuthApi {
     headers: const {'X-LifeOS-Client': 'mobile'},
   );
 
+  /// Money sync (docs/MONEY_SYNC.md §4): phone-only routes, sent with the
+  /// `X-LifeOS-Client: mobile` header.
+  Future<Map<String, dynamic>> moneySync(
+    String path,
+    String token, {
+    String method = 'GET',
+    Map<String, dynamic>? body,
+  }) => _request(
+    '/money$path',
+    method: method,
+    body: body,
+    token: token,
+    timeout: const Duration(seconds: 60),
+    headers: _moneySyncHeaders,
+  );
+
+  static const _moneySyncHeaders = {'X-LifeOS-Client': 'mobile'};
+
+  /// Money sync: uploads one photo's bytes (`PUT /money/sync/blobs/:id`).
+  Future<void> moneySyncPut(
+    String path,
+    String token,
+    Uint8List bytes,
+    String mime,
+  ) async {
+    await _bytes('PUT', path, token, bytes: bytes, mime: mime);
+  }
+
+  /// Money sync: one photo's bytes; null when the server has none (404).
+  Future<Uint8List?> moneySyncBytes(String path, String token) async {
+    try {
+      return await _bytes('GET', path, token);
+    } on ApiException catch (e) {
+      if (e.status == 404) return null;
+      rethrow;
+    }
+  }
+
+  Future<Uint8List> _bytes(
+    String method,
+    String path,
+    String token, {
+    Uint8List? bytes,
+    String? mime,
+  }) async {
+    try {
+      final request = http.Request(method, Uri.parse('$baseUrl/money$path'));
+      request.headers.addAll({
+        'X-Client-Type': 'mobile',
+        'Authorization': 'Bearer $token',
+        ..._moneySyncHeaders,
+        'Content-Type': ?mime,
+      });
+      if (bytes != null) request.bodyBytes = bytes;
+      final response = await _client
+          .send(request)
+          .then(http.Response.fromStream)
+          .timeout(const Duration(seconds: 60));
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        Map<String, dynamic>? data;
+        try {
+          final d = jsonDecode(response.body);
+          if (d is Map) data = Map<String, dynamic>.from(d);
+        } catch (_) {}
+        throw ApiException(
+          data?['message'] as String? ?? 'The photo could not be sent.',
+          status: response.statusCode,
+          body: data,
+        );
+      }
+      return response.bodyBytes;
+    } on TimeoutException {
+      throw const ApiException('The server took too long to respond.');
+    } on SocketException {
+      throw ApiException(_connectionError);
+    } on http.ClientException {
+      throw ApiException(_connectionError);
+    }
+  }
+
   /// Raw bytes (receipt and old-khata photos).
   Future<Uint8List> moneyBytes(String path, String token) async {
     try {

@@ -141,6 +141,8 @@ void main() {
     final st = await svc.status();
     expect(st.connected, isTrue);
     expect(st.frequency, BackupFrequency.daily, reason: 'device setting survives restore');
+    final marker = int.tryParse(await SettingsRepo(db).get(SettingKeys.syncRestoredFrom) ?? '');
+    expect(marker, greaterThan(0), reason: 'the restore marker is not put back to the old value');
   });
 
   test('wrong password does not touch local data', () async {

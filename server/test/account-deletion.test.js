@@ -9,9 +9,13 @@ import { createAccountDeletion } from '../src/account-deletion.js';
 import { workspaceModels } from '../src/workspace-models.js';
 import { moneyModels } from '../src/money/store-mongo.js';
 import { gymModels } from '../src/gym/store-mongo.js';
+import { moneyRecordModels } from '../src/money/records-mongo.js';
 
 const moneyNames = Object.keys(moneyModels).map((name) => `money.${name}`);
 const gymNames = Object.keys(gymModels).map((name) => `gym.${name}`);
+const moneyRecordNames = Object.keys(moneyRecordModels).map(
+  (name) => `moneyRecords.${name}`,
+);
 
 let passwordHash;
 before(async () => {
@@ -30,6 +34,7 @@ function fixture({
   const collections = [
     ...Object.keys(workspaceModels),
     ...moneyNames,
+    ...moneyRecordNames,
     ...gymNames,
     'aiKnowledge',
     'aiUsage',
@@ -101,6 +106,12 @@ function fixture({
     ),
     money: Object.fromEntries(
       Object.keys(moneyModels).map((name) => [name, models[`money.${name}`]]),
+    ),
+    moneyRecords: Object.fromEntries(
+      Object.keys(moneyRecordModels).map((name) => [
+        name,
+        models[`moneyRecords.${name}`],
+      ]),
     ),
     gym: Object.fromEntries(
       Object.keys(gymModels).map((name) => [name, models[`gym.${name}`]]),

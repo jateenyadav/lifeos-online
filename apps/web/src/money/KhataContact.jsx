@@ -3,6 +3,7 @@ import {
   ArrowDownLeft,
   ArrowLeft,
   ArrowUpRight,
+  CheckCheck,
   ClipboardPaste,
   Repeat2,
   Scale,
@@ -14,14 +15,8 @@ import {
 import Avatar from '../ui/Avatar.jsx';
 import { Sheet, Switch } from '../ui/Sheet.jsx';
 import { dateKey } from '../workspaces/utils.js';
-import { useAction, useLoad } from './client.js';
-import {
-  dayLabel,
-  expenseCategories,
-  inr,
-  parseRupees,
-  toInput,
-} from './format.js';
+import { useAction, useCategories, useLoad } from './client.js';
+import { dayLabel, inr, parseRupees, toInput } from './format.js';
 import {
   AmountInput,
   EmptyState,
@@ -29,7 +24,7 @@ import {
   Field,
   Loading,
 } from './parts.jsx';
-import { PhotoUploader, photoUrl } from './TxnDrawer.jsx';
+import { MoneyPhoto, PhotoUploader } from './TxnDrawer.jsx';
 import { PersonImport } from './KhataImport.jsx';
 import { balanceWords } from './Khata.jsx';
 
@@ -47,9 +42,13 @@ export function EntrySheet({
     note: entry?.note ?? '',
     dueDate: entry?.dueDate ?? '',
     paidForMe: entry?.paidForMe ?? false,
-    category: 'Other',
+    category: '',
   });
   const { run, busy, error, setError } = useAction();
+  const book = useCategories();
+  const category = book.expense.includes(form.category)
+    ? form.category
+    : book.pick('debit', 'Other');
   const set = (key, value) =>
     setForm((previous) => ({ ...previous, [key]: value }));
   const name = contact.name.split(' ')[0];
@@ -73,7 +72,7 @@ export function EntrySheet({
             ...(direction === 'got'
               ? {
                   paidForMe: form.paidForMe,
-                  ...(form.paidForMe ? { category: form.category } : {}),
+                  ...(form.paidForMe ? { category } : {}),
                 }
               : {}),
           },
@@ -150,11 +149,11 @@ export function EntrySheet({
             {form.paidForMe && (
               <Field label="Category">
                 <select
-                  value={form.category}
+                  value={category}
                   onChange={(event) => set('category', event.target.value)}
                 >
-                  {expenseCategories.map((category) => (
-                    <option key={category}>{category}</option>
+                  {book.expense.map((name) => (
+                    <option key={name}>{name}</option>
                   ))}
                 </select>
               </Field>
@@ -295,6 +294,92 @@ function AdjustSheet({ contact, onClose }) {
   );
 }
 
+/** "Settle up" like the phone: one entry that brings the balance to zero (or part of it). */
+function SettleSheet({ contact, balanceMinor, onClose, onSettled }) {
+  const name = contact.name.split(' ')[0];
+  const full = Math.abs(balanceMinor);
+  const theyPay = balanceMinor > 0;
+  const [amount, setAmount] = useState(toInput(full));
+  const [date, setDate] = useState(dateKey());
+  const [note, setNote] = useState('');
+  const { run, busy, error, setError } = useAction();
+  async function submit(event) {
+    event.preventDefault();
+    const amountMinor = parseRupees(amount);
+    if (!amountMinor || amountMinor > full)
+      return setError(`Enter up to ${inr(full)}.`);
+    const result = await run(`/khata/contacts/${contact.id}/settle`, {
+      method: 'POST',
+      body: {
+        ...(amountMinor === full ? {} : { amountMinor }),
+        date,
+        ...(note.trim() ? { note: note.trim() } : {}),
+      },
+    });
+    if (result) {
+      onSettled(result);
+      onClose();
+    }
+  }
+  return (
+    <Sheet title={`Settle up with ${name}`} onClose={onClose} busy={busy}>
+      <form className="form" onSubmit={submit}>
+        <p className={`entry-kind kind-${theyPay ? 'got' : 'gave'}`}>
+          <CheckCheck size={16} aria-hidden="true" />
+          {theyPay
+            ? `${name} owes you ${inr(full)}. Save that ${name} paid you back.`
+            : `You owe ${name} ${inr(full)}. Save that you paid ${name} back.`}
+        </p>
+        <div className="form-grid">
+          <AmountInput
+            id="settle-amount"
+            value={amount}
+            onChange={setAmount}
+            autoFocus
+          />
+          <Field label="Date">
+            <input
+              type="date"
+              required
+              value={date}
+              onChange={(event) => setDate(event.target.value)}
+            />
+          </Field>
+        </div>
+        <p className="hint">
+          The full balance settles it. A smaller amount settles part of it.
+        </p>
+        <Field label="Note (optional)">
+          <input
+            maxLength={300}
+            value={note}
+            placeholder="Settlement"
+            onChange={(event) => setNote(event.target.value)}
+          />
+        </Field>
+        {error && (
+          <p className="field-error" role="alert">
+            {error}
+          </p>
+        )}
+        <div className="form-actions">
+          <button
+            type="button"
+            className="btn btn-quiet"
+            onClick={onClose}
+            disabled={busy}
+          >
+            Cancel
+          </button>
+          <button className="btn btn-primary" disabled={busy}>
+            {busy ? 'Saving…' : 'Settle up'}
+          </button>
+        </div>
+      </form>
+    </Sheet>
+  );
+}
+
 function Lightbox({ photos, index, onIndex, onClose, onRemove, busy }) {
   const [zoom, setZoom] = useState(1);
   const photo = photos[index];
@@ -363,8 +448,10 @@ function Lightbox({ photos, index, onIndex, onClose, onRemove, busy }) {
         className="lightbox-stage"
         onDoubleClick={() => setZoom(zoom > 1 ? 1 : 2)}
       >
-        <img
-          src={photoUrl(photo.id)}
+        <MoneyPhoto
+          key={photo.id}
+          id={photo.id}
+          large
           alt={photo.caption || 'Old khata photo'}
           style={{ transform: `scale(${zoom})` }}
         />
@@ -435,6 +522,7 @@ export default function KhataContact({ id }) {
   const { data, error, loading, reload } = useLoad(`/khata/contacts/${id}`);
   const [sheet, setSheet] = useState(null); // {kind, ...}
   const [viewer, setViewer] = useState(null);
+  const [settledNote, setSettledNote] = useState('');
   const { run, busy, error: actionError } = useAction();
   if (loading && !data)
     return <Loading rows={6} label="Loading this person…" />;
@@ -454,6 +542,7 @@ export default function KhataContact({ id }) {
     entries = [],
     adjustments = [],
     photos = [],
+    settlements = [],
   } = data;
   const name = contact.name.split(' ')[0];
   const appEntries = entries.filter((entry) => !entry.isOpening);
@@ -512,7 +601,25 @@ export default function KhataContact({ id }) {
           </button>
         </div>
       </section>
+      {settledNote && (
+        <p className="notice notice-info" role="status">
+          <CheckCheck size={18} aria-hidden="true" />
+          <span>{settledNote}</span>
+        </p>
+      )}
       <div className="row-actions wrap">
+        {balance.adjustedMinor !== 0 && (
+          <button
+            type="button"
+            className="btn btn-quiet btn-sm"
+            onClick={() => {
+              setSettledNote('');
+              setSheet({ kind: 'settle' });
+            }}
+          >
+            <CheckCheck size={15} aria-hidden="true" /> Settle up
+          </button>
+        )}
         <button
           type="button"
           className="btn btn-quiet btn-sm"
@@ -596,6 +703,39 @@ export default function KhataContact({ id }) {
         )}
       </section>
 
+      {settlements.length > 0 && (
+        <section className="card list-card" aria-labelledby="settle-title">
+          <header className="card-head">
+            <h2 id="settle-title">Settlements</h2>
+            <span className="hint">{settlements.length} total</span>
+          </header>
+          <ul className="adjust-list settle-list">
+            {settlements.map((settlement) => (
+              <li key={settlement.id}>
+                <span className="txn-main">
+                  <strong>
+                    {settlement.direction === 'gave'
+                      ? `You paid ${name}`
+                      : `${name} paid you`}
+                  </strong>
+                  <small>
+                    {dayLabel(settlement.date)}
+                    {settlement.note ? ` · ${settlement.note}` : ''}
+                  </small>
+                </span>
+                <span className="settle-move">
+                  <b>{inr(settlement.amountMinor)}</b>
+                  <small>
+                    Balance {inr(Math.abs(settlement.balanceBeforeMinor))} →{' '}
+                    {inr(Math.abs(settlement.balanceAfterMinor))}
+                  </small>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {adjustments.length > 0 && (
         <section className="card list-card" aria-labelledby="adjust-title">
           <header className="card-head">
@@ -662,7 +802,7 @@ export default function KhataContact({ id }) {
                   onClick={() => setViewer(index)}
                   aria-label={`View photo ${index + 1}`}
                 >
-                  <img src={photoUrl(photo.id)} alt="" loading="lazy" />
+                  <MoneyPhoto id={photo.id} loading="lazy" />
                 </button>
               </li>
             ))}
@@ -680,6 +820,20 @@ export default function KhataContact({ id }) {
           entry={sheet.entry}
           direction={sheet.direction}
           onClose={() => setSheet(null)}
+        />
+      )}
+      {sheet?.kind === 'settle' && (
+        <SettleSheet
+          contact={contact}
+          balanceMinor={balance.adjustedMinor}
+          onClose={() => setSheet(null)}
+          onSettled={(result) =>
+            setSettledNote(
+              result?.balanceAfterMinor === 0
+                ? `Settled. ${contact.name} and you are all square.`
+                : `Saved. Balance now ${inr(Math.abs(result?.balanceAfterMinor ?? 0))}.`,
+            )
+          }
         />
       )}
       {sheet?.kind === 'adjust' && (

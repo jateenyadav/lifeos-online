@@ -43,11 +43,22 @@ class GlassNavBar extends StatelessWidget {
         height: height,
         padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
         decoration: BoxDecoration(
-          color: c.arcade ? const Color(0xFF000000) : c.bg,
+          color: c.arcade
+              ? (c.dark ? const Color(0xFF000000) : c.surface)
+              : (c.dark ? c.bg : c.surface),
           border: c.beast
-              ? const Border(top: BorderSide(color: Color(0xFF222222)))
+              ? Border(
+                  top: c.dark
+                      ? const BorderSide(color: Color(0xFF222222))
+                      : const BorderSide(color: Color(0xFF0B0B0B), width: 2),
+                )
               : null,
-          boxShadow: c.arcade ? LifeColors.pixelFrame(3, c.muted) : null,
+          boxShadow: c.arcade
+              ? LifeColors.pixelFrame(
+                  3,
+                  c.dark ? c.muted : const Color(0xFF000000),
+                )
+              : null,
         ),
         child: Row(
           children: [
@@ -219,7 +230,9 @@ class _LookNavButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.lc;
     final on = c.arcade ? LifeColors.pixelYellow : LifeColors.lime;
-    final ink = selected ? on : c.muted;
+    final ink = selected
+        ? (c.dark ? on : (c.arcade ? c.text : c.ink(on)))
+        : c.muted;
     final reduce = context.reduceMotion;
     Widget icon = Icon(
       selected ? item.selectedIcon : item.icon,
@@ -235,8 +248,16 @@ class _LookNavButton extends StatelessWidget {
       decoration: ShapeDecoration(
         color: selected ? on : Colors.transparent,
         shape: c.beast
-            ? const SkewBorder(degrees: 8)
-            : const RoundedRectangleBorder(),
+            ? SkewBorder(
+                degrees: 8,
+                side: selected ? c.fillEdge : BorderSide.none,
+              )
+            : RoundedRectangleBorder(
+                // Level Up light: the yellow block gets a black pixel edge.
+                side: selected && !c.dark
+                    ? const BorderSide(width: 2)
+                    : BorderSide.none,
+              ),
       ),
       child: Center(child: icon),
     );

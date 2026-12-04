@@ -4,13 +4,14 @@ LifeOS has three looks. You pick one in Settings; it is saved on the device.
 
 | Look id  | Name        | Default | Mode       |
 |----------|-------------|---------|------------|
-| `beast`  | Beast Mode  | yes     | dark only  |
-| `arcade` | Level Up    |         | dark only  |
+| `beast`  | Beast Mode  | yes     | light + dark |
+| `arcade` | Level Up    |         | light + dark |
 | `classic`| Classic     |         | current light/dark look, unchanged |
 
-Beast Mode and Level Up are dark-only: while one is active, the light/dark switch is
-hidden and the app uses its dark variant. Classic keeps everything exactly as it is
-today, so nothing is lost.
+Every look has a light and a dark version and follows the same Light / Dark / System
+switch (default System). Classic keeps everything exactly as it is today.
+(Update 2026-12-04: Beast Mode and Level Up were first dark-only; the user asked for
+light versions, see §1b.)
 
 The live reference for both looks is `docs/design/looks-board.html` (open it in a
 browser; sections 1 and 5). Match its colours, type, borders, shadows and motion.
@@ -40,6 +41,33 @@ It is a mock: copy the *style*, not its layout code.
 Both looks must keep text contrast ≥ 4.5:1, visible focus rings, ≥ 44px touch targets,
 and respect reduced motion (web `prefers-reduced-motion`, phone `MediaQuery.disableAnimations`
 plus the existing in-app motion setting): no confetti, no marquee, instant values.
+
+## 1b. Light versions
+
+Same type, shapes, motion and copy as the dark versions; only colours change. The loud
+accents stay as **fills with black text**; accent-coloured *text* uses the darker ink
+listed below so it passes 4.5:1 on light backgrounds.
+
+### Beast Mode light
+- Background `#F2F2EC` (concrete), surface `#FFFFFF`, raised `#E9E9E2`, line `#D6D6CC`,
+  text `#0B0B0B`, muted `#55554F`.
+- Lime `#D4FF00` only as fills (Go card, primary buttons, active tab, ring arc, bars)
+  with black text and a 2px `#0B0B0B` outline on buttons/Go card so lime reads on light.
+- Lime-as-text / links / small accents: olive ink `#4A5C00`.
+- Card left border 4px `#0B0B0B`; active/selected states lime fill.
+- Hot accent `#B83200` (text) / `#FF3D00` (fills with black text). Food bars stay
+  lime → yellow (never red).
+- Ring track `#E2E2DA`; marquee text stroke `#D6D6CC`; login hero stays solid lime with
+  black stripes.
+
+### Level Up light (daylight arcade)
+- Background `#F1ECFF`, surface `#FFFFFF`, deep `#E4DCFF`, text `#1A1040`, muted `#4A3F7A`.
+- Pixel borders stay black (`#000`) hard shadows.
+- Yellow `#FFE14D`, pink `#FF2E88`, green `#7DFF6B`, cyan `#5EF0FF` as fills with black
+  text. Headings `#1A1040` with a 3–4px `#FF2E88` pixel text-shadow (like the dark logo).
+- Cyan-as-text / links / focus: `#006E7F`. XP/green-as-text: `#1F6B12`.
+- Inputs: white with black pixel border, text `#1A1040`, caret/focus `#006E7F`.
+- Scanlines at `rgba(26,16,64,.05)`; stars become small `#C9BFFF` pixels.
 
 ## 2. Motion (both looks)
 - Numbers count up (ease-out, ~1.2s) the first time they appear.

@@ -1,9 +1,8 @@
 import { useState } from 'react';
 import { Pencil, Trash2 } from 'lucide-react';
-import { query, useAction, useLoad } from './client.js';
+import { query, useAction, useCategories, useLoad, useSync } from './client.js';
 import { LineChart, Meter } from './charts.jsx';
 import {
-  expenseCategories,
   inr,
   lastDay,
   monthKey,
@@ -21,7 +20,15 @@ import {
 } from './parts.jsx';
 import { listOf } from './TxnDrawer.jsx';
 
-function BudgetRow({ month, category, spent, budget }) {
+function BudgetRow({
+  month,
+  category,
+  spent,
+  budget,
+  color,
+  everyMonth = false,
+  canBudget = true,
+}) {
   const [draft, setDraft] = useState(null);
   const { run, busy, error, setError } = useAction();
   const id = `budget-${category.replace(/\W/g, '')}`;
@@ -45,7 +52,11 @@ function BudgetRow({ month, category, spent, budget }) {
         >
           <AmountInput
             id={id}
-            label={`${category} budget`}
+            label={
+              everyMonth
+                ? `${category} budget, every month`
+                : `${category} budget`
+            }
             value={draft}
             onChange={setDraft}
             autoFocus
@@ -71,19 +82,36 @@ function BudgetRow({ month, category, spent, budget }) {
   return (
     <li className="budget-row">
       <div className="budget-row-top">
-        <strong>{category}</strong>
+        <strong>
+          {color && (
+            <i
+              className="cat-dot"
+              style={{ '--cat': color }}
+              aria-hidden="true"
+            />
+          )}
+          {category}
+        </strong>
         <span>
           {inr(spent)}
-          {budget ? <small> of {inr(budget.limitMinor)}</small> : null}
+          {budget ? (
+            <small>
+              {' '}
+              of {inr(budget.limitMinor)}
+              {everyMonth ? ' every month' : ''}
+            </small>
+          ) : null}
         </span>
-        <button
-          type="button"
-          className="icon-button"
-          aria-label={`${budget ? 'Edit' : 'Set'} ${category} budget`}
-          onClick={() => setDraft(budget ? toInput(budget.limitMinor) : '')}
-        >
-          <Pencil size={14} />
-        </button>
+        {canBudget && (
+          <button
+            type="button"
+            className="icon-button"
+            aria-label={`${budget ? 'Edit' : 'Set'} ${category} budget`}
+            onClick={() => setDraft(budget ? toInput(budget.limitMinor) : '')}
+          >
+            <Pencil size={14} />
+          </button>
+        )}
         {budget?.id && (
           <button
             type="button"
@@ -103,7 +131,9 @@ function BudgetRow({ month, category, spent, budget }) {
           label={`${category}: ${inr(spent)} of ${inr(budget.limitMinor)}`}
         />
       ) : (
-        <span className="hint">No budget</span>
+        <span className="hint">
+          {canBudget ? 'No budget' : 'Budgets need a category'}
+        </span>
       )}
     </li>
   );
@@ -118,6 +148,8 @@ export default function Insights() {
     `/txns${query({ from: `${month}-01`, to: lastDay(month), direction: 'debit', status: 'cleared', limit: 500 })}`,
   );
   const budgets = listOf(budgetData);
+  const categories = useCategories();
+  const everyMonth = Boolean(useSync()?.linked);
   const accounts = listOf(accountData);
   const perAccount = new Map();
   for (const txn of listOf(txnData)) {
@@ -129,16 +161,26 @@ export default function Insights() {
     );
   }
   const accountRows = [...perAccount].sort((a, b) => b[1] - a[1]);
-  const categoryRows = expenseCategories
+  // Every spending category with money or a budget, plus spending in a category that is
+  // not on the list (for example Uncategorized): shown, but it cannot get a budget.
+  const names = [
+    ...new Set([
+      ...categories.expense,
+      ...(data?.byCategory ?? []).map((row) => row.category),
+    ]),
+  ];
+  const categoryRows = names
     .map((category) => ({
       category,
       spent:
         data?.byCategory.find((row) => row.category === category)?.minor ?? 0,
       budget: budgets.find((row) => row.category === category),
+      canBudget: categories.canBudget(category),
+      color: categories.recordColor(category),
     }))
     .filter((row) => row.spent > 0 || row.budget)
     .sort((a, b) => b.spent - a.spent);
-  const unused = expenseCategories.filter(
+  const unused = categories.expense.filter(
     (category) => !categoryRows.some((row) => row.category === category),
   );
   const savings = (data?.trend ?? []).reduce(
@@ -195,12 +237,18 @@ export default function Insights() {
             </p>
           </Card>
           <Card title="Categories and budgets" className="span-2">
+            {everyMonth && (
+              <p className="hint">
+                Budgets repeat every month, like in the phone app.
+              </p>
+            )}
             {categoryRows.length ? (
               <ul className="budget-list">
                 {categoryRows.map((row) => (
                   <BudgetRow
                     key={`${month}-${row.category}`}
                     month={month}
+                    everyMonth={everyMonth}
                     {...row}
                   />
                 ))}
@@ -218,6 +266,8 @@ export default function Insights() {
                       month={month}
                       category={category}
                       spent={0}
+                      everyMonth={everyMonth}
+                      color={categories.recordColor(category)}
                     />
                   ))}
                 </ul>

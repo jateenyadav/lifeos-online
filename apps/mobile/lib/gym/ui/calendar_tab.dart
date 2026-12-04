@@ -222,7 +222,9 @@ class _GymCalendarTabState extends State<GymCalendarTab> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(c.classic ? 14 : c.smallRadius),
             color: g
-                ? gymAccent(context).withValues(alpha: c.dark ? .14 : .12)
+                ? gymAccent(
+                    context,
+                  ).withValues(alpha: c.loudLight ? .4 : (c.dark ? .14 : .12))
                 : null,
             border: isToday
                 ? Border.all(color: gymInk(context), width: 2)
@@ -284,7 +286,12 @@ class _Dot extends StatelessWidget {
   final bool on;
   @override
   Widget build(BuildContext context) {
-    final col = context.lc.dark ? color : Color.lerp(color, Colors.black, .3)!;
+    final lc = context.lc;
+    final col = !lc.classic
+        ? lc.ink(color)
+        : lc.dark
+        ? color
+        : Color.lerp(color, Colors.black, .3)!;
     return Container(
       width: 6,
       height: 6,

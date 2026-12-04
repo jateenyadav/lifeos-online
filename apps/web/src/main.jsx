@@ -10,6 +10,8 @@ import './looks/beast.css';
 import './looks/arcade.css';
 import './looks/fx.css';
 import './looks/picker.css';
+import './looks/beast-light.css';
+import './looks/arcade-light.css';
 
 applyLookEarly();
 

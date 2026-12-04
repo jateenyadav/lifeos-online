@@ -4,6 +4,8 @@
  *   MOCK_API=1 MOCK_AI=1 npm run dev -w apps/web (LifeOS AI on)
  * Sign in with the demo button. Money data comes from the in-memory fake (fake-money.js),
  * Gym data from fake-gym.js (POST /api/gym/sync, made-up demo records).
+ * Money acts like an account linked to the phone (Money sync): a fake phone sync runs every
+ * 45 s and sometimes adds a payment. MOCK_UNLINKED=1 shows an account without the phone.
  */
 import { createFakeMoney } from './fake-money.js';
 import { createFakeGym } from './fake-gym.js';
@@ -149,7 +151,30 @@ function sampleSpaces() {
 }
 
 export function mockApi() {
-  const money = createFakeMoney({ seed: true });
+  const money = createFakeMoney({
+    seed: true,
+    synced: !process.env.MOCK_UNLINKED,
+  });
+  if (money.synced) {
+    let ticks = 0;
+    const timer = setInterval(() => {
+      ticks += 1;
+      money.phoneSync(
+        ticks % 3 === 0 && ticks <= 30
+          ? {
+              txn: {
+                amountMinor: 12000 + ticks * 500,
+                title: 'Chai Point',
+                category: 'Food & Dining',
+                channel: 'UPI',
+                time: new Date().toTimeString().slice(0, 5),
+              },
+            }
+          : {},
+      );
+    }, 45000);
+    timer.unref?.();
+  }
   const spaces = sampleSpaces();
   const gym = createFakeGym({ seed: true });
   const user = {

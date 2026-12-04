@@ -76,7 +76,9 @@ class ConnectWatchScreen extends StatelessWidget {
                               ? Icons.check_circle_rounded
                               : Icons.health_and_safety_outlined,
                           color: gym.hcGranted
-                              ? context.lc.tone(LifeColors.money)
+                              ? context.lc.ink(
+                                  context.lc.tone(LifeColors.money),
+                                )
                               : context.lc.muted,
                         ),
                         const SizedBox(width: 10),
