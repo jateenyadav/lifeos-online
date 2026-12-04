@@ -1,9 +1,16 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import {
+  DEFAULT_PALETTE,
+  paletteById,
+  paletteMode,
+  themeColorFor,
+} from './palettes.js';
 
 /** Small per-device preferences. Storage can be blocked (private mode), so every access is guarded. */
 const KEY = 'lifeos.prefs';
 const defaults = {
   theme: 'system', // 'system' | 'light' | 'dark'
+  palette: DEFAULT_PALETTE, // see palettes.js
   lumi: true,
   motion: true,
   sidebarCollapsed: false,
@@ -81,16 +88,21 @@ export function useTheme() {
     query.addEventListener('change', changed);
     return () => query.removeEventListener('change', changed);
   }, []);
-  const resolved =
+  const chosen =
     prefs.theme === 'system' ? (dark ? 'dark' : 'light') : prefs.theme;
+  // Unknown ids (an old or edited value) fall back to the default palette.
+  const palette = paletteById(prefs.palette).id;
+  const resolved = paletteMode(palette, chosen);
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.theme = resolved;
+    if (palette === DEFAULT_PALETTE) delete root.dataset.palette;
+    else root.dataset.palette = palette;
     root.dataset.motion = prefs.motion ? 'on' : 'off';
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', resolved === 'dark' ? '#0B1220' : '#F5F7FB');
-  }, [resolved, prefs.motion]);
+      ?.setAttribute('content', themeColorFor(palette, resolved));
+  }, [resolved, palette, prefs.motion]);
   return resolved;
 }
 
@@ -122,4 +134,10 @@ export function useThemeToggle() {
     [prefs.theme, set],
   );
   return [prefs.theme, cycle];
+}
+
+/** The active colour theme id (unknown saved ids fall back to the default). */
+export function usePalette() {
+  const [prefs] = usePrefs();
+  return paletteById(prefs.palette).id;
 }

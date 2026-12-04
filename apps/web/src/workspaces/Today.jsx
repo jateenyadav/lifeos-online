@@ -14,7 +14,8 @@ import { Stat } from './shared.jsx';
 import { apiRequest } from '../api.js';
 import CountUp from '../ui/CountUp.jsx';
 import Lumi, { pickMood } from '../ui/Lumi.jsx';
-import { usePrefs } from '../ui/prefs.js';
+import { useMotion, usePrefs } from '../ui/prefs.js';
+import { useTodayEntrance } from '../ui/motion3d.js';
 import { inr, monthKey } from '../money/format.js';
 
 const tips = {
@@ -53,6 +54,7 @@ export default function Today({
   onSessionExpired,
 }) {
   const [prefs] = usePrefs();
+  useTodayEntrance(useMotion());
   const moneyState = useMonthMoney(onSessionExpired);
   const money = moneyState.data;
   const today = dateKey();
@@ -145,7 +147,7 @@ export default function Today({
             <span className="status-dot" />
             {routines.length && done === routines.length
               ? 'Your daily routines are complete. Take a breath.'
-              : `${routines.length - done} routines left · ${reminders.length} reminders need a look`}
+              : `${routines.length - done} ${routines.length - done === 1 ? 'routine' : 'routines'} left · ${reminders.length} ${reminders.length === 1 ? 'reminder needs' : 'reminders need'} a look`}
           </div>
         </div>
         {prefs.lumi && (

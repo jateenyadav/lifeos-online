@@ -1,13 +1,16 @@
 import { Monitor, Moon, Sun } from 'lucide-react';
-import { useThemeToggle } from './prefs.js';
+import { usePalette, useThemeToggle } from './prefs.js';
+import { paletteById } from './palettes.js';
 
 export const themeIcons = { system: Monitor, light: Sun, dark: Moon };
 export const themeNames = { system: 'System', light: 'Light', dark: 'Dark' };
 const nextTheme = { system: 'light', light: 'dark', dark: 'system' };
 
-/** One button that cycles System → Light → Dark. */
+/** One button that cycles System → Light → Dark. Hidden for colour themes with a fixed mode. */
 export default function ThemeToggle() {
   const [theme, cycle] = useThemeToggle();
+  const palette = usePalette();
+  if (paletteById(palette).mode) return null;
   const Icon = themeIcons[theme] ?? Monitor;
   return (
     <button

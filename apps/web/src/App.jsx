@@ -18,7 +18,10 @@ import GoogleButton from './GoogleButton.jsx';
 import Dashboard from './Dashboard.jsx';
 import Lumi from './ui/Lumi.jsx';
 import ThemeToggle from './ui/ThemeToggle.jsx';
-import { useTheme } from './ui/prefs.js';
+import ThemePicker from './ui/ThemePicker.jsx';
+import Scene3D, { cornerAnchor, useStacked } from './ui/Scene3D.jsx';
+import { useMotion, useTheme } from './ui/prefs.js';
+import { preloadMotion } from './ui/motion3d.js';
 
 function Brand() {
   return (
@@ -53,9 +56,10 @@ function SpaceChips({ className = '' }) {
   );
 }
 
-function StoryPanel() {
+function StoryPanel({ mode, scene }) {
   return (
     <section className="story-panel" aria-label="About LifeOS">
+      {scene && <Scene3D mode={mode} />}
       <div className="story-content">
         <span className="eyebrow">
           <span className="status-dot" /> YOUR EVERYDAY, IN ONE CALM PLACE
@@ -208,7 +212,17 @@ async function restoreSession(signal) {
 }
 
 export default function App() {
-  useTheme();
+  const mode = useTheme();
+  const stacked = useStacked();
+  const moving = useMotion();
+  // Fetch the animation library while the sign-in page is idle, ready for the dashboard.
+  useEffect(() => {
+    if (!moving) return undefined;
+    const idle = window.requestIdleCallback ?? ((run) => setTimeout(run, 1200));
+    const cancel = window.cancelIdleCallback ?? clearTimeout;
+    const handle = idle(() => preloadMotion());
+    return () => cancel(handle);
+  }, [moving]);
   const contentRef = useRef(null);
   const errorRef = useRef(null);
   const [user, setUser] = useState(null);
@@ -352,12 +366,22 @@ export default function App() {
         <span className="header-note">
           A little more life. A little less noise.
         </span>
-        <ThemeToggle />
+        <div className="header-tools">
+          <ThemePicker />
+          <ThemeToggle />
+        </div>
       </header>
       {
         <div className="main-grid">
-          <StoryPanel />
+          <StoryPanel mode={mode} scene={!stacked} />
           <section className="login-panel" aria-label="Account sign-in">
+            {stacked && (
+              <Scene3D
+                mode={mode}
+                anchor={cornerAnchor}
+                className="scene3d--corner"
+              />
+            )}
             <div className="login-content" ref={contentRef}>
               <div className="welcome-icon" aria-hidden="true">
                 <Sparkles size={22} />

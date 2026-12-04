@@ -10,6 +10,25 @@
     />
     <title>Welcome back · LifeOS</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>
+      // Paint the saved colour theme before the app loads (ui/prefs.js takes over after).
+      try {
+        var p = JSON.parse(localStorage.getItem('lifeos.prefs') || '{}') || {};
+        var fixed = {
+          aurora: 'dark',
+          monsoon: 'light',
+          ember: 'dark',
+          ink: 'light',
+        };
+        var r = document.documentElement;
+        if (fixed[p.palette]) {
+          r.dataset.palette = p.palette;
+          r.dataset.theme = fixed[p.palette];
+        } else if (p.theme === 'light' || p.theme === 'dark') {
+          r.dataset.theme = p.theme;
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

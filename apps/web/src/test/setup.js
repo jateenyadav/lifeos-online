@@ -50,4 +50,5 @@ afterEach(() => {
   }
   resetPrefs();
   delete document.documentElement.dataset.theme;
+  delete document.documentElement.dataset.palette;
 });

@@ -26,8 +26,11 @@ import DeleteAccount from './DeleteAccount.jsx';
 import { apiRequest } from './api.js';
 import Avatar, { avatarPairs } from './ui/Avatar.jsx';
 import { Sheet, Switch } from './ui/Sheet.jsx';
-import { usePrefs, useTheme } from './ui/prefs.js';
+import { useMotion, usePrefs, useTheme } from './ui/prefs.js';
+import { preloadMotion, useTilt } from './ui/motion3d.js';
 import ThemeToggle, { themeIcons, themeNames } from './ui/ThemeToggle.jsx';
+import ThemePicker, { PaletteChoices } from './ui/ThemePicker.jsx';
+import { paletteById } from './ui/palettes.js';
 import Lumi from './ui/Lumi.jsx';
 
 const spaces = [
@@ -99,25 +102,28 @@ function SettingsPanel({ user, onClose, onAccountDeleted }) {
   return (
     <Sheet title="Settings" onClose={onClose}>
       <div className="settings">
-        <fieldset className="segmented">
-          <legend>Theme</legend>
-          {['system', 'light', 'dark'].map((value) => {
-            const Icon = themeIcons[value];
-            return (
-              <label key={value} data-checked={prefs.theme === value}>
-                <input
-                  type="radio"
-                  name="theme"
-                  value={value}
-                  checked={prefs.theme === value}
-                  onChange={() => setPref('theme', value)}
-                />
-                <Icon size={16} aria-hidden="true" />
-                {themeNames[value]}
-              </label>
-            );
-          })}
-        </fieldset>
+        <PaletteChoices />
+        {!paletteById(prefs.palette).mode && (
+          <fieldset className="segmented">
+            <legend>Theme</legend>
+            {['system', 'light', 'dark'].map((value) => {
+              const Icon = themeIcons[value];
+              return (
+                <label key={value} data-checked={prefs.theme === value}>
+                  <input
+                    type="radio"
+                    name="theme"
+                    value={value}
+                    checked={prefs.theme === value}
+                    onChange={() => setPref('theme', value)}
+                  />
+                  <Icon size={16} aria-hidden="true" />
+                  {themeNames[value]}
+                </label>
+              );
+            })}
+          </fieldset>
+        )}
         <div className="settings-row">
           <Lumi mood="happy" size={52} />
           <Switch
@@ -344,6 +350,12 @@ export default function Dashboard({
   onSessionExpired,
 }) {
   useTheme();
+  const contentRef = useRef(null);
+  const moving = useMotion();
+  useTilt(contentRef, moving);
+  useEffect(() => {
+    if (moving) preloadMotion();
+  }, [moving]);
   const [route, setRoute] = useState(readRoute);
   const [prefs, setPref] = usePrefs();
   const [settings, setSettings] = useState(false);
@@ -456,6 +468,7 @@ export default function Dashboard({
             >
               <RefreshCw size={17} />
             </button>
+            <ThemePicker />
             <ThemeToggle />
             <AvatarMenu
               user={user}
@@ -465,7 +478,7 @@ export default function Dashboard({
             />
           </div>
         </header>
-        <main className="workspace-content" id="main">
+        <main className="workspace-content" id="main" ref={contentRef}>
           {user.provider === 'demo' && (
             <p className="demo-banner" role="status">
               <Sparkles size={16} aria-hidden="true" />
