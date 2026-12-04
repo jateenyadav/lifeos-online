@@ -3,7 +3,11 @@ import { chromium } from 'playwright-core';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 const svg = readFileSync(new URL('./lifeos-icon.svg', import.meta.url), 'utf8');
-const mono = svg.replace(/url\(#lime\)|url\(#orbit\)|#FF4D7D/g, '#ffffff').replace('stroke-opacity=".05"', 'stroke-opacity="0"');
+// Monochrome (themed icons): every mark white, no glow, no outline.
+const mono = svg
+  .replace(/url\(#lime\)|url\(#hot\)|#D4FF00/g, '#ffffff')
+  .replace(/ filter="url\(#glow\)"/g, '')
+  .replace(/ stroke="#0B0B0B" stroke-width="\d+"/g, '');
 const b = await chromium.launch({ executablePath: process.env.CHROME });
 const p = await b.newPage();
 async function shot(out, size, { css = '', src = svg, round = 0 } = {}) {

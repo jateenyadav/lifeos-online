@@ -500,6 +500,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final classic = context.lc.classic;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
     final navSpace = GlassNavBar.height + (classic ? 16 : 0) + bottomInset;
+    final keyboardUp = MediaQuery.viewInsetsOf(context).bottom > 0;
     // Beast Mode / Level Up switch pages quickly (<= 220 ms).
     final enter = classic ? Motion.enter : const Duration(milliseconds: 200);
     final exit = classic ? Motion.exit : const Duration(milliseconds: 140);
@@ -580,16 +581,28 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   child: TickerMode(
                     enabled: _selected == moneyTab,
                     child: Padding(
-                      padding: EdgeInsets.only(bottom: navSpace),
-                      child: MediaQuery.removePadding(
-                        context: context,
-                        removeBottom: true,
-                        child: AnimatedBuilder(
-                          animation: _theme,
-                          builder: (context, _) => MoneySpace(
-                            nav: _moneyNav,
-                            visible: _moneyVisible,
-                            themeMode: _theme.effectiveMode,
+                      // The keyboard covers the nav bar: give Money the whole
+                      // space above the keyboard (else forms lose a nav bar's
+                      // height and fields scroll out of sight).
+                      padding: EdgeInsets.only(
+                        bottom: keyboardUp ? 0 : navSpace,
+                      ),
+                      // Read the screen info from inside the Scaffold body,
+                      // where the keyboard is already made room for. The
+                      // outer context still carries the keyboard height, and
+                      // SpendSense's screens would subtract it a second time
+                      // (forms went blank under their first fields).
+                      child: Builder(
+                        builder: (body) => MediaQuery.removePadding(
+                          context: body,
+                          removeBottom: true,
+                          child: AnimatedBuilder(
+                            animation: _theme,
+                            builder: (context, _) => MoneySpace(
+                              nav: _moneyNav,
+                              visible: _moneyVisible,
+                              themeMode: _theme.effectiveMode,
+                            ),
                           ),
                         ),
                       ),

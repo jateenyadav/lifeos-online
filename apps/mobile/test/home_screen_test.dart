@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifeos_mobile/main.dart';
@@ -91,6 +93,47 @@ void main() {
     expect(find.byKey(const Key('today_hero')), findsNothing);
     await skipMoneyWelcome(tester);
     expect(find.text('SpendSense'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+  lifeTest('with the keyboard open, Money forms reach right down to the '
+      'keyboard (like SpendSense on its own)', (tester) async {
+    final native = FakeGymNative()..open = GymController.moneyShareOpen;
+    final previous = GymEnv.native;
+    GymEnv.native = () => native;
+    addTearDown(() => GymEnv.native = previous);
+    final controller = makeController(
+      store: MemoryTokenStore()..token = 'saved-session',
+      respond: (_) async => jsonResponse({'user': testAccount}),
+    );
+    addTearDown(controller.dispose);
+    await controller.restoreSession();
+    await tester.pumpWidget(withMoney(LifeOsApp(controller: controller)));
+    await settle(tester, rounds: 10);
+    await skipMoneyWelcome(tester);
+    final inMoney = tester.element(find.text('SpendSense').first);
+    unawaited(GoRouter.of(inMoney).push('/txn/new'));
+    await settle(tester, rounds: 10);
+    final form = find.byType(Scaffold).last;
+    final screen = tester.view.physicalSize / tester.view.devicePixelRatio;
+    // No keyboard: the form stops above LifeOS's nav bar.
+    expect(tester.getRect(form).bottom, lessThan(screen.height - 40));
+    // Keyboard up: the nav bar is under the keyboard, so the form ends
+    // exactly at the keyboard's top edge, not a nav bar's height above it.
+    const keyboard = 250.0;
+    tester.view.viewInsets = FakeViewPadding(
+      bottom: keyboard * tester.view.devicePixelRatio,
+    );
+    addTearDown(tester.view.resetViewInsets);
+    await settle(tester, rounds: 5);
+    expect(tester.getRect(form).bottom, screen.height - keyboard);
+    // ...and so does the form's scrolling list: the keyboard is not taken
+    // off a second time (that left the form blank under its first fields).
+    final list = find.descendant(of: form, matching: find.byType(Scrollable));
+    expect(
+      tester.getRect(list.first).bottom,
+      greaterThan(screen.height - keyboard - 1),
+    );
     expect(tester.takeException(), isNull);
   });
 
