@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../auth/auth_controller.dart';
+import '../gym/gym_controller.dart';
+import '../gym/ui/gym_space.dart';
 import '../money/money_space.dart';
 import '../spendsense/core/format.dart' show startOfMonth;
 import '../spendsense/providers.dart';
+import '../spendsense/services/drive_backup.dart' show DriveBackupService;
 import '../theme/theme_controller.dart';
 import '../theme/tokens.dart';
 import '../widgets/glass_nav.dart';
@@ -19,8 +22,10 @@ import '../workspaces/workspace_controller.dart';
 import 'delete_account_dialog.dart';
 import 'more_space.dart';
 
-const navLabels = ['Today', 'Money', 'Notes', 'Habits', 'More'];
+const navLabels = ['Today', 'Money', 'Notes', 'Habits', 'Gym', 'More'];
 const moneyTab = 1;
+const gymTab = 4;
+const moreTab = 5;
 
 const _lifeItems = [
   NavItem(
@@ -46,6 +51,12 @@ const _lifeItems = [
     Icons.favorite_rounded,
     'Habits',
     LifeColors.workouts,
+  ),
+  NavItem(
+    Icons.fitness_center_outlined,
+    Icons.fitness_center_rounded,
+    'Gym',
+    LifeColors.gym,
   ),
   NavItem(
     Icons.grid_view_outlined,
@@ -76,6 +87,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   bool _moneyStarted = false;
   int _habitsTab = 0;
   bool _aiAvailable = false;
+  late final GymController _gym;
 
   AuthController get auth => widget.controller;
 
@@ -84,9 +96,43 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     super.initState();
     _store = WorkspaceController(auth);
     _store.load();
+    _gym = _makeGym();
+    _gym.start();
+    _gym.openRequest.addListener(_gymOpen);
+    _gym.moneyShare.addListener(_moneyShared);
     WidgetsBinding.instance.addObserver(this);
     _loadAiStatus();
     WidgetsBinding.instance.addPostFrameCallback((_) => _claimBack());
+  }
+
+  /// The Gym space: local database, server sync, Drive backup (Money's
+  /// Google sign-in), Health Connect.
+  GymController _makeGym() {
+    DriveBackupService? drive;
+    try {
+      drive = ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(driveBackupProvider);
+    } catch (_) {}
+    return GymController(
+      accountId: auth.account?.id,
+      transport: (body) => auth.gymRequest('/sync', method: 'POST', body: body),
+      driveService: drive,
+    );
+  }
+
+  /// A Gym reminder tap / Health Connect link opens the Gym space.
+  void _gymOpen() {
+    if (_gym.openRequest.value != null && _selected != gymTab) {
+      _select(gymTab);
+    }
+  }
+
+  /// "Share → LifeOS" with a payment screenshot: open Money, which starts
+  /// SpendSense (first visit) and shows its screenshot reader.
+  void _moneyShared() {
+    if (mounted && _selected != moneyTab) _select(moneyTab);
   }
 
   /// Home always handles Android back itself ([_back]). Flutter skips this
@@ -165,6 +211,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     _store.dispose();
+    _gym.openRequest.removeListener(_gymOpen);
+    _gym.moneyShare.removeListener(_moneyShared);
+    _gym.dispose();
     _moneyNav.dispose();
     _moneyVisible.dispose();
     WidgetsBinding.instance.removeObserver(this);
@@ -205,6 +254,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         _select(2);
       case TodayAction.habits:
         _select(3);
+      case TodayAction.gym:
+        _select(gymTab);
     }
   }
 
@@ -248,7 +299,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Widget _lifePage() {
     final account = auth.account!;
-    final content = _selected == 4
+    if (_selected == gymTab) {
+      return KeyedSubtree(
+        key: const ValueKey('page-gym'),
+        child: GymSpace(gym: _gym),
+      );
+    }
+    final content = _selected == moreTab
         ? MoreSpace(
             account: account,
             theme: _theme,
@@ -277,6 +334,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 builder: (context, ref, _) => TodaySpace(
                   store: _store,
                   money: _moneySnapshot(ref),
+                  gym: _gym,
                   name: account.name,
                   onAction: _today,
                   aiAvailable: _aiAvailable,
@@ -396,8 +454,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final reduce = context.reduceMotion;
+    final classic = context.lc.classic;
     final bottomInset = MediaQuery.paddingOf(context).bottom;
-    final navSpace = GlassNavBar.height + 16 + bottomInset;
+    final navSpace = GlassNavBar.height + (classic ? 16 : 0) + bottomInset;
+    // Beast Mode / Level Up switch pages quickly (<= 220 ms).
+    final enter = classic ? Motion.enter : const Duration(milliseconds: 200);
+    final exit = classic ? Motion.exit : const Duration(milliseconds: 140);
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -412,10 +474,19 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 padding: EdgeInsets.only(bottom: GlassNavBar.height),
                 child: _fab(),
               ),
-        bottomNavigationBar: Padding(
-          padding: EdgeInsets.fromLTRB(14, 0, 14, 10 + bottomInset),
-          child: _nav(),
-        ),
+        bottomNavigationBar: context.lc.classic
+            ? Padding(
+                padding: EdgeInsets.fromLTRB(14, 0, 14, 10 + bottomInset),
+                child: _nav(),
+              )
+            // Beast Mode / Level Up: a flat bar along the bottom edge.
+            : ColoredBox(
+                color: context.lc.arcade ? Colors.black : context.lc.bg,
+                child: Padding(
+                  padding: EdgeInsets.only(bottom: bottomInset),
+                  child: _nav(),
+                ),
+              ),
         body: AuroraBackground(
           child: Stack(
             fit: StackFit.expand,
@@ -435,10 +506,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           child: AnimatedBuilder(
                             animation: Listenable.merge([_store, auth]),
                             builder: (context, _) => AnimatedSwitcher(
-                              duration: reduce ? Duration.zero : Motion.enter,
-                              reverseDuration: reduce
-                                  ? Duration.zero
-                                  : Motion.exit,
+                              duration: reduce ? Duration.zero : enter,
+                              reverseDuration: reduce ? Duration.zero : exit,
                               transitionBuilder: (child, a) => FadeTransition(
                                 opacity: a,
                                 child: ScaleTransition(
@@ -473,7 +542,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                           builder: (context, _) => MoneySpace(
                             nav: _moneyNav,
                             visible: _moneyVisible,
-                            themeMode: _theme.mode,
+                            themeMode: _theme.effectiveMode,
                           ),
                         ),
                       ),

@@ -21,6 +21,11 @@ class AuthController extends ChangeNotifier {
   bool _disposed = false;
   String? _token;
   Timer? _wakeTimer;
+  int _waits = 0;
+
+  /// Bumped when the person signs in, registers or signs out, so a slow
+  /// saved-session check that finishes later never overwrites their choice.
+  int _authVersion = 0;
 
   void _publish() {
     if (!_disposed) notifyListeners();
@@ -29,26 +34,41 @@ class AuthController extends ChangeNotifier {
   Future<Result> _withServerWait<Result>(
     Future<Result> Function() request,
   ) async {
-    _wakeTimer = Timer(const Duration(seconds: 5), () {
-      wakingServer = true;
-      _publish();
+    _waits += 1;
+    _wakeTimer ??= Timer(const Duration(seconds: 5), () {
+      if (_waits > 0) {
+        wakingServer = true;
+        _publish();
+      }
     });
     try {
       return await request();
     } finally {
-      _wakeTimer?.cancel();
-      wakingServer = false;
+      _waits -= 1;
+      if (_waits == 0) {
+        _wakeTimer?.cancel();
+        _wakeTimer = null;
+        wakingServer = false;
+      }
       _publish();
     }
   }
 
+  /// Checks the saved session. The sign-in buttons stay usable meanwhile:
+  /// if the person signs in first, this check's result is ignored.
   Future<void> restoreSession() async {
+    final version = _authVersion;
+    bool superseded() => version != _authVersion;
     try {
-      _token = await tokenStore.read();
-      if (_token != null) {
-        account = await _withServerWait(() => api.me(_token!));
+      final saved = await tokenStore.read();
+      if (superseded()) return;
+      _token = saved;
+      if (saved != null) {
+        final restored = await _withServerWait(() => api.me(saved));
+        if (!superseded()) account = restored;
       }
     } on ApiException catch (failure) {
+      if (superseded()) return;
       if (failure.status == 401) {
         _token = null;
         try {
@@ -61,7 +81,9 @@ class AuthController extends ChangeNotifier {
         error = failure.message;
       }
     } catch (_) {
-      error = 'Unable to restore your secure session. Please sign in again.';
+      if (!superseded()) {
+        error = 'Unable to restore your secure session. Please sign in again.';
+      }
     } finally {
       initialized = true;
       _publish();
@@ -84,7 +106,9 @@ class AuthController extends ChangeNotifier {
   }
 
   Future<void> _perform(Future<void> Function() action) async {
-    if (busy || !initialized) return;
+    if (busy) return;
+    _authVersion += 1;
+    initialized = true;
     busy = true;
     error = null;
     _publish();
@@ -206,6 +230,17 @@ class AuthController extends ChangeNotifier {
     }
     return api.moneyBytes(path, token);
   }
+
+  /// Signed in (a session token exists).
+  bool get hasSession => _token != null;
+
+  Future<Map<String, dynamic>> gymRequest(
+    String path, {
+    String method = 'GET',
+    Map<String, dynamic>? body,
+  }) => _authenticatedRequest(
+    (token) => api.gym(path, token, method: method, body: body),
+  );
 
   Future<Map<String, dynamic>> aiRequest(
     String path, {

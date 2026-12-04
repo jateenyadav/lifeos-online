@@ -10,7 +10,7 @@ Development base: `http://localhost:4000/api`. Flutter appends endpoint paths to
 - `POST /auth/google`: verify a Google ID token and sign in.
 - `GET /auth/me`: return the current user.
 - `POST /auth/logout`: revoke this session and clear the cookie.
-- `DELETE /auth/account`: permanently delete this account, all its sessions, daily spaces, money records, and saved AI knowledge after identity confirmation.
+- `DELETE /auth/account`: permanently delete this account, all its sessions, daily spaces, money records, gym records, and saved AI knowledge after identity confirmation.
 - `GET /workspaces`: load this account's daily spaces.
 - `POST`, `PATCH`, and `DELETE /workspaces/...`: create, update, and remove owned entries. See [the workspace guide](WORKSPACES.md) for the routes and fields.
 - `POST /workspaces/money/notifications`: queue a parsed INR payment for review. The current Android reader uses this route.
@@ -19,6 +19,7 @@ Development base: `http://localhost:4000/api`. Flutter appends endpoint paths to
 - `POST /workspaces/money/trips` and `/trip-items`: save trip plans, shared costs, and repayments.
 - `GET /workspaces/money/summary`: get people and trip balances. See [Money review](MONEY_REVIEW.md) for all fields.
 - `POST /workspaces/notification-expenses`: legacy automatic expense import for older clients only. The current client does not use it.
+- `POST /gym/sync`: send and receive Gym records. See [Gym sync](#gym-sync) below and [the Gym contract](GYM.md).
 
 ### Legacy notification expense request
 
@@ -150,11 +151,53 @@ The client-type header only selects a transport; it is **not proof of identity**
 
 Logout returns `204` with no JSON body. It is idempotent: calling it for an already-ended session is safe.
 
+## Gym sync
+
+`POST /gym/sync` is the only Gym route. It needs the signed-in session (cookie or `Authorization: Bearer`). The full record shapes are in [GYM.md](GYM.md) §3.
+
+```json
+{
+  "cursor": 0,
+  "changes": [
+    {
+      "col": "session",
+      "id": "<uuid v4>",
+      "updatedAt": 1764825600000,
+      "deleted": false,
+      "data": {}
+    }
+  ]
+}
+```
+
+- Every change is checked before anything is saved. One bad change returns `400` with `{ "error": "...", "index": 3 }` (the position of the bad change) and nothing is saved.
+- Ids: lowercase UUID v4, except `profile` (`"me"`) and `day` / `health` (the date `YYYY-MM-DD`). Unknown keys are refused. Weights are rounded to 1 decimal.
+- Last write wins on `updatedAt`. When the stored record is the same age or newer, the server keeps it (a tie keeps the stored copy, so a resent change does nothing). Each saved change gets the next per-user `seq`.
+- Tombstones (`deleted: true`) skip the data check and are stored with `data: {}`. Tombstones older than 90 days are purged once a day.
+- `health` changes are accepted only with the header `X-LifeOS-Client: mobile` (the phone app). The website can read them.
+- Limits: 500 changes per call, 2 MB body, 64 KB `data` per record, 20,000 records per user per collection (only new records count; updates are always allowed), 60 syncs per minute per user.
+
+Reply (`200`), every record of this user with `seq > cursor`, ordered by `seq`, at most 1000:
+
+```json
+{
+  "cursor": 42,
+  "more": false,
+  "changes": [
+    { "col": "...", "id": "...", "updatedAt": 0, "deleted": false, "data": {} }
+  ]
+}
+```
+
+Keep calling with the returned `cursor` (and no changes) while `more` is `true`. Records you just sent come back too.
+
 ## Database collections
 
 `users` contains normalized email, optional login ID, display name, optional bcrypt password hash, optional unique Google subject ID and timestamps. Password hashes are excluded from normal queries and never returned in public responses.
 
 `sessions` contains a SHA-256 hash of a random 32-byte token, user reference, expiry and timestamps. Token hashes are unique. Expiry has a MongoDB TTL index; the API also checks it on every session lookup.
+
+`gymrecords` holds one row per Gym record (`userId, col, id, updatedAt, deleted, data, seq`; unique `{userId, col, id}`, index `{userId, seq}`). `gymcounters` holds each user's last `seq`.
 
 Session duration defaults to seven days. Sessions are not refreshed indefinitely. Every device/browser gets its own session; a fresh login with an existing session rotates/revokes that old session.
 

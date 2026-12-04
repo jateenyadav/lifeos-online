@@ -42,6 +42,7 @@ export function BarChart({
   color = 'var(--chart-1)',
   highlight,
   format = inr,
+  axis = inrShort,
 }) {
   const { active, setActive, onKeyDown } = useActive(data.length);
   const max = niceMax(Math.max(...data.map((d) => d.value), 0));
@@ -59,7 +60,7 @@ export function BarChart({
       onBlur={() => setActive(null)}
     >
       <div className="chart-axis-max" aria-hidden="true">
-        {inrShort(max)}
+        {axis(max)}
       </div>
       <div className="chart-plot" style={{ height }}>
         <div className="chart-grid" aria-hidden="true">
@@ -217,6 +218,7 @@ export function LineChart({
   height = 190,
   format = inr,
   area = true,
+  axis = inrShort,
 }) {
   const { active, setActive, onKeyDown } = useActive(labels.length);
   const gradient = useId().replace(/:/g, '');
@@ -238,7 +240,7 @@ export function LineChart({
       onBlur={() => setActive(null)}
     >
       <div className="chart-axis-max" aria-hidden="true">
-        {inrShort(max)}
+        {axis(max)}
       </div>
       <div
         className="chart-plot"

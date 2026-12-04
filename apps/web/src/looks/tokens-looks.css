@@ -1,0 +1,118 @@
+/* Tokens for Beast Mode and Level Up (docs/design/LOOKS.md §1). */
+
+html:root[data-look='beast'] {
+  color-scheme: dark;
+  --bg: #0b0b0b;
+  --bg-elevated: #101010;
+  --surface: #151515;
+  --surface-border: #262626;
+  --surface-2: #1b1b1b;
+  --surface-3: #262626;
+  --text: #f4f4f4;
+  --text-muted: #8a8a8a;
+  --text-faint: #8a8a8a;
+  --primary: #d4ff00;
+  --primary-hover: #e2ff4d;
+  --primary-ink: #0b0b0b;
+  --primary-soft: #d4ff001f;
+  --hot: #ff3d00;
+  --accent: #ff3d00;
+  --info: #e0e0e0;
+  --warn: #ffb800;
+  --danger: #ff6a3d;
+  --money-in: #d4ff00;
+  --money-out: #ff6a3d;
+  --focus: #d4ff00;
+  --shadow-card: none;
+  --shadow-pop: 0 24px 60px #000000cc;
+  --hero-tint: none;
+  --glow: none;
+
+  --space-today: #d4ff00;
+  --space-notes: #d4ff00;
+  --space-workouts: #d4ff00;
+  --space-routines: #d4ff00;
+  --space-money: #d4ff00;
+  --space-ai: #d4ff00;
+  --space-gym: #d4ff00;
+
+  --chart-1: #d4ff00;
+  --chart-2: #f4f4f4;
+  --chart-3: #ff3d00;
+  --chart-4: #ffb800;
+  --chart-5: #00e0b8;
+  --chart-6: #8ab4ff;
+  --chart-7: #ff5fa2;
+  --chart-8: #b0b0b0;
+  --chart-9: #6b6b6b;
+
+  --font-display: 'Anton', Impact, 'Arial Narrow', sans-serif;
+  --font-text: 'Archivo', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 6px;
+  --radius-pill: 4px;
+  --ease-out: cubic-bezier(0.2, 0.9, 0.2, 1);
+}
+
+html:root[data-look='arcade'] {
+  color-scheme: dark;
+  --bg: #140c2b;
+  --bg-elevated: #1a1040;
+  --surface: #2b1d5c;
+  --surface-border: #000000;
+  --surface-2: #1a1040;
+  --surface-3: #0b0620;
+  --text: #ffffff;
+  --text-muted: #c9bfff;
+  --text-faint: #b3a8f0;
+  /* Cyan carries links, rings and focus; pink is painted on buttons directly. */
+  --primary: #5ef0ff;
+  --primary-hover: #9af6ff;
+  --primary-ink: #000000;
+  --primary-soft: #5ef0ff26;
+  --yellow: #ffe14d;
+  --pink: #ff2e88;
+  --pink-dark: #b3105c;
+  --cyan: #5ef0ff;
+  --green: #7dff6b;
+  --accent: #ff7ab6;
+  --info: #5ef0ff;
+  --warn: #ffe14d;
+  --danger: #ff6b6b;
+  --money-in: #7dff6b;
+  --money-out: #ff8fb8;
+  --focus: #ffe14d;
+  --shadow-card: none;
+  --shadow-pop: 8px 8px 0 #000000;
+  --hero-tint: none;
+  --glow: none;
+  --px: 0 -4px 0 #000, 0 4px 0 #000, -4px 0 0 #000, 4px 0 0 #000;
+  --px-sm: 0 -3px 0 #000, 0 3px 0 #000, -3px 0 0 #000, 3px 0 0 #000;
+
+  --space-today: #ffe14d;
+  --space-notes: #5ef0ff;
+  --space-workouts: #ff7ab6;
+  --space-routines: #7dff6b;
+  --space-money: #5ef0ff;
+  --space-ai: #7dff6b;
+  --space-gym: #ff7ab6;
+
+  --chart-1: #5ef0ff;
+  --chart-2: #ffe14d;
+  --chart-3: #ff7ab6;
+  --chart-4: #7dff6b;
+  --chart-5: #ff9f43;
+  --chart-6: #ffffff;
+  --chart-7: #ff5e5e;
+  --chart-8: #9ee8ff;
+  --chart-9: #c9bfff;
+
+  --font-display: 'Press Start 2P', 'Courier New', monospace;
+  --font-text: 'VT323', 'Courier New', monospace;
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
+  --radius-pill: 0;
+  --ease-out: steps(6, end);
+}

@@ -8,6 +8,7 @@ import { ApiError, createAuthService, hashToken } from './auth.js';
 import { createWorkspaceRouter } from './workspaces.js';
 import { createAiRouter } from './ai.js';
 import { createMoneyApiRouter } from './money/router.js';
+import { createGymRouter } from './gym/router.js';
 import { seedDemo } from './demo-data.js';
 
 const loginSchema = z.object({
@@ -63,6 +64,7 @@ export function createApp({
   verifyGoogle,
   workspaces,
   money,
+  gym,
   aiKnowledge,
   cloudAi,
   deleteAccountData,
@@ -103,9 +105,10 @@ export function createApp({
   );
   app.use('/api/ai', express.json({ limit: '64kb' }));
   const smallJson = express.json({ limit: '16kb' });
-  // Photo uploads are the one big body; the money router reads them itself after the session check.
+  // Photo uploads and gym sync are the big bodies; their routers read them after the session check.
+  const bigBodies = ['/api/money/photos', '/api/gym/sync'];
   app.use((request, response, next) =>
-    request.method === 'POST' && request.path === '/api/money/photos'
+    request.method === 'POST' && bigBodies.includes(request.path)
       ? next()
       : smallJson(request, response, next),
   );
@@ -209,7 +212,7 @@ export function createApp({
   );
   app.post('/api/auth/demo', demoLimiter, async (request, response) => {
     const result = await auth.demo();
-    if (workspaces) await seedDemo(workspaces, result.user.id, money);
+    if (workspaces) await seedDemo(workspaces, result.user.id, money, gym);
     await sendSession(request, response, result);
   });
   app.post('/api/auth/register', loginLimiter, async (request, response) => {
@@ -275,6 +278,13 @@ export function createApp({
       currentUser: (request) => auth.current(tokenFrom(request)),
     }),
   );
+  app.use(
+    '/api/gym',
+    createGymRouter({
+      store: gym,
+      currentUser: (request) => auth.current(tokenFrom(request)),
+    }),
+  );
   app.use((_request, _response, next) =>
     next(new ApiError(404, 'API route not found.')),
   );
@@ -294,7 +304,9 @@ export function createApp({
         .status(413)
         .json({ message: 'Request body is too large.' });
     if (error instanceof ApiError)
-      return response.status(error.status).json({ message: error.message });
+      return response
+        .status(error.status)
+        .json({ message: error.message, ...error.details });
     console.error('Unexpected API error:', error.name);
     response
       .status(500)

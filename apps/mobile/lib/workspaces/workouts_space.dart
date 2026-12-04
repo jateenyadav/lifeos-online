@@ -39,9 +39,9 @@ class _WorkoutsSpaceState extends State<WorkoutsSpace> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SpaceHeading(
-          title: 'Workout tracker',
+          title: 'Old workout journal',
           description:
-              'A training journal that makes your next session easier.',
+              'Your earlier workout notes. New workouts live in the Gym space.',
           action: 'Log workout',
           onAction: () => openEditor(context, store, 'workouts'),
         ),
@@ -116,7 +116,10 @@ class _WorkoutsSpaceState extends State<WorkoutsSpace> {
                     Expanded(
                       child: Text(
                         '${entry['date']} · ${entry['type']}',
-                        style: TextStyle(color: context.lc.muted, fontSize: 11),
+                        style: TextStyle(
+                          color: context.lc.muted,
+                          fontSize: context.lc.fs(11),
+                        ),
                       ),
                     ),
                     EntryMenu(
@@ -139,7 +142,7 @@ class _WorkoutsSpaceState extends State<WorkoutsSpace> {
                 Text(
                   entry['title'],
                   style: TextStyle(
-                    fontSize: 18,
+                    fontSize: context.lc.fs(18),
                     fontWeight: FontWeight.w600,
                     color: context.lc.text,
                   ),
@@ -147,7 +150,10 @@ class _WorkoutsSpaceState extends State<WorkoutsSpace> {
                 const SizedBox(height: 8),
                 Text(
                   '${entry['duration']} min · ${entry['effort']}',
-                  style: TextStyle(color: context.lc.muted, fontSize: 12),
+                  style: TextStyle(
+                    color: context.lc.muted,
+                    fontSize: context.lc.fs(12),
+                  ),
                 ),
                 if (entry['exercises'] != '') ...[
                   const SizedBox(height: 14),
@@ -156,7 +162,7 @@ class _WorkoutsSpaceState extends State<WorkoutsSpace> {
                     style: TextStyle(
                       color: context.lc.muted,
                       height: 1.8,
-                      fontSize: 13,
+                      fontSize: context.lc.fs(13),
                     ),
                   ),
                 ],

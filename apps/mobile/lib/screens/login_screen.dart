@@ -1,8 +1,11 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import '../theme/app_theme.dart';
+import '../theme/look_shapes.dart';
 import '../theme/tokens.dart';
+import '../widgets/look_fx.dart';
 import '../widgets/lumi.dart';
+import '../widgets/motion.dart';
 import '../auth/auth_controller.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -87,20 +90,38 @@ class _LoginScreenState extends State<LoginScreen> {
     _scrollToStart();
   }
 
+  /// Copy per look (docs/design/LOOKS.md §4); Classic keeps its words.
+  String _t(String classic, {String? beast, String? arcade}) =>
+      switch (context.lc.look) {
+        Look.beast => beast ?? classic.toUpperCase(),
+        Look.arcade => arcade ?? classic.toUpperCase(),
+        Look.classic => classic,
+      };
+
   Widget _label(String text) => Padding(
     padding: const EdgeInsets.only(bottom: 9),
     child: Text(
-      text,
-      style: TextStyle(
-        fontSize: 14,
-        color: context.lc.muted,
-        fontWeight: FontWeight.w500,
-      ),
+      context.lc.classic ? text : text.toUpperCase(),
+      style: context.lc.classic
+          ? TextStyle(
+              fontSize: 14,
+              color: context.lc.muted,
+              fontWeight: FontWeight.w500,
+            )
+          : Theme.of(
+              context,
+            ).textTheme.labelMedium?.copyWith(color: context.lc.muted),
     ),
   );
 
+  /// Small print: 12 px in Classic, the look's small body size otherwise.
+  TextStyle _small({double? height}) => context.lc.classic
+      ? TextStyle(fontSize: 12, color: context.lc.muted, height: height)
+      : Theme.of(context).textTheme.bodySmall!.copyWith(height: height);
+
   Widget _loginForm(AuthController auth) {
-    final disabled = auth.busy || !auth.initialized;
+    // Usable while the saved session is still being checked.
+    final disabled = auth.busy;
     return Form(
       key: _form,
       child: AutofillGroup(
@@ -126,10 +147,19 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
               const SizedBox(height: 24),
             ],
-            _label(_registering ? 'Email address' : 'Your ID or email'),
+            _label(
+              _registering
+                  ? _t('Email address', beast: 'EMAIL', arcade: 'EMAIL')
+                  : _t(
+                      'Your ID or email',
+                      beast: 'EMAIL OR ID',
+                      arcade: 'EMAIL OR ID',
+                    ),
+            ),
             TextFormField(
               controller: _identifier,
               enabled: !disabled,
+              cursorWidth: context.lc.arcade ? 10 : 2,
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.next,
               autofillHints: [
@@ -163,6 +193,7 @@ class _LoginScreenState extends State<LoginScreen> {
             TextFormField(
               controller: _password,
               enabled: !disabled,
+              cursorWidth: context.lc.arcade ? 10 : 2,
               obscureText: !_showPassword,
               autofillHints: [
                 _registering
@@ -227,7 +258,7 @@ class _LoginScreenState extends State<LoginScreen> {
               const SizedBox(height: 10),
               Text(
                 'Use at least 8 characters. Maximum 72 bytes.',
-                style: TextStyle(fontSize: 12, color: context.lc.muted),
+                style: _small(),
               ),
             ],
             const SizedBox(height: 14),
@@ -242,7 +273,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 Expanded(
                   child: Text(
                     'Your session stays private on this device.',
-                    style: TextStyle(fontSize: 12, color: context.lc.muted),
+                    style: _small(),
                   ),
                 ),
               ],
@@ -260,9 +291,18 @@ class _LoginScreenState extends State<LoginScreen> {
                     child: Text(
                       auth.busy
                           ? (_registering
-                                ? 'Creating your account…'
-                                : 'Signing you in…')
-                          : (_registering ? 'Create account' : 'Sign in'),
+                                ? _t(
+                                    'Creating your account…',
+                                    arcade: 'LOADING…',
+                                  )
+                                : _t('Signing you in…', arcade: 'LOADING…'))
+                          : (_registering
+                                ? _t('Create account', arcade: 'NEW GAME')
+                                : _t(
+                                    'Sign in',
+                                    beast: 'LET’S GO',
+                                    arcade: 'PRESS START',
+                                  )),
                       textAlign: TextAlign.center,
                     ),
                   ),
@@ -286,8 +326,16 @@ class _LoginScreenState extends State<LoginScreen> {
               onPressed: disabled ? null : _switchMode,
               child: Text(
                 _registering
-                    ? 'Already have an account? Sign in'
-                    : 'New here? Create account',
+                    ? _t(
+                        'Already have an account? Sign in',
+                        beast: 'HAVE AN ACCOUNT? GET IN',
+                        arcade: 'LOAD SAVED GAME',
+                      )
+                    : _t(
+                        'New here? Create account',
+                        beast: 'NEW HERE? JOIN',
+                        arcade: 'NEW PLAYER',
+                      ),
                 textAlign: TextAlign.center,
               ),
             ),
@@ -300,9 +348,9 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: Padding(
                     padding: EdgeInsets.symmetric(horizontal: 12),
                     child: Text(
-                      'or keep it simple',
+                      _t('or keep it simple', beast: 'OR', arcade: 'OR'),
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 12, color: context.lc.muted),
+                      style: _small(),
                     ),
                   ),
                 ),
@@ -326,32 +374,63 @@ class _LoginScreenState extends State<LoginScreen> {
                         await _scrollToStart();
                       }
                     },
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(double.infinity, 50),
-                side: BorderSide(color: context.lc.border),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 14,
-                ),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
-              child: const Row(
+              style: context.lc.arcade
+                  // Level Up: the cyan pixel button.
+                  ? OutlinedButton.styleFrom(
+                      minimumSize: const Size(double.infinity, 52),
+                      backgroundColor: LifeColors.pixelCyan,
+                      foregroundColor: Colors.black,
+                      side: BorderSide.none,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
+                    ).copyWith(
+                      shape: WidgetStateProperty.resolveWith(
+                        (s) => PixelBorder(
+                          pressed: s.contains(WidgetState.pressed),
+                        ),
+                      ),
+                    )
+                  : OutlinedButton.styleFrom(
+                      minimumSize: const Size(double.infinity, 50),
+                      side: BorderSide(
+                        color: context.lc.beast
+                            ? const Color(0xFF333333)
+                            : context.lc.border,
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(
+                          context.lc.classic ? 14 : 4,
+                        ),
+                      ),
+                    ),
+              child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Text(
                     'G',
                     style: TextStyle(
-                      color: Color(0xFF4285F4),
-                      fontSize: 21,
+                      color: context.lc.arcade
+                          ? Colors.black
+                          : const Color(0xFF4285F4),
+                      fontSize: context.lc.arcade ? 12 : 21,
+                      fontFamily: context.lc.arcade ? 'PressStart2P' : null,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  SizedBox(width: 12),
+                  const SizedBox(width: 12),
                   Flexible(
                     child: Text(
-                      'Continue with Google',
+                      _t(
+                        'Continue with Google',
+                        beast: 'Continue with Google',
+                        arcade: 'GOOGLE',
+                      ),
                       textAlign: TextAlign.center,
                     ),
                   ),
@@ -363,22 +442,14 @@ class _LoginScreenState extends State<LoginScreen> {
               Text(
                 'Google setup is incomplete.\nTap Continue with Google for the next step.',
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: context.lc.muted,
-                  height: 1.7,
-                ),
+                style: _small(height: 1.7),
               ),
             ],
             const SizedBox(height: 16),
             Text(
               'Google creates your account on your first sign-in.',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 12,
-                color: context.lc.muted,
-                height: 1.7,
-              ),
+              style: _small(height: 1.7),
             ),
           ],
         ),
@@ -426,8 +497,245 @@ class _LoginScreenState extends State<LoginScreen> {
     ),
   );
 
+  /// Beast: lime hero with moving stripes. Level Up: pixel lifter and
+  /// "PLAYER 1 READY?" (docs/design/LOOKS.md §4).
+  Widget _lookHero(BoxConstraints box) {
+    final c = context.lc;
+    final t = Theme.of(context).textTheme;
+    final big = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.4);
+    if (c.beast) {
+      const ink = Color(0xFF0B0B0B);
+      return Container(
+        decoration: BoxDecoration(
+          color: LifeColors.lime,
+          borderRadius: BorderRadius.circular(6),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Stack(
+          children: [
+            const Positioned(
+              right: -16,
+              bottom: -16,
+              width: 112,
+              height: 112,
+              child: BeastStripes(),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(22, 22, 22, 30),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'LIFEOS',
+                    style: t.labelMedium?.copyWith(
+                      color: ink,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 2,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      'NO ZERO\nDAYS.',
+                      textScaler: big,
+                      style: t.displaySmall?.copyWith(
+                        color: ink,
+                        fontSize: box.maxWidth < 360 ? 54 : 64,
+                        height: .92,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 210),
+                    child: Text(
+                      'Your gym, your food, your steps. One app. Now go.',
+                      style: t.bodyMedium?.copyWith(
+                        color: ink,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 46),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    return Container(
+      margin: const EdgeInsets.all(3),
+      padding: const EdgeInsets.fromLTRB(20, 22, 20, 24),
+      decoration: BoxDecoration(
+        color: const Color(0xFF2E1A6E),
+        boxShadow: LifeColors.pixelFrame(4),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const PixelLifter(size: 64),
+          const SizedBox(height: 16),
+          Semantics(
+            header: true,
+            child: Text(
+              'PLAYER 1\nREADY?',
+              textScaler: big,
+              style: t.displaySmall?.copyWith(
+                fontSize: box.maxWidth < 360 ? 18 : 22,
+                color: LifeColors.pixelYellow,
+                shadows: const [
+                  Shadow(color: LifeColors.pixelPink, offset: Offset(3, 3)),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            'Daily quests: lift, eat, walk. Earn XP. Level up your life.',
+            style: t.bodyLarge?.copyWith(color: c.muted),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _lookBuild(BuildContext context) {
+    final c = context.lc;
+    final t = Theme.of(context).textTheme;
+    return Scaffold(
+      body: AuroraBackground(
+        child: SafeArea(
+          child: AnimatedBuilder(
+            animation: widget.controller,
+            builder: (context, _) {
+              final auth = widget.controller;
+              return LayoutBuilder(
+                builder: (context, box) => SingleChildScrollView(
+                  controller: _scrollController,
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: EdgeInsets.symmetric(
+                    horizontal: box.maxWidth < 400 ? 20 : 32,
+                    vertical: 20,
+                  ),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 420),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _lookHero(box),
+                          const SizedBox(height: 22),
+                          Container(
+                            margin: c.arcade
+                                ? const EdgeInsets.all(3)
+                                : EdgeInsets.zero,
+                            padding: const EdgeInsets.fromLTRB(20, 22, 20, 22),
+                            decoration: BoxDecoration(
+                              color: c.arcade
+                                  ? const Color(0xFF1A1040)
+                                  : const Color(0xFF0F0F0F),
+                              borderRadius: BorderRadius.circular(c.radius),
+                              border: c.beast
+                                  ? Border.all(color: c.border)
+                                  : null,
+                              boxShadow: c.arcade
+                                  ? LifeColors.pixelFrame(4)
+                                  : null,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Text(
+                                  _registering
+                                      ? _t(
+                                          'Join',
+                                          beast: 'JOIN',
+                                          arcade: '> NEW PLAYER',
+                                        )
+                                      : _t(
+                                          'Get in',
+                                          beast: 'GET IN',
+                                          arcade: '> LOG IN',
+                                        ),
+                                  style: c.arcade
+                                      ? t.headlineMedium?.copyWith(
+                                          color: LifeColors.pixelCyan,
+                                        )
+                                      : t.headlineMedium?.copyWith(
+                                          fontSize: 30,
+                                        ),
+                                ),
+                                const SizedBox(height: 20),
+                                if (auth.error != null) ...[
+                                  Semantics(
+                                    liveRegion: true,
+                                    child: Container(
+                                      padding: const EdgeInsets.all(14),
+                                      decoration: BoxDecoration(
+                                        color: c.danger.withValues(alpha: .14),
+                                        borderRadius: BorderRadius.circular(
+                                          c.smallRadius,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        auth.error!,
+                                        style: t.bodyMedium?.copyWith(
+                                          color: c.danger,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 18),
+                                ],
+                                if (auth.wakingServer) ...[
+                                  Semantics(
+                                    liveRegion: true,
+                                    child: Text(
+                                      'Waking up the server, this can take up to a minute',
+                                      style: t.bodyMedium?.copyWith(
+                                        color: c.muted,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 16),
+                                ] else if (!auth.initialized) ...[
+                                  Text(
+                                    'Checking your session…',
+                                    style: t.bodyMedium?.copyWith(
+                                      color: c.muted,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 16),
+                                ],
+                                _loginForm(auth),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 22),
+                          Text(
+                            'Web · Android · iOS',
+                            textAlign: TextAlign.center,
+                            style: t.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (!context.lc.classic) return _lookBuild(context);
     return Scaffold(
       body: SafeArea(
         child: Column(

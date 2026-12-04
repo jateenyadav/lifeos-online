@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BicepsFlexed,
   BrainCircuit,
   CalendarDays,
   ChevronsLeft,
@@ -26,9 +27,14 @@ import DeleteAccount from './DeleteAccount.jsx';
 import { apiRequest } from './api.js';
 import Avatar, { avatarPairs } from './ui/Avatar.jsx';
 import { Sheet, Switch } from './ui/Sheet.jsx';
-import { usePrefs, useTheme } from './ui/prefs.js';
+import { darkOnly, useLook, usePrefs, useTheme } from './ui/prefs.js';
+import LookPicker, { LookMenu } from './ui/LookPicker.jsx';
+import { lookNames } from './ui/looks.js';
 import ThemeToggle, { themeIcons, themeNames } from './ui/ThemeToggle.jsx';
 import Lumi from './ui/Lumi.jsx';
+
+// Gym is its own chunk: it loads the first time someone opens it.
+const Gym = lazy(() => import('./gym/Gym.jsx'));
 
 const spaces = [
   {
@@ -51,6 +57,13 @@ const spaces = [
     short: 'Workouts',
     icon: Dumbbell,
     component: Workouts,
+  },
+  {
+    id: 'gym',
+    title: 'Gym',
+    short: 'Gym',
+    icon: BicepsFlexed,
+    component: Gym,
   },
   {
     id: 'routines',
@@ -96,28 +109,36 @@ export function readRoute() {
 
 function SettingsPanel({ user, onClose, onAccountDeleted }) {
   const [prefs, setPref] = usePrefs();
+  const look = useLook();
   return (
     <Sheet title="Settings" onClose={onClose}>
       <div className="settings">
-        <fieldset className="segmented">
-          <legend>Theme</legend>
-          {['system', 'light', 'dark'].map((value) => {
-            const Icon = themeIcons[value];
-            return (
-              <label key={value} data-checked={prefs.theme === value}>
-                <input
-                  type="radio"
-                  name="theme"
-                  value={value}
-                  checked={prefs.theme === value}
-                  onChange={() => setPref('theme', value)}
-                />
-                <Icon size={16} aria-hidden="true" />
-                {themeNames[value]}
-              </label>
-            );
-          })}
-        </fieldset>
+        <LookPicker />
+        {darkOnly(look) ? (
+          <p className="field-hint">
+            {lookNames[look]} is dark only. Pick Classic for the light theme.
+          </p>
+        ) : (
+          <fieldset className="segmented">
+            <legend>Theme</legend>
+            {['system', 'light', 'dark'].map((value) => {
+              const Icon = themeIcons[value];
+              return (
+                <label key={value} data-checked={prefs.theme === value}>
+                  <input
+                    type="radio"
+                    name="theme"
+                    value={value}
+                    checked={prefs.theme === value}
+                    onChange={() => setPref('theme', value)}
+                  />
+                  <Icon size={16} aria-hidden="true" />
+                  {themeNames[value]}
+                </label>
+              );
+            })}
+          </fieldset>
+        )}
         <div className="settings-row">
           <Lumi mood="happy" size={52} />
           <Switch
@@ -246,6 +267,39 @@ function AvatarMenu({ user, busy, onLogout, onSettings }) {
   );
 }
 
+const gymPages = [
+  {
+    href: '#gym/workout',
+    label: 'Gym · Workout',
+    words: ['session', 'sets', 'template'],
+  },
+  {
+    href: '#gym/food',
+    label: 'Gym · Food',
+    words: ['meal', 'protein', 'calories', 'kcal'],
+  },
+  {
+    href: '#gym/progress',
+    label: 'Gym · Progress',
+    words: ['chart', 'body weight', 'volume'],
+  },
+  {
+    href: '#gym/calendar',
+    label: 'Gym · Calendar',
+    words: ['streak', 'month'],
+  },
+  {
+    href: '#gym/exercises',
+    label: 'Gym · Exercises',
+    words: ['library', 'muscle'],
+  },
+  {
+    href: '#gym/settings',
+    label: 'Gym · Settings',
+    words: ['profile', 'units', 'goal', 'steps'],
+  },
+];
+
 function GlobalSearch({ store, visibleSpaces }) {
   const [text, setText] = useState('');
   const [open, setOpen] = useState(false);
@@ -264,6 +318,9 @@ function GlobalSearch({ store, visibleSpaces }) {
           label: space.title,
           kind: 'Space',
         })),
+      ...gymPages
+        .filter((page) => hit(page.label) || page.words.some(hit))
+        .map((page) => ({ href: page.href, label: page.label, kind: 'Gym' })),
       ...store.data.notes
         .filter((note) => hit(note.title) || hit(note.body))
         .slice(0, 4)
@@ -284,6 +341,11 @@ function GlobalSearch({ store, visibleSpaces }) {
           label: workout.title,
           kind: 'Workout',
         })),
+      {
+        href: `#gym/exercises?q=${encodeURIComponent(text.trim())}`,
+        label: `Search exercises for “${text.trim()}”`,
+        kind: 'Gym',
+      },
       {
         href: `#money/txns?q=${encodeURIComponent(text.trim())}`,
         label: `Search payments for “${text.trim()}”`,
@@ -307,7 +369,7 @@ function GlobalSearch({ store, visibleSpaces }) {
       <input
         type="search"
         aria-label="Search LifeOS"
-        placeholder="Search notes, habits, payments…"
+        placeholder="Search notes, habits, gym, payments…"
         value={text}
         onFocus={() => setOpen(true)}
         onChange={(event) => {
@@ -456,6 +518,7 @@ export default function Dashboard({
             >
               <RefreshCw size={17} />
             </button>
+            <LookMenu />
             <ThemeToggle />
             <AvatarMenu
               user={user}
@@ -500,23 +563,35 @@ export default function Dashboard({
               <div className="skeleton skeleton-list" aria-hidden="true" />
             </div>
           ) : store.loaded ? (
-            <Space
-              key={
-                showing === 'money'
-                  ? 'money'
-                  : `${showing}/${route.action || ''}`
+            <Suspense
+              fallback={
+                <div className="workspace-loading" role="status">
+                  <span className="sr-only">Opening {activeSpace.title}…</span>
+                  <div className="skeleton skeleton-hero" aria-hidden="true" />
+                </div>
               }
-              store={store}
-              user={user}
-              create={route.action === 'new'}
-              path={
-                showing === 'money' && route.action !== 'new' ? route.path : []
-              }
-              params={route.params}
-              aiAvailable={aiAvailable}
-              aiStatus={ai}
-              onSessionExpired={onSessionExpired}
-            />
+            >
+              <Space
+                key={
+                  showing === 'money' || showing === 'gym'
+                    ? showing
+                    : `${showing}/${route.action || ''}`
+                }
+                store={store}
+                user={user}
+                create={route.action === 'new'}
+                path={
+                  (showing === 'money' || showing === 'gym') &&
+                  route.action !== 'new'
+                    ? route.path
+                    : []
+                }
+                params={route.params}
+                aiAvailable={aiAvailable}
+                aiStatus={ai}
+                onSessionExpired={onSessionExpired}
+              />
+            </Suspense>
           ) : (
             <div className="workspace-loading">
               <h2>Your saved spaces could not load.</h2>

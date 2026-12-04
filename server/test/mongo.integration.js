@@ -11,6 +11,7 @@ import { workspaceModels, mongoWorkspaces } from '../src/workspace-models.js';
 import { AiKnowledge, mongoAiKnowledge } from '../src/ai-models.js';
 import { moneyModels, mongoMoney } from '../src/money/store-mongo.js';
 import { createAccountDeletion } from '../src/account-deletion.js';
+import { gymModels, mongoGym } from '../src/gym/store-mongo.js';
 
 test('password login, shared sessions, expiry and logout against real MongoDB', async () => {
   const uri =
@@ -773,6 +774,177 @@ test('Money v2 against real MongoDB: migration, ingest, khata, reimbursement, de
         ...Object.values(workspaceModels),
       ])
         await model.deleteMany({ userId: owner._id });
+      await Session.deleteMany({ userId: owner._id });
+      await User.deleteOne({ _id: owner._id });
+    }
+    await mongoose.disconnect();
+  }
+});
+
+test('Gym sync against real MongoDB: last write wins, seq paging, limits, deletion', async () => {
+  const uri =
+    process.env.TEST_MONGODB_URI || 'mongodb://127.0.0.1:27017/lifeos_test';
+  if (!new URL(uri).pathname.slice(1).endsWith('_test'))
+    throw new Error(
+      'Integration tests require a database name ending in _test.',
+    );
+  let owner;
+  try {
+    await mongoose.connect(uri, { serverSelectionTimeoutMS: 10000 });
+    await Promise.all(
+      [User, Session, ...Object.values(gymModels)].map((model) =>
+        model.createIndexes(),
+      ),
+    );
+    owner = await User.create({
+      name: 'Gym learner',
+      email: `${randomUUID()}@example.com`,
+    });
+    const token = randomBytes(32).toString('base64url');
+    await Session.create({
+      userId: owner._id,
+      tokenHash: hashToken(token),
+      expiresAt: new Date(Date.now() + 60000),
+    });
+    const app = createApp({
+      config: {
+        webOrigins: ['http://localhost:5173'],
+        sessionDays: 7,
+        cookieSameSite: 'lax',
+        production: false,
+        trustProxyHops: 0,
+      },
+      users: mongoUsers,
+      sessions: mongoSessions,
+      gym: mongoGym,
+      verifyGoogle: async () => {},
+    });
+    const sync = (body, phone = false) => {
+      const call = request(app)
+        .post('/api/gym/sync')
+        .set('X-Client-Type', 'mobile')
+        .set('Authorization', `Bearer ${token}`);
+      if (phone) call.set('X-LifeOS-Client', 'mobile');
+      return call.send(body);
+    };
+    const session = (updatedAt, title, id = randomUUID()) => ({
+      col: 'session',
+      id,
+      updatedAt,
+      data: { date: '2026-12-01', title, type: 'Strength' },
+    });
+
+    const first = session(100, 'First');
+    const saved = (
+      await sync(
+        {
+          changes: [
+            first,
+            { col: 'day', id: '2026-12-01', updatedAt: 100, data: {} },
+            {
+              col: 'health',
+              id: '2026-12-01',
+              updatedAt: 100,
+              data: {
+                steps: 9000,
+                source: 'phone',
+                syncedAt: '2026-12-01T20:00:00.000Z',
+              },
+            },
+          ],
+        },
+        true,
+      ).expect(200)
+    ).body;
+    assert.equal(saved.cursor, 3);
+    assert.deepEqual(saved.changes[1].data, {
+      gym: false,
+      food: false,
+      steps: false,
+      note: '',
+    });
+
+    // Older and tied changes keep the stored record; newer ones get the next seq.
+    const kept = (
+      await sync({
+        cursor: 3,
+        changes: [session(50, 'Old', first.id), session(100, 'Tie', first.id)],
+      }).expect(200)
+    ).body;
+    assert.deepEqual(kept.changes, []);
+    const newer = (
+      await sync({
+        cursor: 3,
+        changes: [{ ...session(200, 'Gone', first.id), deleted: true }],
+      }).expect(200)
+    ).body;
+    assert.equal(newer.cursor, 4);
+    assert.deepEqual(newer.changes[0], {
+      col: 'session',
+      id: first.id,
+      updatedAt: 200,
+      deleted: true,
+      data: {},
+    });
+    assert.equal(
+      await gymModels.records.countDocuments({ userId: owner._id }),
+      3,
+    );
+
+    // Paging: 1200 more records come back in two pages ordered by seq.
+    for (let batch = 0; batch < 3; batch += 1)
+      await sync({
+        changes: Array.from({ length: 400 }, (_, index) =>
+          session(1000 + index, `S${batch}-${index}`),
+        ),
+      }).expect(200);
+    const page1 = (await sync({ cursor: 4 }).expect(200)).body;
+    assert.equal(page1.changes.length, 1000);
+    assert.equal(page1.more, true);
+    const page2 = (await sync({ cursor: page1.cursor }).expect(200)).body;
+    assert.equal(page2.changes.length, 200);
+    assert.equal(page2.more, false);
+    assert.equal(page2.cursor, 1204);
+    assert.equal(page2.changes.at(-1).data.title, 'S2-399');
+
+    // The unique index keeps one record per user, collection and id.
+    await assert.rejects(
+      gymModels.records.create({
+        userId: owner._id,
+        col: 'session',
+        id: first.id,
+        updatedAt: 1,
+        seq: 9999,
+      }),
+      (error) => error.code === 11000,
+    );
+
+    // Tombstones older than the cut-off are purged.
+    assert.ok((await mongoGym.purgeTombstones(201)) >= 1);
+    assert.equal(
+      await gymModels.records.countDocuments({
+        userId: owner._id,
+        deleted: true,
+      }),
+      0,
+    );
+
+    const replicaSet = Boolean(
+      (await mongoose.connection.db.admin().command({ hello: 1 })).setName,
+    );
+    if (replicaSet) {
+      await createAccountDeletion()(owner._id);
+      for (const model of Object.values(gymModels))
+        assert.equal(
+          await model.countDocuments({ userId: owner._id }),
+          0,
+          model.modelName,
+        );
+      owner = null;
+    }
+  } finally {
+    if (owner) {
+      await mongoGym.deleteUser(owner._id);
       await Session.deleteMany({ userId: owner._id });
       await User.deleteOne({ _id: owner._id });
     }

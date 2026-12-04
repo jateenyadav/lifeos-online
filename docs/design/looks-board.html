@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LifeOS: pick a look</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@500;700;900&family=Space+Grotesk:wght@500;700&family=Fredoka:wght@500;600;700&family=Nunito:wght@600;800&family=Sora:wght@300;400;600&family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:Archivo,system-ui,sans-serif;background:#111;color:#eee}
+button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
+a{color:inherit}
+
+/* ---------- board chrome ---------- */
+.top{position:sticky;top:0;z-index:50;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:14px 24px;background:rgba(10,10,10,.85);backdrop-filter:blur(10px);border-bottom:1px solid #222}
+.top h1{font-size:17px;font-weight:900;margin-right:auto;letter-spacing:-.01em}
+.top a{text-decoration:none;font-size:13px;font-weight:700;padding:8px 13px;border-radius:99px;background:#1d1d1d;border:1px solid #2c2c2c;transition:.2s}
+.top a:hover{background:#fff;color:#000}
+.intro{max-width:880px;margin:40px auto 10px;padding:0 24px;color:#aaa;font-size:15px;line-height:1.6}
+.intro b{color:#fff}
+section.style{min-height:100vh;padding:70px 4vw 80px;position:relative;overflow:hidden}
+.label{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;margin-bottom:8px;position:relative;z-index:2}
+.label .num{font-size:15px;font-weight:900;opacity:.6}
+.label h2{font-size:clamp(34px,5vw,64px);line-height:1}
+.pitch{max-width:640px;font-size:16px;line-height:1.55;margin-bottom:34px;position:relative;z-index:2}
+.stage{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:4vw;align-items:center;position:relative;z-index:2}
+@media(max-width:980px){.stage{grid-template-columns:1fr}}
+.refs{margin-top:34px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;position:relative;z-index:2}
+.refs span{opacity:.7;margin-right:4px}
+.refs a{padding:6px 11px;border-radius:99px;text-decoration:none;border:1px solid currentColor;opacity:.85}
+.refs a:hover{opacity:1}
+.pick{margin-top:14px;font-size:13px;opacity:.65;position:relative;z-index:2}
+
+/* laptop + phone frames */
+.laptop{border-radius:14px;overflow:hidden;aspect-ratio:16/10;position:relative}
+.laptop .bar{height:28px;display:flex;gap:6px;align-items:center;padding:0 12px}
+.laptop .bar i{width:10px;height:10px;border-radius:50%;background:currentColor;opacity:.35}
+.laptop .screen{position:absolute;inset:28px 0 0 0;display:grid;grid-template-columns:1.1fr 1fr;overflow:hidden}
+.phone{width:min(330px,100%);margin:0 auto;aspect-ratio:9/19;border-radius:42px;padding:12px;position:relative}
+.phone .screen{height:100%;border-radius:32px;overflow:hidden;position:relative;display:flex;flex-direction:column;gap:12px;padding:44px 16px 16px}
+.phone .notch{position:absolute;top:22px;left:50%;transform:translateX(-50%);width:90px;height:22px;border-radius:20px;background:#000;z-index:5}
+
+/* shared mock pieces */
+.hero{padding:9% 8%;display:flex;flex-direction:column;justify-content:center;position:relative;overflow:hidden}
+.form{padding:9% 9%;display:flex;flex-direction:column;justify-content:center;gap:10px}
+.field{height:40px;border-radius:10px;display:flex;align-items:center;padding:0 14px;font-size:13px}
+.btn{height:42px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;font-weight:700;transition:transform .15s}
+.btn:active{transform:scale(.96)}
+.ring{position:relative;width:92px;height:92px;flex:none}
+.ring svg{transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-linecap:round}
+.ring .val{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:17px;font-weight:800;line-height:1.05}
+.ring .val small{font-size:10px;font-weight:600;opacity:.7}
+.ring .arc{stroke-dasharray:251;stroke-dashoffset:251;transition:stroke-dashoffset 1.6s cubic-bezier(.2,.9,.2,1)}
+.in .ring .arc{stroke-dashoffset:calc(251 - 251*var(--p))}
+.bar2{height:9px;border-radius:9px;overflow:hidden}
+.bar2 i{display:block;height:100%;width:0;border-radius:9px;transition:width 1.4s cubic-bezier(.2,.9,.2,1) .2s}
+.in .bar2 i{width:var(--w)}
+.row{display:flex;gap:12px;align-items:center}
+.tick{width:46px;height:46px;flex:none;display:grid;place-items:center;transition:transform .2s}
+.tick svg{width:22px;height:22px}
+.tick.done{transform:scale(1.08)}
+.tiny{font-size:11px;opacity:.75}
+canvas.fx{position:fixed;inset:0;pointer-events:none;z-index:100}
+
+/* =========================================================
+   1. BEAST MODE  (kinetic sport)
+   ========================================================= */
+.s1{background:#0b0b0b;color:#f4f4f4}
+.s1 h2,.s1 .big{font-family:Anton,Impact,sans-serif;text-transform:uppercase;letter-spacing:.01em}
+.s1 h2 em{font-style:normal;color:#d4ff00}
+.s1 .marquee{position:absolute;left:0;right:0;top:18px;white-space:nowrap;font-family:Anton;font-size:120px;line-height:1;color:transparent;-webkit-text-stroke:1px #2a2a2a;animation:mq 22s linear infinite;z-index:1}
+@keyframes mq{to{transform:translateX(-50%)}}
+.s1 .laptop{background:#161616;color:#555;border:1px solid #262626}
+.s1 .laptop .hero{background:#d4ff00;color:#0b0b0b}
+.s1 .laptop .hero .big{font-size:clamp(30px,4.2vw,58px);line-height:.92}
+.s1 .laptop .hero p{font-weight:700;font-size:13px;margin-top:12px;max-width:260px}
+.s1 .stripes{position:absolute;right:-30px;bottom:-30px;width:170px;height:170px;background:repeating-linear-gradient(-45deg,#0b0b0b 0 10px,transparent 10px 22px);opacity:.9;animation:slide 1.2s linear infinite}
+@keyframes slide{to{background-position:31px 0}}
+.s1 .form{background:#0f0f0f;color:#eee}
+.s1 .form h3{font-family:Anton;font-size:26px;text-transform:uppercase}
+.s1 .field{background:#1b1b1b;border:1px solid #2c2c2c;color:#888;border-radius:4px}
+.s1 .btn{background:#d4ff00;color:#000;border-radius:4px;text-transform:uppercase;font-weight:900;letter-spacing:.06em;transform:skew(-6deg)}
+.s1 .btn:hover{box-shadow:0 0 0 3px #0f0f0f,0 0 0 5px #d4ff00}
+.s1 .btn.ghost{background:transparent;color:#eee;border:1px solid #333;transform:none}
+.s1 .phone{background:#1b1b1b;border:1px solid #2a2a2a}
+.s1 .phone .screen{background:#0b0b0b}
+.s1 .ph-head{font-family:Anton;font-size:40px;text-transform:uppercase;line-height:.9}
+.s1 .ph-head span{color:#d4ff00}
+.s1 .card{background:#151515;border-radius:6px;padding:14px;border-left:4px solid #d4ff00}
+.s1 .go{background:#d4ff00;color:#000;border-left:0;transform:skew(-4deg)}
+.s1 .go b{font-family:Anton;font-size:24px;text-transform:uppercase;display:block;line-height:1}
+.s1 .tick{background:#000;color:#d4ff00;border-radius:4px}
+.s1 .tick.done{background:#ff3d00;color:#fff}
+.s1 .ring .track{stroke:#262626}.s1 .ring .arc{stroke:#d4ff00}
+.s1 .bar2{background:#262626}.s1 .bar2 i{background:linear-gradient(90deg,#d4ff00,#ff3d00)}
+.s1 .stat{font-family:Anton;font-size:30px;line-height:1}
+.s1 .stat.orange{color:#ff3d00}
+.s1 .refs,.s1 .pick{color:#d4ff00}
+
+/* =========================================================
+   2. POP BRUTAL  (neubrutalism)
+   ========================================================= */
+.s2{background:#fff4dc;color:#111;font-family:'Space Grotesk',sans-serif}
+.s2 h2{font-family:Archivo;font-weight:900;letter-spacing:-.03em}
+.s2 h2 em{font-style:normal;background:#ff6b9d;padding:0 .15em;border:3px solid #111;box-shadow:5px 5px 0 #111;display:inline-block;transform:rotate(-2deg)}
+.s2 .laptop{background:#fff;border:3px solid #111;box-shadow:10px 10px 0 #111;color:#111}
+.s2 .laptop .bar{border-bottom:3px solid #111;background:#ffd23f}
+.s2 .laptop .bar i{opacity:1;background:#111}
+.s2 .hero{background:#4d8bff;color:#111;border-right:3px solid #111}
+.s2 .hero .big{font-family:Archivo;font-weight:900;font-size:clamp(28px,3.6vw,50px);line-height:.95;letter-spacing:-.03em}
+.s2 .hero p{font-weight:700;margin-top:12px;font-size:13px;max-width:240px}
+.s2 .sticker{position:absolute;background:#ffd23f;border:3px solid #111;box-shadow:4px 4px 0 #111;padding:6px 10px;font-weight:700;font-size:12px;animation:wob 2.6s ease-in-out infinite}
+.s2 .sticker.b{background:#ff6b9d;animation-delay:-1.3s}
+@keyframes wob{50%{transform:rotate(6deg) translateY(-4px)}}
+.s2 .form{background:#fff}
+.s2 .form h3{font-family:Archivo;font-weight:900;font-size:24px}
+.s2 .field{border:3px solid #111;border-radius:8px;background:#fff;color:#777;font-weight:500}
+.s2 .btn{background:#ffd23f;border:3px solid #111;border-radius:8px;box-shadow:4px 4px 0 #111;color:#111;transition:transform .1s,box-shadow .1s}
+.s2 .btn:hover{transform:translate(-2px,-2px);box-shadow:6px 6px 0 #111}
+.s2 .btn:active{transform:translate(4px,4px);box-shadow:0 0 0 #111}
+.s2 .btn.ghost{background:#fff}
+.s2 .phone{background:#111}
+.s2 .phone .screen{background:#fff4dc}
+.s2 .ph-head{font-family:Archivo;font-weight:900;font-size:32px;letter-spacing:-.03em}
+.s2 .card{background:#fff;border:3px solid #111;border-radius:12px;box-shadow:4px 4px 0 #111;padding:12px}
+.s2 .go{background:#ff6b9d}
+.s2 .go b{font-family:Archivo;font-weight:900;font-size:19px;display:block}
+.s2 .tick{background:#fff;border:3px solid #111;border-radius:10px;box-shadow:3px 3px 0 #111}
+.s2 .tick.done{background:#7ae582;transform:translate(3px,3px);box-shadow:0 0 0 #111}
+.s2 .ring .track{stroke:#111;stroke-width:12}.s2 .ring .arc{stroke:#ffd23f;stroke-linecap:butt}
+.s2 .bar2{border:2px solid #111;height:14px;background:#fff;border-radius:4px}.s2 .bar2 i{background:#4d8bff;border-radius:0}
+.s2 .stat{font-family:Archivo;font-weight:900;font-size:26px}
+.s2 .refs a{background:#fff;border:2px solid #111;box-shadow:3px 3px 0 #111;opacity:1}
+
+/* =========================================================
+   3. SQUISHY  (claymorphism / candy)
+   ========================================================= */
+.s3{background:linear-gradient(160deg,#ffe3f1,#e3f0ff 55%,#e9ffe9);color:#3b2b5a;font-family:Nunito,sans-serif}
+.s3 h2{font-family:Fredoka;font-weight:700}
+.s3 h2 em{font-style:normal;color:#ff7eb6}
+.s3 .blob{position:absolute;border-radius:50%;filter:blur(2px);opacity:.8;animation:float 7s ease-in-out infinite;z-index:1}
+@keyframes float{50%{transform:translate(20px,-30px) scale(1.06)}}
+.clay{box-shadow:inset -6px -6px 14px rgba(0,0,0,.08),inset 6px 6px 14px rgba(255,255,255,.9),10px 14px 30px rgba(120,80,170,.18)}
+.s3 .laptop{background:#fff;color:#c9b6e8;border-radius:28px}
+.s3 .laptop .screen{inset:28px 10px 10px 10px;border-radius:22px}
+.s3 .hero{background:linear-gradient(150deg,#b8a4ff,#ff9ccc);color:#fff;border-radius:22px}
+.s3 .hero .big{font-family:Fredoka;font-weight:700;font-size:clamp(28px,3.6vw,48px);line-height:1}
+.s3 .hero p{font-weight:800;margin-top:10px;font-size:13px;max-width:240px;opacity:.95}
+.s3 .mascot{width:86px;height:86px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff7b0,#ffd447 60%,#f4b400);position:relative;animation:bounce 1.8s cubic-bezier(.3,1.6,.5,1) infinite;margin-bottom:14px}
+.s3 .mascot::before,.s3 .mascot::after{content:"";position:absolute;top:34px;width:9px;height:12px;border-radius:50%;background:#3b2b5a;animation:blink 4s infinite}
+.s3 .mascot::before{left:26px}.s3 .mascot::after{right:26px}
+.s3 .mascot i{position:absolute;left:30px;top:52px;width:26px;height:12px;border-bottom:4px solid #3b2b5a;border-radius:0 0 20px 20px}
+@keyframes bounce{50%{transform:translateY(-12px) scale(1.04,.96)}}
+@keyframes blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+.s3 .form{background:#fff}
+.s3 .form h3{font-family:Fredoka;font-size:24px}
+.s3 .field{background:#f4efff;border-radius:16px;color:#a594c7;font-weight:700}
+.s3 .btn{background:linear-gradient(180deg,#ff9ccc,#ff6fae);color:#fff;border-radius:18px;font-family:Fredoka;font-size:16px;box-shadow:inset 0 -5px 0 rgba(0,0,0,.12),0 8px 18px rgba(255,111,174,.35);transition:transform .25s cubic-bezier(.3,1.8,.5,1)}
+.s3 .btn:hover{transform:translateY(-3px) scale(1.02)}
+.s3 .btn:active{transform:scale(.93)}
+.s3 .btn.ghost{background:#fff;color:#3b2b5a;box-shadow:inset 0 -4px 0 #eee5ff,0 4px 12px rgba(120,80,170,.12)}
+.s3 .phone{background:#fff;border-radius:48px}
+.s3 .phone .screen{background:#fbf7ff}
+.s3 .ph-head{font-family:Fredoka;font-weight:700;font-size:30px}
+.s3 .card{background:#fff;border-radius:24px;padding:14px}
+.s3 .go{background:linear-gradient(135deg,#d4c8ff,#ffc8e4)}
+.s3 .go b{font-family:Fredoka;font-size:19px;display:block}
+.s3 .tick{border-radius:50%;background:#fff;color:#ff6fae;box-shadow:inset 0 -4px 0 #f0e4ff,0 6px 14px rgba(120,80,170,.2)}
+.s3 .tick.done{background:#7be3a8;color:#fff;animation:pop .5s cubic-bezier(.3,1.8,.5,1)}
+@keyframes pop{40%{transform:scale(1.35)}}
+.s3 .ring .track{stroke:#efe7ff}.s3 .ring .arc{stroke:url(#candy)}
+.s3 .bar2{background:#efe7ff;height:12px}.s3 .bar2 i{background:linear-gradient(90deg,#8fd3ff,#b8a4ff)}
+.s3 .stat{font-family:Fredoka;font-weight:700;font-size:26px;color:#ff6fae}
+.s3 .refs a{background:#fff;border:0;box-shadow:0 4px 12px rgba(120,80,170,.15);opacity:1}
+
+/* =========================================================
+   4. MIDNIGHT GLASS  (premium dark glass)
+   ========================================================= */
+.s4{background:#05060c;color:#e9ecff;font-family:Sora,sans-serif}
+.s4 h2{font-weight:300;letter-spacing:-.04em}
+.s4 h2 em{font-style:normal;font-weight:600;background:linear-gradient(90deg,#8ab4ff,#c38bff,#5ef0d8);-webkit-background-clip:text;background-clip:text;color:transparent;background-size:200%;animation:shine 6s linear infinite}
+@keyframes shine{to{background-position:200%}}
+.s4 .aurora{position:absolute;inset:-20%;background:radial-gradient(40% 35% at 20% 30%,rgba(90,120,255,.35),transparent 70%),radial-gradient(35% 30% at 80% 60%,rgba(190,90,255,.28),transparent 70%),radial-gradient(30% 30% at 50% 90%,rgba(40,220,190,.22),transparent 70%);animation:drift 18s ease-in-out infinite alternate;z-index:0}
+@keyframes drift{to{transform:translate(4%,-5%) rotate(8deg)}}
+.glass{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.s4 .laptop{color:#667}
+.s4 .hero .big{font-weight:300;font-size:clamp(28px,3.6vw,48px);line-height:1.05;letter-spacing:-.04em}
+.s4 .hero .big b{font-weight:600}
+.s4 .hero p{font-size:13px;margin-top:14px;opacity:.65;max-width:250px;line-height:1.5}
+.s4 .orb{width:120px;height:120px;border-radius:50%;background:conic-gradient(from 0deg,#8ab4ff,#c38bff,#5ef0d8,#8ab4ff);filter:blur(1px);animation:spin 8s linear infinite;margin-bottom:22px;box-shadow:0 0 60px rgba(160,140,255,.5);position:relative}
+.s4 .orb::after{content:"";position:absolute;inset:10px;border-radius:50%;background:#0b0d18}
+@keyframes spin{to{transform:rotate(360deg)}}
+.s4 .form h3{font-weight:400;font-size:22px}
+.s4 .field{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:#8890b0}
+.s4 .btn{border-radius:12px;background:linear-gradient(90deg,#6d8dff,#b07bff);color:#fff;box-shadow:0 8px 30px rgba(140,110,255,.45);position:relative;overflow:hidden}
+.s4 .btn::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.35) 50%,transparent 70%);transform:translateX(-100%);animation:sheen 3.5s ease-in-out infinite}
+@keyframes sheen{60%,100%{transform:translateX(100%)}}
+.s4 .btn.ghost{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);box-shadow:none}
+.s4 .btn.ghost::after{display:none}
+.s4 .phone{background:linear-gradient(160deg,#2a2d3d,#0f1018);border:1px solid #333}
+.s4 .phone .screen{background:radial-gradient(80% 50% at 30% 0%,#1f2550,#06070e 70%)}
+.s4 .ph-head{font-weight:300;font-size:28px;letter-spacing:-.03em}
+.s4 .card{border-radius:20px;padding:14px}
+.s4 .go b{font-weight:600;font-size:17px;display:block}
+.s4 .tick{border-radius:50%;border:1px solid rgba(255,255,255,.25);color:#fff}
+.s4 .tick.done{background:linear-gradient(135deg,#6d8dff,#5ef0d8);border-color:transparent;box-shadow:0 0 24px rgba(94,240,216,.6)}
+.s4 .ring .track{stroke:rgba(255,255,255,.08)}.s4 .ring .arc{stroke:url(#aur);filter:drop-shadow(0 0 6px rgba(140,180,255,.8))}
+.s4 .bar2{background:rgba(255,255,255,.08);height:6px}.s4 .bar2 i{background:linear-gradient(90deg,#6d8dff,#5ef0d8);box-shadow:0 0 12px #6d8dff}
+.s4 .stat{font-weight:300;font-size:28px;letter-spacing:-.03em}
+
+/* =========================================================
+   5. LEVEL UP  (retro arcade)
+   ========================================================= */
+.s5{background:#140c2b;color:#fff;font-family:VT323,monospace;font-size:20px}
+.s5 h2,.s5 .px{font-family:'Press Start 2P',monospace;line-height:1.3}
+.s5 h2{font-size:clamp(22px,3.4vw,40px)}
+.s5 h2 em{font-style:normal;color:#ffe14d;text-shadow:4px 4px 0 #ff2e88}
+.s5 .pitch{font-size:21px;line-height:1.3}
+.s5 .crt{position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.25) 0 2px,transparent 2px 4px);pointer-events:none;z-index:3}
+.s5 .stars{position:absolute;inset:0;background-image:radial-gradient(2px 2px at 10% 20%,#fff,transparent),radial-gradient(2px 2px at 70% 10%,#fff,transparent),radial-gradient(2px 2px at 40% 70%,#fff,transparent),radial-gradient(2px 2px at 90% 80%,#fff,transparent),radial-gradient(2px 2px at 25% 90%,#fff,transparent);animation:twinkle 2s steps(2) infinite;z-index:0}
+@keyframes twinkle{50%{opacity:.4}}
+.pxb{box-shadow:0 -4px 0 #000,0 4px 0 #000,-4px 0 0 #000,4px 0 0 #000,8px 8px 0 #000}
+.s5 .laptop{background:#2b1d5c;color:#7a6bbd;border-radius:0;box-shadow:0 -6px 0 #000,0 6px 0 #000,-6px 0 0 #000,6px 0 0 #000}
+.s5 .hero{background:#2e1a6e}
+.s5 .hero .px{font-size:clamp(14px,1.8vw,24px);color:#ffe14d;text-shadow:3px 3px 0 #ff2e88}
+.s5 .hero p{font-size:20px;margin-top:14px;color:#c9bfff}
+.s5 .sprite{width:64px;height:64px;margin-bottom:18px;image-rendering:pixelated;animation:hop .6s steps(2) infinite}
+@keyframes hop{50%{transform:translateY(-8px)}}
+.s5 .form{background:#1a1040}
+.s5 .form h3{font-family:'Press Start 2P';font-size:14px;color:#5ef0ff}
+.s5 .field{background:#000;color:#5ef0ff;border-radius:0;font-size:18px}
+.s5 .field::after{content:"_";animation:caret 1s steps(1) infinite;margin-left:2px}
+@keyframes caret{50%{opacity:0}}
+.s5 .btn{background:#ff2e88;color:#fff;border-radius:0;font-family:'Press Start 2P';font-size:11px;box-shadow:0 -4px 0 #000,0 4px 0 #000,-4px 0 0 #000,4px 0 0 #000,inset -4px -4px 0 #b3105c}
+.s5 .btn:active{box-shadow:0 -4px 0 #000,0 4px 0 #000,-4px 0 0 #000,4px 0 0 #000,inset 4px 4px 0 #b3105c}
+.s5 .btn.ghost{background:#5ef0ff;color:#000;box-shadow:0 -4px 0 #000,0 4px 0 #000,-4px 0 0 #000,4px 0 0 #000,inset -4px -4px 0 #1aa9b8}
+.s5 .phone{background:#000;border-radius:18px}
+.s5 .phone .screen{background:#140c2b;border-radius:8px}
+.s5 .ph-head{font-family:'Press Start 2P';font-size:15px;color:#ffe14d;line-height:1.5}
+.s5 .card{background:#2b1d5c;padding:10px 12px;box-shadow:0 -3px 0 #000,0 3px 0 #000,-3px 0 0 #000,3px 0 0 #000}
+.s5 .go{background:#ff2e88}
+.s5 .go b{font-family:'Press Start 2P';font-size:11px;display:block;line-height:1.5}
+.s5 .tick{background:#000;color:#5ef0ff}
+.s5 .tick.done{background:#ffe14d;color:#000}
+.s5 .ring .track{stroke:#000;stroke-width:12}.s5 .ring .arc{stroke:#5ef0ff;stroke-linecap:butt;transition:stroke-dashoffset 1.6s steps(12)}
+.s5 .ring .val{font-family:'Press Start 2P';font-size:10px}
+.s5 .bar2{background:#000;height:14px;border-radius:0}.s5 .bar2 i{border-radius:0;background:repeating-linear-gradient(90deg,#7dff6b 0 8px,#4fd63d 8px 10px);transition:width 1.4s steps(10) .2s}
+.s5 .stat{font-family:'Press Start 2P';font-size:14px;color:#ffe14d}
+.s5 .xp{font-family:'Press Start 2P';font-size:9px;color:#7dff6b}
+.s5 .refs a{border-radius:0}
+
+
+/* fixes + bottom nav */
+.s4 .hero,.s4 .form{color:#e9ecff}
+.s3 .form{color:#3b2b5a}
+.s1 .form,.s2 .form{color:inherit}
+.pnav{margin-top:auto;display:flex;justify-content:space-around;padding:10px 4px 2px;font-size:10px;font-weight:700}
+.pnav span{display:flex;flex-direction:column;align-items:center;gap:4px;opacity:.55}
+.pnav span::before{content:"";width:18px;height:18px;border-radius:6px;background:currentColor;opacity:.35}
+.pnav span.on{opacity:1}
+.pnav span.on::before{opacity:1}
+.s1 .pnav{border-top:1px solid #222}.s1 .pnav span.on{color:#d4ff00}.s1 .pnav span::before{border-radius:2px;transform:skew(-8deg)}
+.s2 .pnav{background:#fff;border:3px solid #111;border-radius:12px;box-shadow:3px 3px 0 #111;padding:8px 4px}.s2 .pnav span.on::before{background:#ff6b9d;border:2px solid #111}
+.s3 .pnav{background:#fff;border-radius:22px;padding:8px 4px;box-shadow:0 6px 16px rgba(120,80,170,.15)}.s3 .pnav span.on{color:#ff6fae}.s3 .pnav span::before{border-radius:50%}
+.s4 .pnav{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.1);border-radius:20px;padding:8px 4px}.s4 .pnav span.on{color:#8ab4ff}.s4 .pnav span.on::before{box-shadow:0 0 12px #8ab4ff}
+.s5 .pnav{font-family:'Press Start 2P';font-size:6px;background:#000;padding:8px 2px}.s5 .pnav span.on{color:#ffe14d}.s5 .pnav span::before{border-radius:0}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <linearGradient id="candy" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8fd3ff"/><stop offset="1" stop-color="#ff7eb6"/></linearGradient>
+    <linearGradient id="aur" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8ab4ff"/><stop offset="1" stop-color="#5ef0d8"/></linearGradient>
+  </defs>
+</svg>
+
+<nav class="top">
+  <h1>LifeOS: pick a look</h1>
+  <a href="#s1">1 · Beast Mode</a>
+  <a href="#s2">2 · Pop Brutal</a>
+  <a href="#s3">3 · Squishy</a>
+  <a href="#s4">4 · Midnight Glass</a>
+  <a href="#s5">5 · Level Up</a>
+</nav>
+
+<p class="intro">Same app, five looks. Each one shows the <b>website login</b> (left) and the <b>phone Gym screen</b> (right) with the same content, so you're only comparing style. Everything moves. <b>Tap the tick buttons</b>, they celebrate. Reference apps that do this style well are linked under each one. Tell me the number you like (or mix them: "1 but with 3's mascot").</p>
+
+<!-- ======================= 1 ======================= -->
+<section class="style s1" id="s1">
+  <div class="marquee">NO ZERO DAYS · SHOW UP · ONE MORE REP · NO ZERO DAYS · SHOW UP · ONE MORE REP ·&nbsp;</div>
+  <div class="label"><span class="num">01</span><h2>Beast <em>Mode</em></h2></div>
+  <p class="pitch">Black and acid lime. Huge condensed type, slanted buttons, moving stripes. Feels like a sports brand ad. Loud, fast, a bit aggressive.</p>
+  <div class="stage">
+    <div class="laptop"><div class="bar"><i></i><i></i><i></i></div><div class="screen">
+      <div class="hero">
+        <div class="big">No zero<br>days.</div>
+        <p>Your gym, your food, your steps. One place. Now go.</p>
+        <div class="stripes"></div>
+      </div>
+      <div class="form">
+        <h3>Get in</h3>
+        <div class="field">Email or ID</div>
+        <div class="field">Password</div>
+        <button class="btn">Let's go →</button>
+        <button class="btn ghost">G &nbsp;Continue with Google</button>
+      </div>
+    </div></div>
+    <div class="phone"><div class="notch"></div><div class="screen">
+      <div class="ph-head">Day <span data-count="214">0</span></div>
+      <div class="card go row"><div style="flex:1"><span class="tiny">TODAY</span><b>You said you would.</b></div><button class="tick" aria-label="Mark gym done"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M5 12l5 5 9-10"/></svg></button></div>
+      <div class="card row">
+        <div class="ring" style="--p:.78"><svg width="92" height="92"><circle class="track" cx="46" cy="46" r="40" stroke-width="10"/><circle class="arc" cx="46" cy="46" r="40" stroke-width="10"/></svg><div class="val"><span data-count="6240">0</span><small>STEPS</small></div></div>
+        <div><div class="stat orange"><span data-count="3">0</span> WK</div><div class="tiny">streak. Don't break it.</div></div>
+      </div>
+      <div class="card"><div class="row" style="justify-content:space-between"><b>FOOD</b><span class="tiny"><span data-count="1420">0</span> / 2,300 kcal</span></div><div class="bar2" style="margin-top:8px;--w:62%"><i></i></div><div class="tiny" style="margin-top:8px">Protein 62 / 114 g</div><div class="bar2" style="margin-top:6px;--w:54%"><i></i></div></div>
+      <div class="card row" style="justify-content:space-between"><div><b>PUSH DAY</b><div class="tiny">5 exercises · 42 min</div></div><span class="stat">▶</span></div>
+    </div></div>
+  </div>
+  <div class="refs"><span>Looks like:</span><a href="https://www.nike.com/ntc-app" target="_blank">Nike Training Club</a><a href="https://www.whoop.com" target="_blank">WHOOP</a><a href="https://www.gymshark.com" target="_blank">Gymshark</a><a href="https://dribbble.com/tags/fitness_app" target="_blank">Dribbble: fitness apps</a></div>
+  <p class="pick">Pick this: say "1"</p>
+</section>
+
+<!-- ======================= 2 ======================= -->
+<section class="style s2" id="s2">
+  <div class="label"><span class="num">02</span><h2>Pop <em>Brutal</em></h2></div>
+  <p class="pitch">Cream paper, thick black outlines, hard shadows, sticker colours. Buttons physically press down when you click. Cheeky and loud, but in a fun way. Very "made by a person".</p>
+  <div class="stage">
+    <div class="laptop"><div class="bar"><i></i><i></i><i></i></div><div class="screen">
+      <div class="hero">
+        <div class="big">Your whole<br>life, minus<br>the mess.</div>
+        <p>Gym, food, money, notes. All in one weird little app.</p>
+        <span class="sticker" style="right:12%;top:14%">+1 rep!</span>
+        <span class="sticker b" style="right:20%;bottom:14%">₹ saved</span>
+      </div>
+      <div class="form">
+        <h3>Hey, you're back.</h3>
+        <div class="field">Email or ID</div>
+        <div class="field">Password</div>
+        <button class="btn">Sign in →</button>
+        <button class="btn ghost">G &nbsp;Google</button>
+      </div>
+    </div></div>
+    <div class="phone"><div class="notch"></div><div class="screen">
+      <div class="ph-head">Gym.</div>
+      <div class="card go row"><div style="flex:1"><span class="tiny">TODAY'S DEAL</span><b>Show up. That's it.</b></div><button class="tick" aria-label="Mark gym done"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5"><path d="M5 12l5 5 9-10"/></svg></button></div>
+      <div class="card row">
+        <div class="ring" style="--p:.78"><svg width="92" height="92"><circle class="track" cx="46" cy="46" r="40"/><circle class="arc" cx="46" cy="46" r="40" stroke-width="8"/></svg><div class="val"><span data-count="6240">0</span><small>steps</small></div></div>
+        <div><div class="stat"><span data-count="3">0</span> weeks</div><div class="tiny">in a row. Nice.</div></div>
+      </div>
+      <div class="card"><div class="row" style="justify-content:space-between"><b>Food</b><span class="tiny"><span data-count="1420">0</span> / 2,300 kcal</span></div><div class="bar2" style="margin-top:8px;--w:62%"><i></i></div><div class="tiny" style="margin-top:8px">Protein 62 / 114 g</div><div class="bar2" style="margin-top:6px;--w:54%"><i style="background:#ff6b9d"></i></div></div>
+      <div class="card row" style="justify-content:space-between;background:#ffd23f"><div><b>Push day</b><div class="tiny">5 exercises</div></div><b>GO →</b></div>
+    </div></div>
+  </div>
+  <div class="refs"><span>Looks like:</span><a href="https://gumroad.com" target="_blank">Gumroad</a><a href="https://www.figma.com/community" target="_blank">Figma Community</a><a href="https://dribbble.com/tags/neubrutalism" target="_blank">Dribbble: neubrutalism</a></div>
+  <p class="pick">Pick this: say "2"</p>
+</section>
+
+<!-- ======================= 3 ======================= -->
+<section class="style s3" id="s3">
+  <div class="blob" style="width:260px;height:260px;background:#ffc8e4;left:-60px;top:20%"></div>
+  <div class="blob" style="width:200px;height:200px;background:#c8e6ff;right:5%;top:8%;animation-delay:-3s"></div>
+  <div class="blob" style="width:160px;height:160px;background:#d4ffd8;right:30%;bottom:6%;animation-delay:-5s"></div>
+  <div class="label"><span class="num">03</span><h2>Squishy <em>Candy</em></h2></div>
+  <p class="pitch">Soft, puffy, toy-like. Pastel candy colours, chunky 3D buttons, a little bouncy buddy who cheers you on. Everything squishes and boings. Friendly, never shouty.</p>
+  <div class="stage">
+    <div class="laptop clay"><div class="bar"><i></i><i></i><i></i></div><div class="screen">
+      <div class="hero">
+        <div class="mascot"><i></i></div>
+        <div class="big">Hi again!<br>Missed you.</div>
+        <p>Let's do a little today. Even 10 minutes counts.</p>
+      </div>
+      <div class="form">
+        <h3>Welcome back</h3>
+        <div class="field">Email or ID</div>
+        <div class="field">Password</div>
+        <button class="btn">Let me in</button>
+        <button class="btn ghost">G &nbsp;Continue with Google</button>
+      </div>
+    </div></div>
+    <div class="phone clay"><div class="notch"></div><div class="screen">
+      <div class="ph-head">Gym time!</div>
+      <div class="card go row clay"><div style="flex:1"><span class="tiny">TODAY</span><b>You said you would!</b></div><button class="tick" aria-label="Mark gym done"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"><path d="M5 12l5 5 9-10"/></svg></button></div>
+      <div class="card row clay">
+        <div class="ring" style="--p:.78"><svg width="92" height="92"><circle class="track" cx="46" cy="46" r="40" stroke-width="12"/><circle class="arc" cx="46" cy="46" r="40" stroke-width="12"/></svg><div class="val"><span data-count="6240">0</span><small>steps</small></div></div>
+        <div><div class="stat"><span data-count="3">0</span> weeks</div><div class="tiny">streak, keep going!</div></div>
+      </div>
+      <div class="card clay"><div class="row" style="justify-content:space-between"><b>Food</b><span class="tiny"><span data-count="1420">0</span> / 2,300 kcal</span></div><div class="bar2" style="margin-top:8px;--w:62%"><i></i></div><div class="tiny" style="margin-top:8px">Protein 62 / 114 g</div><div class="bar2" style="margin-top:6px;--w:54%"><i style="background:linear-gradient(90deg,#ffb3d6,#ff7eb6)"></i></div></div>
+      <div class="card row clay" style="justify-content:space-between"><div><b>Push day</b><div class="tiny">5 exercises</div></div><span class="stat">▶</span></div>
+    </div></div>
+  </div>
+  <div class="refs"><span>Looks like:</span><a href="https://www.duolingo.com" target="_blank">Duolingo</a><a href="https://finchcare.com" target="_blank">Finch</a><a href="https://dribbble.com/tags/claymorphism" target="_blank">Dribbble: claymorphism</a></div>
+  <p class="pick">Pick this: say "3"</p>
+</section>
+
+<!-- ======================= 4 ======================= -->
+<section class="style s4" id="s4">
+  <div class="aurora"></div>
+  <div class="label"><span class="num">04</span><h2>Midnight <em>Glass</em></h2></div>
+  <p class="pitch">Deep night background with slow, drifting northern-lights colour behind frosted glass. Glowing rings, a shimmer across buttons. Calm and expensive, like a premium health brand.</p>
+  <div class="stage">
+    <div class="laptop glass"><div class="bar"><i></i><i></i><i></i></div><div class="screen">
+      <div class="hero">
+        <div class="orb"></div>
+        <div class="big">Your days,<br><b>beautifully kept.</b></div>
+        <p>Training, food, money and notes, quietly in one place.</p>
+      </div>
+      <div class="form glass" style="border:0;border-left:1px solid rgba(255,255,255,.1)">
+        <h3>Welcome back</h3>
+        <div class="field">Email or ID</div>
+        <div class="field">Password</div>
+        <button class="btn">Sign in</button>
+        <button class="btn ghost">G &nbsp;Continue with Google</button>
+      </div>
+    </div></div>
+    <div class="phone"><div class="notch"></div><div class="screen">
+      <div class="ph-head">Good evening</div>
+      <div class="card go row glass"><div style="flex:1"><span class="tiny">TODAY</span><b>You said you would.</b></div><button class="tick" aria-label="Mark gym done"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M5 12l5 5 9-10"/></svg></button></div>
+      <div class="card row glass">
+        <div class="ring" style="--p:.78"><svg width="92" height="92"><circle class="track" cx="46" cy="46" r="40" stroke-width="7"/><circle class="arc" cx="46" cy="46" r="40" stroke-width="7"/></svg><div class="val"><span data-count="6240">0</span><small>steps</small></div></div>
+        <div><div class="stat"><span data-count="3">0</span> weeks</div><div class="tiny">steady streak</div></div>
+      </div>
+      <div class="card glass"><div class="row" style="justify-content:space-between"><b style="font-weight:600">Food</b><span class="tiny"><span data-count="1420">0</span> / 2,300 kcal</span></div><div class="bar2" style="margin-top:10px;--w:62%"><i></i></div><div class="tiny" style="margin-top:10px">Protein 62 / 114 g</div><div class="bar2" style="margin-top:6px;--w:54%"><i style="background:linear-gradient(90deg,#c38bff,#ff8bd0)"></i></div></div>
+      <div class="card row glass" style="justify-content:space-between"><div><b style="font-weight:600">Push day</b><div class="tiny">5 exercises · 42 min</div></div><span>→</span></div>
+    </div></div>
+  </div>
+  <div class="refs"><span>Looks like:</span><a href="https://ouraring.com" target="_blank">Oura</a><a href="https://www.apple.com/apple-fitness-plus/" target="_blank">Apple Fitness+</a><a href="https://linear.app" target="_blank">Linear</a><a href="https://dribbble.com/tags/glassmorphism" target="_blank">Dribbble: glassmorphism</a></div>
+  <p class="pick">Pick this: say "4"</p>
+</section>
+
+<!-- ======================= 5 ======================= -->
+<section class="style s5" id="s5">
+  <div class="stars"></div><div class="crt"></div>
+  <div class="label"><span class="num">05</span><h2>Level <em>Up</em></h2></div>
+  <p class="pitch">Your life as a retro video game. Pixel font, XP bars, "+50 XP" pop-ups, level-ups when you finish a workout. Every gym day is a quest. Nerdy and very fun.</p>
+  <div class="stage">
+    <div class="laptop"><div class="bar"><i></i><i></i><i></i></div><div class="screen">
+      <div class="hero">
+        <svg class="sprite" viewBox="0 0 16 16" shape-rendering="crispEdges"><rect x="5" y="1" width="6" height="5" fill="#ffd9a8"/><rect x="5" y="1" width="6" height="2" fill="#5a3a1a"/><rect x="6" y="4" width="1" height="1" fill="#000"/><rect x="9" y="4" width="1" height="1" fill="#000"/><rect x="4" y="6" width="8" height="5" fill="#ff2e88"/><rect x="1" y="7" width="3" height="2" fill="#ffd9a8"/><rect x="12" y="7" width="3" height="2" fill="#ffd9a8"/><rect x="0" y="6" width="2" height="4" fill="#555"/><rect x="14" y="6" width="2" height="4" fill="#555"/><rect x="5" y="11" width="2" height="4" fill="#2e6bff"/><rect x="9" y="11" width="2" height="4" fill="#2e6bff"/></svg>
+        <div class="px">PLAYER 1<br>READY?</div>
+        <p>Daily quests: lift, eat, walk. Earn XP. Level up your life.</p>
+      </div>
+      <div class="form">
+        <h3>&gt; LOG IN</h3>
+        <div class="field">EMAIL</div>
+        <div class="field">PASSWORD</div>
+        <button class="btn">PRESS START</button>
+        <button class="btn ghost">GOOGLE</button>
+      </div>
+    </div></div>
+    <div class="phone"><div class="notch"></div><div class="screen">
+      <div class="ph-head">LVL <span data-count="12">0</span> LIFTER</div>
+      <div><div class="xp">XP 640 / 1000</div><div class="bar2" style="margin-top:4px;--w:64%"><i></i></div></div>
+      <div class="card go row"><div style="flex:1"><span>TODAY'S QUEST</span><b>SHOW UP AT THE GYM</b></div><button class="tick" aria-label="Mark gym done"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="square"><path d="M5 12l5 5 9-10"/></svg></button></div>
+      <div class="card row">
+        <div class="ring" style="--p:.78"><svg width="92" height="92"><circle class="track" cx="46" cy="46" r="40"/><circle class="arc" cx="46" cy="46" r="40" stroke-width="10"/></svg><div class="val"><span data-count="6240">0</span><small style="font-family:VT323;font-size:14px">STEPS</small></div></div>
+        <div><div class="stat">×<span data-count="3">0</span></div><div>WEEK COMBO</div></div>
+      </div>
+      <div class="card"><div class="row" style="justify-content:space-between"><span>FOOD HP</span><span><span data-count="1420">0</span>/2300</span></div><div class="bar2" style="margin-top:4px;--w:62%"><i></i></div></div>
+      <div class="card row" style="justify-content:space-between"><span>▶ PUSH DAY</span><span class="xp">+120 XP</span></div>
+    </div></div>
+  </div>
+  <div class="refs"><span>Looks like:</span><a href="https://habitica.com" target="_blank">Habitica</a><a href="https://dribbble.com/tags/pixel_art_ui" target="_blank">Dribbble: pixel UI</a><a href="https://www.zombiesrungame.com" target="_blank">Zombies, Run!</a></div>
+  <p class="pick">Pick this: say "5"</p>
+</section>
+
+<canvas class="fx"></canvas>
+<script>
+
+document.querySelectorAll('.phone .screen').forEach((sc) => {
+  const n = document.createElement('div'); n.className = 'pnav';
+  n.innerHTML = ['Today','Money','Notes','Gym','More'].map((l) => `<span class="${l==='Gym'?'on':''}">${l}</span>`).join('');
+  sc.appendChild(n);
+});
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// count-up + rings/bars when a style scrolls into view
+const fmt = (n) => n.toLocaleString('en-IN');
+function countUp(el){
+  const end = +el.dataset.count, t0 = performance.now(), d = reduce ? 0 : 1400;
+  const step = (t) => { const k = d ? Math.min(1,(t-t0)/d) : 1; el.textContent = fmt(Math.round(end*(1-Math.pow(1-k,3)))); if (k<1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+const io = new IntersectionObserver((es) => es.forEach((e) => {
+  if (!e.isIntersecting || e.target.classList.contains('in')) return;
+  e.target.classList.add('in');
+  e.target.querySelectorAll('[data-count]').forEach(countUp);
+}), { threshold: .35 });
+document.querySelectorAll('section.style').forEach((s) => io.observe(s));
+
+// celebrations
+const cv = document.querySelector('canvas.fx'), cx = cv.getContext('2d');
+let parts = [];
+const size = () => { cv.width = innerWidth * devicePixelRatio; cv.height = innerHeight * devicePixelRatio; };
+size(); addEventListener('resize', size);
+const palettes = { s1:['#d4ff00','#ff3d00','#fff'], s2:['#ffd23f','#ff6b9d','#4d8bff','#7ae582','#111'], s3:['#ff9ccc','#b8a4ff','#8fd3ff','#ffd447','#7be3a8'], s4:['#8ab4ff','#c38bff','#5ef0d8','#fff'], s5:['#ffe14d','#ff2e88','#5ef0ff','#7dff6b'] };
+function burst(x, y, style){
+  const cols = palettes[style], pixel = style === 's5', n = style === 's4' ? 50 : 90;
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, v = (style === 's4' ? 2 : 4) + Math.random() * 7;
+    parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 4, life: 1, c: cols[i % cols.length], s: pixel ? 6 : 4 + Math.random() * 6, r: Math.random() * 6, round: style === 's3' || style === 's4', pixel });
+  }
+  if (!parts.raf) loop();
+}
+function loop(){
+  parts.raf = requestAnimationFrame(loop);
+  const d = devicePixelRatio; cx.clearRect(0, 0, cv.width, cv.height);
+  parts = Object.assign(parts.filter((p) => p.life > 0), { raf: parts.raf });
+  for (const p of parts) {
+    p.vy += .25; p.vx *= .985; p.x += p.vx; p.y += p.vy; p.life -= .012; p.r += .1;
+    cx.globalAlpha = Math.max(0, p.life); cx.fillStyle = p.c;
+    cx.save(); cx.translate(p.x * d, p.y * d);
+    if (!p.pixel) cx.rotate(p.r);
+    if (p.round) { cx.beginPath(); cx.arc(0, 0, p.s * d / 2, 0, 7); cx.fill(); }
+    else cx.fillRect(-p.s * d / 2, -p.s * d / 2, p.s * d, p.s * d * (p.pixel ? 1 : .5));
+    cx.restore();
+  }
+  if (!parts.length) { cancelAnimationFrame(parts.raf); parts.raf = 0; cx.clearRect(0, 0, cv.width, cv.height); }
+}
+function floatText(el, text, style){
+  const r = el.getBoundingClientRect(), t = document.createElement('div');
+  t.textContent = text;
+  Object.assign(t.style, { position:'fixed', left: r.left + r.width/2 + 'px', top: r.top + 'px', transform:'translate(-50%,0)', zIndex: 101, pointerEvents:'none', fontWeight: 900,
+    fontFamily: style === 's5' ? "'Press Start 2P'" : style === 's1' ? 'Anton' : style === 's3' ? 'Fredoka' : 'inherit',
+    fontSize: style === 's5' ? '12px' : '20px', color: palettes[style][0], textShadow: style === 's2' ? '2px 2px 0 #111' : '0 2px 10px rgba(0,0,0,.4)', transition: 'all 1s cubic-bezier(.2,.9,.2,1)' });
+  document.body.appendChild(t);
+  requestAnimationFrame(() => { t.style.top = r.top - 70 + 'px'; t.style.opacity = 0; });
+  setTimeout(() => t.remove(), 1100);
+}
+const cheers = { s1:'BEAST.', s2:'Nailed it!', s3:'Yay! 🎉', s4:'Done', s5:'+50 XP' };
+document.querySelectorAll('.tick').forEach((b) => b.addEventListener('click', () => {
+  const style = b.closest('section').classList[1];
+  b.classList.toggle('done');
+  if (!b.classList.contains('done')) return;
+  const r = b.getBoundingClientRect();
+  if (!reduce) burst(r.left + r.width/2, r.top + r.height/2, style);
+  floatText(b, cheers[style], style);
+}));
+document.querySelectorAll('.btn').forEach((b) => b.addEventListener('click', (e) => {
+  const style = b.closest('section').classList[1];
+  if (!reduce) burst(e.clientX, e.clientY, style);
+}));
+</script>
+</body>
+</html>

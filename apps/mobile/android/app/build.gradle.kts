@@ -39,7 +39,7 @@ android {
         applicationId = "com.lifeos.lifeos_mobile"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = 24
+        minSdk = 26 // Health Connect (health package) needs 26.
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName

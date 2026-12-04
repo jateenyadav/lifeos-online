@@ -3,7 +3,8 @@ import 'routines_space.dart';
 import 'workouts_space.dart';
 import 'workspace_controller.dart';
 
-/// "Habits" = daily routines + workouts, one tap apart.
+/// "Habits" = daily routines + the old workout journal (the new Gym space
+/// has its own tab in the bottom bar).
 class HabitsSpace extends StatelessWidget {
   const HabitsSpace({
     super.key,
@@ -28,8 +29,8 @@ class HabitsSpace extends StatelessWidget {
           ),
           ButtonSegment(
             value: 1,
-            icon: Icon(Icons.fitness_center_outlined),
-            label: Text('Workouts', key: Key('habits_workouts')),
+            icon: Icon(Icons.history_edu_outlined),
+            label: Text('Old workout journal', key: Key('habits_workouts')),
           ),
         ],
         selected: {tab},

@@ -5,9 +5,12 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 class ApiException implements Exception {
-  const ApiException(this.message, {this.status = 0});
+  const ApiException(this.message, {this.status = 0, this.body});
   final String message;
   final int status;
+
+  /// The error body from the server (e.g. Gym sync's `{error, index}`).
+  final Map<String, dynamic>? body;
 }
 
 class Account {
@@ -92,6 +95,22 @@ class AuthApi {
     timeout: const Duration(seconds: 30),
   );
 
+  /// Gym sync (docs/GYM.md §4). Health records are accepted only with the
+  /// `X-LifeOS-Client: mobile` header.
+  Future<Map<String, dynamic>> gym(
+    String path,
+    String token, {
+    String method = 'GET',
+    Map<String, dynamic>? body,
+  }) => _request(
+    '/gym$path',
+    method: method,
+    body: body,
+    token: token,
+    timeout: const Duration(seconds: 40),
+    headers: const {'X-LifeOS-Client': 'mobile'},
+  );
+
   /// Raw bytes (receipt and old-khata photos).
   Future<Uint8List> moneyBytes(String path, String token) async {
     try {
@@ -126,6 +145,7 @@ class AuthApi {
     Map<String, dynamic>? body,
     String? token,
     Duration timeout = const Duration(seconds: 15),
+    Map<String, String> headers = const {},
   }) async {
     try {
       final request = http.Request(method, Uri.parse('$baseUrl$path'));
@@ -133,6 +153,7 @@ class AuthApi {
         'Content-Type': 'application/json',
         'X-Client-Type': 'mobile',
         if (token != null) 'Authorization': 'Bearer $token',
+        ...headers,
       });
       if (body != null) request.body = jsonEncode(body);
       final response = await _client
@@ -158,6 +179,7 @@ class AuthApi {
               data['error'] as String? ??
               'The server could not complete your request.',
           status: response.statusCode,
+          body: data,
         );
       }
       return data;

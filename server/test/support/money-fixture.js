@@ -2,6 +2,7 @@ import request from 'supertest';
 import { createApp } from '../../src/app.js';
 import { hashToken } from '../../src/auth.js';
 import { createMemoryMoneyStore } from '../../src/money/memory-store.js';
+import { createMemoryGymStore } from '../../src/gym/memory-store.js';
 
 /** Old spending-space rows for the migration (only `list` is needed). */
 export function fakeWorkspaces(rows = {}) {
@@ -18,9 +19,10 @@ export const today = () => new Date().toISOString().slice(0, 10);
 export const daysAgo = (days) =>
   new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
 
-/** An app with two signed-in users and an in-memory Money store. */
+/** An app with two signed-in users and in-memory Money and Gym stores. */
 export function moneyFixture({ workspaces = fakeWorkspaces() } = {}) {
   const money = createMemoryMoneyStore();
+  const gym = createMemoryGymStore();
   const tokens = ['a'.repeat(43), 'b'.repeat(43)];
   const owners = [
     { _id: 'owner-1', name: 'First', email: 'first@example.com' },
@@ -49,6 +51,7 @@ export function moneyFixture({ workspaces = fakeWorkspaces() } = {}) {
     verifyGoogle: async () => {},
     workspaces,
     money,
+    gym,
   });
   const as = (index) => (method, path, body) => {
     const agent = request(app);
@@ -57,5 +60,5 @@ export function moneyFixture({ workspaces = fakeWorkspaces() } = {}) {
       .set('Authorization', `Bearer ${tokens[index]}`);
     return body === undefined ? call : call.send(body);
   };
-  return { app, money, me: as(0), other: as(1), tokens };
+  return { app, money, gym, me: as(0), other: as(1), tokens };
 }

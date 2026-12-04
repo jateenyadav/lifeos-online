@@ -378,7 +378,7 @@ class _EntryEditorState extends State<EntryEditor> {
                   if (widget.collection == 'budgets') ...[
                     Text(
                       'Budget for ${_text['month']!.text}',
-                      style: const TextStyle(fontSize: 18),
+                      style: TextStyle(fontSize: context.lc.fs(18)),
                     ),
                     const SizedBox(height: 18),
                     _field(

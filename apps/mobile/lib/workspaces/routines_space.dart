@@ -111,7 +111,7 @@ class _RoutinesSpaceState extends State<RoutinesSpace> {
                             '${entry['category']} · ${entry['time']}',
                             style: TextStyle(
                               color: context.lc.muted,
-                              fontSize: 11,
+                              fontSize: context.lc.fs(11),
                             ),
                           ),
                         ],
@@ -150,7 +150,7 @@ class _RoutinesSpaceState extends State<RoutinesSpace> {
                             color: dueOn(entry, day)
                                 ? context.lc.text
                                 : context.lc.muted.withValues(alpha: .5),
-                            fontSize: 10,
+                            fontSize: context.lc.fs(10),
                           ),
                         ),
                       ),
@@ -159,7 +159,10 @@ class _RoutinesSpaceState extends State<RoutinesSpace> {
                 const SizedBox(height: 12),
                 Text(
                   '${routineStreak(entry)} day streak · scheduled days only',
-                  style: TextStyle(color: context.lc.muted, fontSize: 11),
+                  style: TextStyle(
+                    color: context.lc.muted,
+                    fontSize: context.lc.fs(11),
+                  ),
                 ),
               ],
             ),
@@ -189,7 +192,10 @@ class _RoutinesSpaceState extends State<RoutinesSpace> {
                       const SizedBox(height: 7),
                       Text(
                         '${(entry['days'] as List).map((day) => dayNames[day]).join(', ')} · ${entry['time']}',
-                        style: TextStyle(color: context.lc.muted, fontSize: 11),
+                        style: TextStyle(
+                          color: context.lc.muted,
+                          fontSize: context.lc.fs(11),
+                        ),
                       ),
                     ],
                   ),
@@ -207,7 +213,11 @@ class _RoutinesSpaceState extends State<RoutinesSpace> {
           ),
         Text(
           'Medicine tracking records your existing routine. It does not recommend medicines or doses.',
-          style: TextStyle(color: context.lc.muted, fontSize: 11, height: 1.8),
+          style: TextStyle(
+            color: context.lc.muted,
+            fontSize: context.lc.fs(11),
+            height: 1.8,
+          ),
         ),
       ],
     );

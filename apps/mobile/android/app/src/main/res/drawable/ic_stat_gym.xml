@@ -1,0 +1,6 @@
+<!-- Dumbbell, monochrome (Gym reminder notifications). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M2,10h2V8h3v8H4v-2H2z M22,10h-2V8h-3v8h3v-2h2z M8,6h2v12H8z M14,6h2v12h-2z M10,11h4v2h-4z"/>
+</vector>

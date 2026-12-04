@@ -14,8 +14,25 @@ import { Stat } from './shared.jsx';
 import { apiRequest } from '../api.js';
 import CountUp from '../ui/CountUp.jsx';
 import Lumi, { pickMood } from '../ui/Lumi.jsx';
-import { usePrefs } from '../ui/prefs.js';
+import { useLook, usePrefs } from '../ui/prefs.js';
+import { emptyCopy } from '../ui/looks.js';
 import { inr, monthKey } from '../money/format.js';
+import GymCard from '../gym/GymCard.jsx';
+import { RankHeader, rankOf } from '../gym/Rank.jsx';
+import { useGymStore } from '../gym/sync.js';
+import { profileOf } from '../gym/data.js';
+
+/** Beast Mode "DAY N" / Level Up "LVL N TITLE" for the Today header (docs/design/LOOKS.md §4). */
+function TodayRank({ look, user, onSessionExpired }) {
+  const { store } = useGymStore(user, onSessionExpired);
+  return (
+    <RankHeader
+      look={look}
+      rank={rankOf(store, profileOf(store), user)}
+      label={`Today, ${user.name.split(' ')[0]}`}
+    />
+  );
+}
 
 const tips = {
   happy: 'One small thing done is a good day. Pick the easiest one first.',
@@ -53,6 +70,10 @@ export default function Today({
   onSessionExpired,
 }) {
   const [prefs] = usePrefs();
+  const look = useLook();
+  const loud = look !== 'classic';
+  const first = user.name.split(' ')[0];
+  const empty = (title, detail) => emptyCopy(look, title, detail);
   const moneyState = useMonthMoney(onSessionExpired);
   const money = moneyState.data;
   const today = dateKey();
@@ -136,11 +157,25 @@ export default function Today({
               month: 'long',
             })}
           </span>
-          <h1>
-            Hello, {user.name.split(' ')[0]}
-            <span>.</span>
-          </h1>
-          <p>No need to do it all. Start with one small thing.</p>
+          {loud ? (
+            <TodayRank
+              look={look}
+              user={user}
+              onSessionExpired={onSessionExpired}
+            />
+          ) : (
+            <h1>
+              Hello, {first}
+              <span>.</span>
+            </h1>
+          )}
+          <p>
+            {look === 'beast'
+              ? `Hey ${first}. Pick one thing and do it now.`
+              : look === 'arcade'
+                ? `PLAYER: ${first.toUpperCase()}. Pick a quest, any quest.`
+                : 'No need to do it all. Start with one small thing.'}
+          </p>
           <div className="hero-pill">
             <span className="status-dot" />
             {routines.length && done === routines.length
@@ -255,6 +290,7 @@ export default function Today({
             </div>
           )}
         </Stat>
+        <GymCard user={user} onSessionExpired={onSessionExpired} />
       </div>
       <div className="section-label">
         <h2>A little space for everything</h2>
@@ -314,7 +350,7 @@ export default function Today({
           ) : (
             <div className="mini-empty">
               <Heart size={24} />
-              <h3>A routine you can return to.</h3>
+              <h3>{empty('A routine you can return to.').title}</h3>
               <p>Add medicine, skin care, or any everyday habit.</p>
               <a href="#routines/new">
                 Add your first routine <ArrowUpRight size={14} />
@@ -355,7 +391,7 @@ export default function Today({
           ) : (
             <div className="mini-empty">
               <NotebookPen size={24} />
-              <h3>A little less to carry.</h3>
+              <h3>{empty('A little less to carry.').title}</h3>
               <p>No reminders are due. Capture an idea while it is fresh.</p>
               <a href="#notes/new">
                 Write something down <ArrowUpRight size={14} />

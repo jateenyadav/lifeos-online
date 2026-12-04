@@ -38,7 +38,9 @@ beforeEach(() => {
                   expenses: [],
                   budgets: [],
                 })
-              : jsonResponse({ message: 'Please sign in.' }, 401),
+              : path === '/api/gym/sync'
+                ? jsonResponse({ cursor: 0, more: false, changes: [] })
+                : jsonResponse({ message: 'Please sign in.' }, 401),
       ),
     ),
   );
@@ -149,7 +151,7 @@ test('logs in using the shared API and signs out', async () => {
     within(screen.getByRole('navigation', { name: 'Workspaces' })).getAllByRole(
       'link',
     ),
-  ).toHaveLength(5);
+  ).toHaveLength(6);
   expect(fetch).toHaveBeenCalledWith(
     '/api/auth/login',
     expect.objectContaining({
@@ -314,7 +316,7 @@ test('sends the Google identity token to the backend and signs out', async () =>
     within(screen.getByRole('navigation', { name: 'Workspaces' })).getAllByRole(
       'link',
     ),
-  ).toHaveLength(5);
+  ).toHaveLength(6);
   expect(fetch).toHaveBeenCalledWith(
     '/api/auth/google',
     expect.objectContaining({
@@ -399,7 +401,7 @@ test('registers with email and signs into the new account immediately', async ()
     within(screen.getByRole('navigation', { name: 'Workspaces' })).getAllByRole(
       'link',
     ),
-  ).toHaveLength(5);
+  ).toHaveLength(6);
   expect(fetch).toHaveBeenCalledWith(
     '/api/auth/register',
     expect.objectContaining({
@@ -487,4 +489,34 @@ test('duplicate email errors remain visible and switching to login clears passwo
     'learner@example.com',
   );
   expect(screen.getByLabelText('Password', { exact: true })).toHaveValue('');
+});
+
+test('sign-in works while the saved-session check is still waiting', async () => {
+  const interactions = userEvent.setup();
+  const defaultFetch = fetch.getMockImplementation();
+  // The session check hangs (sleeping server); everything else answers.
+  fetch.mockImplementation((path, options) =>
+    path === '/api/auth/me'
+      ? new Promise((resolve, reject) =>
+          options?.signal?.addEventListener('abort', () =>
+            reject(new DOMException('Aborted', 'AbortError')),
+          ),
+        )
+      : path === '/api/auth/login'
+        ? Promise.resolve(jsonResponse({ user }))
+        : defaultFetch(path, options),
+  );
+  render(<App />);
+  const signIn = screen.getByRole('button', { name: 'Sign in', exact: true });
+  expect(signIn).toBeEnabled();
+  expect(screen.getByLabelText('Your ID or email')).toBeEnabled();
+  await interactions.type(screen.getByLabelText('Your ID or email'), 'demo');
+  await interactions.type(
+    screen.getByLabelText('Password', { exact: true }),
+    'password',
+  );
+  await interactions.click(signIn);
+  expect(
+    await screen.findByRole('button', { name: 'Account menu' }),
+  ).toBeInTheDocument();
 });

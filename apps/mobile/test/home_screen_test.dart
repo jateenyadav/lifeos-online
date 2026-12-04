@@ -4,6 +4,8 @@ import 'package:lifeos_mobile/main.dart';
 import 'package:lifeos_mobile/screens/home_screen.dart' show navLabels;
 import 'package:lifeos_mobile/spendsense/core/money.dart' as ss;
 import 'spendsense/widget/helpers.dart' show settle, io;
+import 'package:lifeos_mobile/gym/gym_controller.dart';
+import 'package:lifeos_mobile/gym/health/gym_health.dart';
 import 'support/auth_fixture.dart';
 import 'support/workspace_fixture.dart';
 
@@ -58,14 +60,38 @@ void main() {
       1: 'SpendSense',
       2: 'Notes & reminders',
       3: 'Daily routines',
-      4: 'Appearance',
+      4: 'Quick session (10 min)',
+      5: 'Appearance',
     }.entries) {
       await openSpace(tester, entry.key);
       expect(find.text(entry.value), findsWidgets);
       expect(tester.takeException(), isNull);
     }
     await openWorkouts(tester);
-    expect(find.text('Workout tracker'), findsOneWidget);
+    expect(find.text('Old workout journal'), findsWidgets);
+  });
+
+  lifeTest('sharing a payment screenshot to LifeOS opens Money', (
+    tester,
+  ) async {
+    final native = FakeGymNative()..open = GymController.moneyShareOpen;
+    final previous = GymEnv.native;
+    GymEnv.native = () => native;
+    addTearDown(() => GymEnv.native = previous);
+    final controller = makeController(
+      store: MemoryTokenStore()..token = 'saved-session',
+      respond: (_) async => jsonResponse({'user': testAccount}),
+    );
+    addTearDown(controller.dispose);
+    await controller.restoreSession();
+    await tester.pumpWidget(withMoney(LifeOsApp(controller: controller)));
+    await settle(tester, rounds: 10);
+    // Money (SpendSense, whose reader takes the shared images) is open,
+    // without tapping the Money tab.
+    expect(find.byKey(const Key('today_hero')), findsNothing);
+    await skipMoneyWelcome(tester);
+    expect(find.text('SpendSense'), findsWidgets);
+    expect(tester.takeException(), isNull);
   });
 
   lifeTest('creates and edits a note through the shared authenticated API', (
@@ -231,7 +257,7 @@ void main() {
       await controller.restoreSession();
       await tester.pumpWidget(withMoney(LifeOsApp(controller: controller)));
       await tester.pumpAndSettle();
-      await openSpace(tester, 4);
+      await openSpace(tester, 5);
       await tester.ensureVisible(find.byKey(const Key('more_sign_out')));
       await tester.tap(find.byKey(const Key('more_sign_out')));
       await tester.pumpAndSettle();

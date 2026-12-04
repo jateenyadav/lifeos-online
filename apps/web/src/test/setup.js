@@ -2,6 +2,8 @@ import * as matchers from '@testing-library/jest-dom/matchers';
 import { afterEach, beforeEach, expect } from 'vitest';
 import { cleanup } from '@testing-library/react';
 import { resetPrefs } from '../ui/prefs.js';
+import { forgetGymStores } from '../gym/sync.js';
+import { resetLibrary } from '../gym/library.js';
 
 expect.extend(matchers);
 
@@ -33,7 +35,14 @@ Object.defineProperty(window, 'localStorage', {
 });
 
 // jsdom has no matchMedia. Report "reduce motion" so count-ups show final numbers at once.
+// The older tests describe the Classic look, so each test starts in Classic unless it
+// clears storage itself (test/looks.test.jsx covers Beast Mode and Level Up).
 beforeEach(() => {
+  window.localStorage.setItem(
+    'lifeos.prefs',
+    JSON.stringify({ look: 'classic' }),
+  );
+  resetPrefs();
   window.matchMedia = (query) => ({
     matches: query.includes('prefers-reduced-motion'),
     media: query,
@@ -43,6 +52,8 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  forgetGymStores();
+  resetLibrary();
   try {
     window.localStorage.clear();
   } catch {
@@ -50,4 +61,5 @@ afterEach(() => {
   }
   resetPrefs();
   delete document.documentElement.dataset.theme;
+  delete document.documentElement.dataset.look;
 });

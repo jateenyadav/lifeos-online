@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import '../theme/tokens.dart';
+import 'look_fx.dart';
 
 /// Shared motion tokens: enter slower than exit, springy press.
 class Motion {
@@ -37,7 +38,9 @@ class _AuroraBackgroundState extends State<AuroraBackground>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (context.reduceMotion || !AuroraBackground.animate) {
+    if (context.reduceMotion ||
+        !AuroraBackground.animate ||
+        !context.lc.classic) {
       _t.stop();
     } else if (!_t.isAnimating) {
       _t.repeat();
@@ -53,6 +56,27 @@ class _AuroraBackgroundState extends State<AuroraBackground>
   @override
   Widget build(BuildContext context) {
     final c = context.lc;
+    // Beast Mode: flat black. Level Up: stars behind, scanlines on top.
+    if (c.beast) {
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          ColoredBox(color: c.bg),
+          widget.child,
+        ],
+      );
+    }
+    if (c.arcade) {
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          ColoredBox(color: c.bg),
+          const ArcadeStars(),
+          widget.child,
+          const Scanlines(),
+        ],
+      );
+    }
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -271,6 +295,19 @@ class FrostedPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.lc;
+    if (!c.classic) {
+      // Loud looks: solid panel, no blur.
+      return Container(
+        padding: padding,
+        decoration: BoxDecoration(
+          color: c.arcade ? const Color(0xFF000000) : c.bgElevated,
+          borderRadius: BorderRadius.circular(c.smallRadius),
+          border: c.beast ? Border.all(color: c.border) : null,
+          boxShadow: c.arcade ? LifeColors.pixelFrame(3, c.muted) : null,
+        ),
+        child: child,
+      );
+    }
     final br = BorderRadius.circular(radius);
     return DecoratedBox(
       decoration: BoxDecoration(

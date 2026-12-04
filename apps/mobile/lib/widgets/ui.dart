@@ -24,6 +24,7 @@ class LCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.lc;
+    if (!c.classic) return _look(context, c);
     final radius = BorderRadius.circular(24);
     final card = Container(
       margin: margin,
@@ -88,6 +89,40 @@ class LCard extends StatelessWidget {
     );
     return onTap == null ? card : Pressable(child: card);
   }
+
+  /// Beast Mode: flat surface with a 4 px lime left edge. Level Up: purple
+  /// panel in a hard black pixel frame.
+  Widget _look(BuildContext context, LifeColors c) {
+    final radius = BorderRadius.circular(c.radius);
+    final fill = color ?? c.surface;
+    final decoration = c.beast
+        ? BoxDecoration(
+            color: fill,
+            borderRadius: radius,
+            border: Border(
+              left: BorderSide(color: hero ? c.hot : c.primary, width: 4),
+            ),
+          )
+        : BoxDecoration(
+            color: hero ? const Color(0xFF2E1A6E) : fill,
+            boxShadow: LifeColors.pixelFrame(),
+          );
+    final card = Container(
+      margin: c.arcade
+          ? margin.add(const EdgeInsets.symmetric(horizontal: 3, vertical: 3))
+          : margin,
+      decoration: decoration,
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          borderRadius: radius,
+          onTap: onTap,
+          child: Padding(padding: padding, child: child),
+        ),
+      ),
+    );
+    return onTap == null ? card : Pressable(child: card);
+  }
 }
 
 /// Large page title with an optional subtitle and trailing widget.
@@ -109,7 +144,7 @@ class LargeTitle extends StatelessWidget {
               Semantics(
                 header: true,
                 child: Text(
-                  title,
+                  context.lc.caps(title),
                   style: Theme.of(context).textTheme.headlineLarge,
                 ),
               ),
@@ -144,7 +179,10 @@ class SectionHeader extends StatelessWidget {
         Expanded(
           child: Semantics(
             header: true,
-            child: Text(title, style: Theme.of(context).textTheme.titleLarge),
+            child: Text(
+              context.lc.caps(title),
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
           ),
         ),
         if (action != null)
@@ -161,19 +199,35 @@ class IconTile extends StatelessWidget {
   final Color color;
   final double size;
   @override
-  Widget build(BuildContext context) => Container(
-    width: size,
-    height: size,
-    decoration: BoxDecoration(
-      color: color.withValues(alpha: context.lc.dark ? .16 : .14),
-      borderRadius: BorderRadius.circular(size * .32),
-    ),
-    child: Icon(
-      icon,
-      size: size * .52,
-      color: context.lc.dark ? color : Color.lerp(color, Colors.black, .35),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final c = context.lc;
+    if (!c.classic) {
+      final tone = c.tone(color);
+      return Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: c.arcade ? const Color(0xFF000000) : const Color(0xFF0B0B0B),
+          borderRadius: BorderRadius.circular(c.smallRadius),
+          border: c.beast ? Border.all(color: c.border) : null,
+        ),
+        child: Icon(icon, size: size * .52, color: tone),
+      );
+    }
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: c.dark ? .16 : .14),
+        borderRadius: BorderRadius.circular(size * .32),
+      ),
+      child: Icon(
+        icon,
+        size: size * .52,
+        color: c.dark ? color : Color.lerp(color, Colors.black, .35),
+      ),
+    );
+  }
 }
 
 /// Formatted paise in tabular figures.
@@ -209,13 +263,14 @@ class CountUpMoney extends StatelessWidget {
   final Color? color;
   @override
   Widget build(BuildContext context) {
+    final lc = context.lc;
     final style = TextStyle(
-      fontFamily: headingFont,
-      fontWeight: FontWeight.w700,
-      fontSize: size,
+      fontFamily: lc.classic ? headingFont : lc.displayFont,
+      fontWeight: lc.classic ? FontWeight.w700 : FontWeight.w400,
+      fontSize: lc.arcade ? size * .5 : size,
       fontFeatures: tabular,
       color: color ?? context.lc.text,
-      letterSpacing: -1,
+      letterSpacing: lc.classic ? -1 : 0,
       height: 1.1,
     );
     if (context.reduceMotion) {
@@ -247,45 +302,51 @@ class StatTile extends StatelessWidget {
   final Color? color;
   final IconData? icon;
   @override
-  Widget build(BuildContext context) => LCard(
-    margin: EdgeInsets.zero,
-    padding: const EdgeInsets.all(14),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            if (icon != null) ...[
-              Icon(icon, size: 16, color: color ?? context.lc.muted),
-              const SizedBox(width: 6),
+  Widget build(BuildContext context) {
+    final lc = context.lc;
+    final color = this.color == null ? null : lc.tone(this.color!);
+    return LCard(
+      margin: EdgeInsets.zero,
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              if (icon != null) ...[
+                Icon(icon, size: 16, color: color ?? context.lc.muted),
+                const SizedBox(width: 6),
+              ],
+              Expanded(
+                child: Text(
+                  label,
+                  style: Theme.of(context).textTheme.labelSmall,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             ],
-            Expanded(
-              child: Text(
-                label,
-                style: Theme.of(context).textTheme.labelSmall,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 8),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              value,
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                fontFeatures: tabular,
+                color: !lc.classic
+                    ? (lc.arcade ? LifeColors.pixelYellow : lc.text)
+                    : color == null || context.lc.dark
+                    ? color
+                    : Color.lerp(color, Colors.black, .35),
               ),
             ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text(
-            value,
-            style: Theme.of(context).textTheme.titleLarge?.copyWith(
-              fontFeatures: tabular,
-              color: color == null || context.lc.dark
-                  ? color
-                  : Color.lerp(color, Colors.black, .35),
-            ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 }
 
 /// Grid of stat tiles that reflows on narrow screens / big text.
@@ -335,9 +396,15 @@ class EmptyState extends StatelessWidget {
           IconTile(icon, color: LifeColors.today, size: 48),
           const SizedBox(height: 14),
           Text(
-            title,
+            switch (context.lc.look) {
+              Look.beast => 'NOTHING YET. FIX THAT.',
+              Look.arcade => 'NO SAVE DATA. START A NEW GAME.',
+              Look.classic => title,
+            },
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.titleMedium,
+            style: context.lc.classic
+                ? Theme.of(context).textTheme.titleMedium
+                : Theme.of(context).textTheme.titleLarge,
           ),
           const SizedBox(height: 8),
           Text(
@@ -373,7 +440,9 @@ class Banner2 extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
       decoration: BoxDecoration(
         color: color.withValues(alpha: .12),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(
+          context.lc.classic ? 16 : context.lc.smallRadius,
+        ),
         border: Border.all(color: color.withValues(alpha: .35)),
       ),
       child: Row(

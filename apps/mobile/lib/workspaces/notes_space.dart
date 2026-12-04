@@ -90,7 +90,10 @@ class _NotesSpaceState extends State<NotesSpace> {
                     Expanded(
                       child: Text(
                         '${entry['tag']} · ${entry['kind']}',
-                        style: TextStyle(color: context.lc.muted, fontSize: 11),
+                        style: TextStyle(
+                          color: context.lc.muted,
+                          fontSize: context.lc.fs(11),
+                        ),
                       ),
                     ),
                     if (entry['pinned'] == true)
@@ -123,7 +126,7 @@ class _NotesSpaceState extends State<NotesSpace> {
                 Text(
                   entry['title'],
                   style: TextStyle(
-                    fontSize: 18,
+                    fontSize: context.lc.fs(18),
                     fontWeight: FontWeight.w600,
                     color: context.lc.text,
                     decoration: entry['completed'] == true
@@ -141,7 +144,7 @@ class _NotesSpaceState extends State<NotesSpace> {
                   style: TextStyle(
                     color: context.lc.muted,
                     height: 1.8,
-                    fontSize: 13,
+                    fontSize: context.lc.fs(13),
                   ),
                 ),
                 if (entry['kind'] == 'reminder') ...[
@@ -152,7 +155,10 @@ class _NotesSpaceState extends State<NotesSpace> {
                         : (entry['dueDate'] as String).compareTo(dateKey()) < 0
                         ? 'Overdue'
                         : 'Due'} · ${entry['dueDate']}',
-                    style: TextStyle(color: context.lc.muted, fontSize: 11),
+                    style: TextStyle(
+                      color: context.lc.muted,
+                      fontSize: context.lc.fs(11),
+                    ),
                   ),
                   Align(
                     alignment: Alignment.centerLeft,
@@ -182,7 +188,11 @@ class _NotesSpaceState extends State<NotesSpace> {
           ),
         Text(
           'Reminders appear here and on Today. Device notifications are not enabled.',
-          style: TextStyle(color: context.lc.muted, fontSize: 11, height: 1.8),
+          style: TextStyle(
+            color: context.lc.muted,
+            fontSize: context.lc.fs(11),
+            height: 1.8,
+          ),
         ),
       ],
     );

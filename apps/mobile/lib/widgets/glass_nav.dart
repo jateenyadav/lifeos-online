@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/look_shapes.dart';
 import '../theme/tokens.dart';
 import 'motion.dart';
 
@@ -35,6 +36,35 @@ class GlassNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final reduce = context.reduceMotion;
+    final c = context.lc;
+    if (!c.classic) {
+      // Beast Mode / Level Up: a flat bar, every item with its label.
+      return Container(
+        height: height,
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+        decoration: BoxDecoration(
+          color: c.arcade ? const Color(0xFF000000) : c.bg,
+          border: c.beast
+              ? const Border(top: BorderSide(color: Color(0xFF222222)))
+              : null,
+          boxShadow: c.arcade ? LifeColors.pixelFrame(3, c.muted) : null,
+        ),
+        child: Row(
+          children: [
+            if (leading != null) SizedBox(width: 52, child: leading),
+            for (var i = 0; i < items.length; i++)
+              Expanded(
+                child: _LookNavButton(
+                  key: Key('${keyPrefix}_${items[i].label.toLowerCase()}'),
+                  item: items[i],
+                  selected: i == selected,
+                  onTap: onTap == null ? null : () => onTap!(i),
+                ),
+              ),
+          ],
+        ),
+      );
+    }
     return FrostedPanel(
       radius: 32,
       padding: const EdgeInsets.all(6),
@@ -166,6 +196,79 @@ class _NavButton extends StatelessWidget {
                   ),
                 ],
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LookNavButton extends StatelessWidget {
+  const _LookNavButton({
+    super.key,
+    required this.item,
+    required this.selected,
+    this.onTap,
+  });
+  final NavItem item;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.lc;
+    final on = c.arcade ? LifeColors.pixelYellow : LifeColors.lime;
+    final ink = selected ? on : c.muted;
+    final reduce = context.reduceMotion;
+    Widget icon = Icon(
+      selected ? item.selectedIcon : item.icon,
+      size: 22,
+      color: selected ? const Color(0xFF000000) : c.muted,
+    );
+    icon = AnimatedContainer(
+      duration: reduce || c.arcade
+          ? Duration.zero
+          : const Duration(milliseconds: 180),
+      width: 38,
+      height: 28,
+      decoration: ShapeDecoration(
+        color: selected ? on : Colors.transparent,
+        shape: c.beast
+            ? const SkewBorder(degrees: 8)
+            : const RoundedRectangleBorder(),
+      ),
+      child: Center(child: icon),
+    );
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: item.label,
+      excludeSemantics: true,
+      child: Pressable(
+        scale: c.arcade ? 1 : .92,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                icon,
+                const SizedBox(height: 4),
+                Text(
+                  c.arcade ? item.label.toUpperCase() : item.label,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: TextStyle(
+                    fontFamily: c.arcade ? 'PressStart2P' : 'Archivo',
+                    fontWeight: FontWeight.w700,
+                    fontSize: c.arcade ? 9 : 11,
+                    color: ink,
+                  ),
+                ),
+              ],
             ),
           ),
         ),

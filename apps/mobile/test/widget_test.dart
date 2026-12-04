@@ -23,8 +23,9 @@ void main() {
       if (action == 'restore') store.token = 'saved-session';
       final controller = makeController(
         store: store,
-        respond: (_) {
-          requests += 1;
+        respond: (request) {
+          // Count sign-in calls only; Gym sync starts after sign-in.
+          if (!request.url.path.contains('/gym')) requests += 1;
           return response.future;
         },
       );
@@ -367,21 +368,36 @@ void main() {
     expect(controller.busy, isFalse);
   });
 
-  lifeTest('Google button waits until session restoration finishes', (
+  lifeTest('sign-in buttons work while the saved session is checked', (
     tester,
   ) async {
     final google = FakeGoogleIdentity();
+    final me = Completer<http.Response>();
+    final store = MemoryTokenStore()..token = 'saved-session';
     final controller = makeController(
+      store: store,
       google: google,
-      respond: (_) async => jsonResponse({}),
+      respond: (request) => request.url.path.endsWith('/auth/me')
+          ? me.future
+          : Future.value(
+              jsonResponse({'token': 'new-session', 'user': testAccount}),
+            ),
     );
     addTearDown(controller.dispose);
+    final restoring = controller.restoreSession();
     await tester.pumpWidget(withMoney(LifeOsApp(controller: controller)));
-    final button = find.widgetWithText(OutlinedButton, 'Continue with Google');
-    expect(tester.widget<OutlinedButton>(button).onPressed, isNull);
-    await controller.restoreSession();
     await tester.pump();
+    final button = find.widgetWithText(OutlinedButton, 'Continue with Google');
     expect(tester.widget<OutlinedButton>(button).onPressed, isNotNull);
+    expect(controller.initialized, isFalse);
+    await controller.login('demo', 'password');
+    expect(controller.account?.id, 'user-1');
+    // The slow check answers "expired" afterwards: the new sign-in stays.
+    me.complete(jsonResponse({'message': 'Please sign in.'}, 401));
+    await restoring;
+    expect(controller.account?.id, 'user-1');
+    expect(store.token, 'new-session');
     expect(google.signInCalls, 0);
+    await tester.pump(const Duration(seconds: 10));
   });
 }

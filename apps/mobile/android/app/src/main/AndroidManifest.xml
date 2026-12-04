@@ -11,12 +11,27 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <!-- Fingerprint lock for Money. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC"/>
+    <!-- Gym: read-only Health Connect data (steps, calories, heart rate, workouts). -->
+    <uses-permission android:name="android.permission.health.READ_STEPS"/>
+    <uses-permission android:name="android.permission.health.READ_ACTIVE_CALORIES_BURNED"/>
+    <uses-permission android:name="android.permission.health.READ_TOTAL_CALORIES_BURNED"/>
+    <uses-permission android:name="android.permission.health.READ_HEART_RATE"/>
+    <uses-permission android:name="android.permission.health.READ_RESTING_HEART_RATE"/>
+    <uses-permission android:name="android.permission.health.READ_DISTANCE"/>
+    <uses-permission android:name="android.permission.health.READ_EXERCISE"/>
+    <!-- Gym: the phone's own step counter when Health Connect has no steps. -->
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION"/>
+    <!-- Gym: rest timer buzz. -->
+    <uses-permission android:name="android.permission.VIBRATE"/>
+    <!-- Gym: barcode scan for food (Open Food Facts). -->
+    <uses-permission android:name="android.permission.CAMERA"/>
     <uses-feature android:name="android.hardware.telephony" android:required="false"/>
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <application
         android:label="LifeOS"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:allowBackup="false"
         android:fullBackupContent="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
@@ -42,7 +57,24 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Health Connect: "why LifeOS reads this data" (Android 13 and older). -->
+            <intent-filter>
+                <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+            </intent-filter>
         </activity>
+
+        <!-- Health Connect privacy policy link (Android 14+). Opens LifeOS, which
+             shows the Gym "Connect your watch" explanation. -->
+        <activity-alias
+            android:name="ViewPermissionUsageActivity"
+            android:exported="true"
+            android:targetActivity=".MainActivity"
+            android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+                <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+            </intent-filter>
+        </activity-alias>
 
         <!-- "Share → LifeOS" for payment screenshots / receipts. Invisible: copies
              the image, opens Money's screenshot reader, and finishes. -->
@@ -144,6 +176,11 @@
     <queries>
         <!-- SpendSense shares the same Drive backups (to avoid reading payments twice). -->
         <package android:name="com.spendsense.app" />
+        <!-- Gym: is Health Connect installed? -->
+        <package android:name="com.google.android.apps.healthdata" />
+        <intent>
+            <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

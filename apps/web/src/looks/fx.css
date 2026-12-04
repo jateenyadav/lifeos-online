@@ -1,0 +1,150 @@
+/*
+ * Motion for Beast Mode and Level Up (docs/design/LOOKS.md §2). Transform and opacity only.
+ * Under reduced motion (OS or the in-app switch) styles.css cuts every animation to 0.01 ms,
+ * so rings, bars and pages simply show their final state; the confetti never starts
+ * (ui/celebrate.js checks first).
+ */
+
+/* Rings and bars fill from 0 the first time they appear. */
+html:not([data-look='classic']) .gym-ring-fill,
+html:not([data-look='classic']) .progress-ring circle + circle {
+  animation: look-ring-in 1.2s var(--ease-out) both;
+}
+html:not([data-look='classic']) .gym-meter i,
+html:not([data-look='classic']) .daily-progress > span,
+html:not([data-look='classic']) .xp-bar i {
+  transform-origin: left center;
+  animation: look-bar-in 1.2s var(--ease-out) 0.15s both;
+}
+html[data-look='arcade'] .gym-ring-fill,
+html[data-look='arcade'] .progress-ring circle + circle {
+  animation-timing-function: steps(12, end);
+}
+html[data-look='arcade'] .gym-meter i,
+html[data-look='arcade'] .daily-progress > span,
+html[data-look='arcade'] .xp-bar i {
+  animation-timing-function: steps(10, end);
+}
+@keyframes look-ring-in {
+  from {
+    stroke-dasharray: 0 100;
+  }
+}
+@keyframes look-bar-in {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* Page and tab changes: a quick rise and fade. */
+html:not([data-look='classic']) .gym-page,
+html:not([data-look='classic']) .workspace-content > section:first-of-type {
+  animation: look-page-in 200ms var(--ease-out) both;
+}
+html[data-look='arcade'] .gym-page,
+html[data-look='arcade'] .workspace-content > section:first-of-type {
+  animation-timing-function: steps(4, end);
+}
+@keyframes look-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* Confetti canvas and the floating word (created by ui/celebrate.js). */
+.fx-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 1500;
+}
+.fx-word {
+  position: fixed;
+  z-index: 1501;
+  pointer-events: none;
+  white-space: nowrap;
+  transform: translate(-50%, 0);
+  animation: fx-rise 1.1s cubic-bezier(0.2, 0.9, 0.2, 1) forwards;
+}
+.fx-word[data-look='beast'] {
+  font-family: 'Anton', Impact, sans-serif;
+  font-size: 34px;
+  line-height: 1;
+  color: #d4ff00;
+  text-shadow:
+    0 2px 0 #0b0b0b,
+    0 4px 14px #000;
+}
+.fx-word[data-look='arcade'] {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 14px;
+  color: #ffe14d;
+  text-shadow:
+    -2px 0 0 #000,
+    2px 0 0 #000,
+    0 -2px 0 #000,
+    0 2px 0 #000,
+    4px 4px 0 #ff2e88;
+  animation-timing-function: steps(8, end);
+}
+@keyframes fx-rise {
+  to {
+    opacity: 0;
+    transform: translate(-50%, -80px);
+  }
+}
+
+/* Level Up: the full-width banner. */
+.fx-levelup {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: 96px;
+  z-index: 1501;
+  pointer-events: none;
+  padding: 18px 16px;
+  text-align: center;
+  background: #ffe14d;
+  color: #000;
+  font-family: 'Press Start 2P', monospace;
+  font-size: clamp(14px, 3vw, 24px);
+  line-height: 1.4;
+  box-shadow:
+    0 -4px 0 #000,
+    0 4px 0 #000,
+    0 10px 0 #ff2e88;
+  animation: fx-banner 2.2s steps(20, end) forwards;
+}
+@keyframes fx-banner {
+  0% {
+    transform: translateX(-100%);
+  }
+  12%,
+  88% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fx-levelup {
+    animation: none !important;
+  }
+}
+html[data-motion='off'] .fx-levelup {
+  animation: none !important;
+}
+
+/* Wider type in the loud looks: let template rows wrap on phones. */
+@media (max-width: 640px) {
+  html:not([data-look='classic']) .gym-templates li {
+    flex-wrap: wrap;
+  }
+  html:not([data-look='classic']) .gym-templates li > div {
+    flex-basis: 100%;
+  }
+}

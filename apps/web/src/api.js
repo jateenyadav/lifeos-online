@@ -1,7 +1,8 @@
 export class ApiError extends Error {
-  constructor(message, status) {
+  constructor(message, status, body = null) {
     super(message);
     this.status = status;
+    this.body = body; // the parsed error reply, e.g. { message, index } from /gym/sync
   }
 }
 
@@ -46,6 +47,7 @@ export async function apiRequest(
         data?.error ||
         'The server could not complete your request.',
       response.status,
+      data,
     );
   if (!data)
     throw new ApiError(

@@ -1,10 +1,18 @@
 import 'package:flutter/material.dart';
+import 'look_shapes.dart';
 import 'tokens.dart';
 
 const headingFont = 'Jakarta';
 const bodyFont = 'Manrope';
 
-ThemeData buildTheme(Brightness brightness) {
+/// The app theme for a look. Beast Mode and Level Up ignore [brightness]
+/// (dark-only); Classic is the original light/dark theme, unchanged.
+ThemeData buildTheme(Brightness brightness, [Look look = Look.classic]) =>
+    look == Look.classic
+    ? _classicTheme(brightness)
+    : _lookTheme(LifeColors.of(look, Brightness.dark));
+
+ThemeData _classicTheme(Brightness brightness) {
   final c = brightness == Brightness.dark
       ? LifeColors.darkTokens
       : LifeColors.lightTokens;
@@ -228,6 +236,314 @@ ThemeData buildTheme(Brightness brightness) {
     ),
     progressIndicatorTheme: ProgressIndicatorThemeData(
       color: c.primary,
+      linearTrackColor: c.surface2,
+    ),
+  );
+}
+
+/// Beast Mode / Level Up theme (docs/design/LOOKS.md §1).
+ThemeData _lookTheme(LifeColors c) {
+  final arcade = c.arcade;
+  final display = c.displayFont;
+  final body = c.bodyFont;
+  final scheme = ColorScheme(
+    brightness: Brightness.dark,
+    primary: c.primary,
+    onPrimary: c.primaryInk,
+    secondary: c.info,
+    onSecondary: const Color(0xFF000000),
+    tertiary: c.hot,
+    onTertiary: const Color(0xFF000000),
+    error: c.danger,
+    onError: const Color(0xFF000000),
+    surface: c.bg,
+    onSurface: c.text,
+    onSurfaceVariant: c.muted,
+    surfaceContainerLowest: c.bgElevated,
+    surfaceContainerLow: c.surface,
+    surfaceContainer: c.surface,
+    surfaceContainerHigh: c.surface2,
+    surfaceContainerHighest: c.surface2,
+    outline: arcade ? c.muted : c.border,
+    outlineVariant: c.border,
+    primaryContainer: c.primary.withValues(alpha: .18),
+    onPrimaryContainer: c.text,
+    secondaryContainer: c.primary.withValues(alpha: .18),
+    onSecondaryContainer: c.text,
+  );
+  // Display face: Anton (Beast) or Press Start 2P (Level Up, small sizes).
+  TextStyle h(double size, {double? height, double spacing = 0}) => TextStyle(
+    fontFamily: display,
+    fontSize: size,
+    fontWeight: FontWeight.w400,
+    color: c.heading,
+    letterSpacing: spacing,
+    height: height ?? (arcade ? 1.45 : 1.05),
+  );
+  TextStyle b(double size, [FontWeight weight = FontWeight.w500]) => TextStyle(
+    fontFamily: body,
+    fontSize: size,
+    fontWeight: arcade ? FontWeight.w400 : weight,
+    color: c.text,
+    height: arcade ? 1.1 : 1.4,
+  );
+  final r = BorderRadius.circular(c.smallRadius);
+  final textTheme = arcade
+      ? TextTheme(
+          displaySmall: h(22),
+          headlineLarge: h(18),
+          headlineMedium: h(14),
+          headlineSmall: h(12),
+          titleLarge: h(12),
+          titleMedium: b(23),
+          titleSmall: b(21),
+          bodyLarge: b(22),
+          bodyMedium: b(20),
+          bodySmall: b(18).copyWith(color: c.muted),
+          labelLarge: h(10, height: 1.4).copyWith(color: c.text),
+          labelMedium: b(19),
+          labelSmall: b(17).copyWith(color: c.muted),
+        )
+      : TextTheme(
+          displaySmall: h(48, height: .95, spacing: .5),
+          headlineLarge: h(38, height: 1, spacing: .5),
+          headlineMedium: h(28, spacing: .4),
+          headlineSmall: h(22, spacing: .3),
+          titleLarge: h(22, spacing: .3),
+          titleMedium: b(16, FontWeight.w700),
+          titleSmall: b(14, FontWeight.w700),
+          bodyLarge: b(16),
+          bodyMedium: b(14),
+          bodySmall: b(12).copyWith(color: c.muted),
+          labelLarge: b(14, FontWeight.w900).copyWith(letterSpacing: .84),
+          labelMedium: b(12, FontWeight.w700),
+          labelSmall: b(11, FontWeight.w700).copyWith(color: c.muted),
+        );
+  final buttonText = arcade
+      ? h(10, height: 1.4)
+      : b(15, FontWeight.w900).copyWith(letterSpacing: .9);
+  WidgetStateProperty<OutlinedBorder> filledShape(Color? frameBevel) =>
+      WidgetStateProperty.resolveWith(
+        (s) => arcade
+            ? PixelBorder(pressed: s.contains(WidgetState.pressed))
+            : const SkewBorder(),
+      );
+  final link = arcade ? c.info : c.primary;
+  return ThemeData(
+    useMaterial3: true,
+    brightness: Brightness.dark,
+    colorScheme: scheme,
+    fontFamily: body,
+    scaffoldBackgroundColor: c.bg,
+    canvasColor: c.bg,
+    extensions: [c],
+    splashFactory: arcade ? NoSplash.splashFactory : InkRipple.splashFactory,
+    pageTransitionsTheme: const PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: FadeForwardsPageTransitionsBuilder(),
+        TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+      },
+    ),
+    textTheme: textTheme,
+    iconTheme: IconThemeData(color: c.text),
+    textSelectionTheme: TextSelectionThemeData(
+      cursorColor: arcade ? c.info : c.primary,
+      selectionColor: (arcade ? c.info : c.primary).withValues(alpha: .35),
+      selectionHandleColor: arcade ? c.info : c.primary,
+    ),
+    appBarTheme: AppBarTheme(
+      backgroundColor: c.bg,
+      surfaceTintColor: Colors.transparent,
+      foregroundColor: c.text,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      titleTextStyle: arcade ? h(12) : h(22, spacing: .3),
+    ),
+    cardTheme: CardThemeData(
+      color: c.surface,
+      elevation: 0,
+      margin: EdgeInsets.zero,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(c.radius),
+        side: BorderSide(color: c.border),
+      ),
+    ),
+    dividerTheme: DividerThemeData(
+      color: arcade ? const Color(0xFF3A2A78) : c.border,
+      space: 1,
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: arcade ? const Color(0xFF000000) : c.surface2,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      hintStyle: b(arcade ? 20 : 15).copyWith(color: c.muted),
+      labelStyle: b(arcade ? 20 : 15).copyWith(color: c.muted),
+      errorMaxLines: 3,
+      border: OutlineInputBorder(
+        borderRadius: r,
+        borderSide: BorderSide(
+          color: arcade ? const Color(0xFF000000) : const Color(0xFF2C2C2C),
+        ),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: r,
+        borderSide: BorderSide(
+          color: arcade ? const Color(0xFF000000) : const Color(0xFF2C2C2C),
+        ),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: r,
+        borderSide: BorderSide(color: arcade ? c.info : c.primary, width: 2),
+      ),
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: ButtonStyle(
+        minimumSize: const WidgetStatePropertyAll(Size(64, 52)),
+        padding: const WidgetStatePropertyAll(
+          EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+        ),
+        textStyle: WidgetStatePropertyAll(buttonText),
+        shape: filledShape(null),
+        elevation: const WidgetStatePropertyAll(0),
+        backgroundColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.disabled) ? c.surface2 : c.primary,
+        ),
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.disabled) ? c.muted : c.primaryInk,
+        ),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(64, 48),
+        foregroundColor: c.text,
+        backgroundColor: arcade ? c.surface : Colors.transparent,
+        side: BorderSide(
+          color: arcade ? Colors.transparent : const Color(0xFF333333),
+        ),
+        textStyle: arcade ? h(9, height: 1.4) : b(14, FontWeight.w700),
+        shape: arcade
+            ? const PixelBorder(bevel: 0)
+            : RoundedRectangleBorder(borderRadius: r),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        minimumSize: const Size(48, 44),
+        foregroundColor: link,
+        textStyle: arcade ? b(21) : b(14, FontWeight.w800),
+        shape: RoundedRectangleBorder(borderRadius: r),
+      ),
+    ),
+    iconButtonTheme: IconButtonThemeData(
+      style: IconButton.styleFrom(
+        minimumSize: const Size(48, 48),
+        shape: RoundedRectangleBorder(borderRadius: r),
+      ),
+    ),
+    floatingActionButtonTheme: FloatingActionButtonThemeData(
+      backgroundColor: c.primary,
+      foregroundColor: c.primaryInk,
+      elevation: 0,
+      highlightElevation: 0,
+      extendedTextStyle: buttonText,
+      shape: arcade ? const PixelBorder() : const SkewBorder(),
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: c.surface2,
+      selectedColor: c.primary.withValues(alpha: .2),
+      side: BorderSide(color: c.border),
+      labelStyle: arcade ? b(19) : b(13, FontWeight.w700),
+      shape: RoundedRectangleBorder(borderRadius: r),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: c.bgElevated,
+      surfaceTintColor: Colors.transparent,
+      showDragHandle: true,
+      dragHandleColor: c.muted,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(c.radius)),
+        side: arcade
+            ? const BorderSide(color: Color(0xFF000000), width: 3)
+            : BorderSide.none,
+      ),
+    ),
+    dialogTheme: DialogThemeData(
+      backgroundColor: c.bgElevated,
+      surfaceTintColor: Colors.transparent,
+      shape: arcade
+          ? const PixelBorder(bevel: 0, frame: 4)
+          : RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+      titleTextStyle: arcade ? h(12) : h(24, spacing: .3),
+    ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: c.surface2,
+      shape: RoundedRectangleBorder(borderRadius: r),
+      textStyle: arcade ? b(20) : b(14, FontWeight.w600),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: arcade ? const Color(0xFF000000) : c.surface2,
+      contentTextStyle: (arcade ? b(20) : b(14)).copyWith(color: c.text),
+      actionTextColor: link,
+      shape: RoundedRectangleBorder(
+        borderRadius: r,
+        side: BorderSide(color: arcade ? c.info : c.primary),
+      ),
+    ),
+    listTileTheme: ListTileThemeData(
+      iconColor: c.muted,
+      titleTextStyle: arcade ? b(21) : b(15, FontWeight.w700),
+      subtitleTextStyle: (arcade ? b(18) : b(13)).copyWith(color: c.muted),
+    ),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected) ? c.primaryInk : c.muted,
+      ),
+      trackColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected)
+            ? (arcade ? LifeColors.pixelGreen : c.primary)
+            : c.surface2,
+      ),
+      trackOutlineColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected) ? Colors.transparent : c.muted,
+      ),
+    ),
+    checkboxTheme: CheckboxThemeData(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(arcade ? 0 : 2),
+      ),
+      side: BorderSide(color: c.muted, width: 2),
+      fillColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.selected)
+            ? (arcade ? LifeColors.pixelGreen : c.primary)
+            : Colors.transparent,
+      ),
+      checkColor: const WidgetStatePropertyAll(Color(0xFF000000)),
+    ),
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: SegmentedButton.styleFrom(
+        selectedBackgroundColor: c.primary,
+        selectedForegroundColor: c.primaryInk,
+        side: BorderSide(color: arcade ? c.muted : const Color(0xFF333333)),
+        shape: RoundedRectangleBorder(borderRadius: r),
+        textStyle: arcade ? b(19) : b(13, FontWeight.w700),
+      ),
+    ),
+    dropdownMenuTheme: DropdownMenuThemeData(
+      textStyle: arcade ? b(20) : b(14, FontWeight.w600),
+    ),
+    tabBarTheme: TabBarThemeData(
+      labelColor: c.text,
+      unselectedLabelColor: c.muted,
+      indicatorColor: arcade ? LifeColors.pixelYellow : c.primary,
+      dividerColor: Colors.transparent,
+      labelStyle: arcade ? h(9) : b(14, FontWeight.w900),
+      unselectedLabelStyle: arcade ? h(9) : b(14, FontWeight.w700),
+      tabAlignment: TabAlignment.start,
+    ),
+    progressIndicatorTheme: ProgressIndicatorThemeData(
+      color: arcade ? c.info : c.primary,
       linearTrackColor: c.surface2,
     ),
   );

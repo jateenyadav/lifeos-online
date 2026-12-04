@@ -1,0 +1,37 @@
+/* Loaded with LifeOS Today: the Gym colour token and the small Gym card. The rest is in gym.css. */
+
+:root {
+  --space-gym: #c2185b;
+}
+:root[data-theme='dark'] {
+  --space-gym: #f472b6;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --space-gym: #f472b6;
+  }
+}
+[data-space='gym'] {
+  --space-accent: var(--space-gym);
+}
+
+/* Today (LifeOS) card */
+.gym-card .stat-label {
+  width: 100%;
+}
+.gym-card-arrow {
+  margin-left: auto;
+  color: var(--text-faint);
+}
+.space-stat.gym-card strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 22px;
+}
+.space-stat.gym-card strong svg {
+  color: var(--primary);
+}
+.gym-card-line {
+  font-variant-numeric: tabular-nums;
+}

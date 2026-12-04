@@ -18,7 +18,9 @@ import GoogleButton from './GoogleButton.jsx';
 import Dashboard from './Dashboard.jsx';
 import Lumi from './ui/Lumi.jsx';
 import ThemeToggle from './ui/ThemeToggle.jsx';
-import { useTheme } from './ui/prefs.js';
+import { LookMenu } from './ui/LookPicker.jsx';
+import { lookWord } from './ui/looks.js';
+import { useLook, useTheme } from './ui/prefs.js';
 
 function Brand() {
   return (
@@ -58,7 +60,7 @@ function StoryPanel() {
     <section className="story-panel" aria-label="About LifeOS">
       <div className="story-content">
         <span className="eyebrow">
-          <span className="status-dot" /> YOUR EVERYDAY, IN ONE CALM PLACE
+          <span className="status-dot" /> YOUR EVERYDAY, IN ONE PLACE
         </span>
         <h1>
           Make room for
@@ -66,8 +68,8 @@ function StoryPanel() {
           what <em>matters.</em>
         </h1>
         <p className="story-description">
-          Notes, workouts, habits, money and khata in one calm place. One
-          account for the web and your phone.
+          Notes, workouts, habits, money and khata in one place. One account for
+          the web and your phone.
         </p>
         <SpaceChips />
         <div className="illustration" aria-hidden="true">
@@ -162,9 +164,82 @@ function StoryPanel() {
           <span>One account, one place for your day</span>
         </div>
       </div>
-      <p className="story-footnote">
-        A small beginning. A world of possibilities.
-      </p>
+      <p className="story-footnote">Built for real days, not perfect ones.</p>
+    </section>
+  );
+}
+
+/** The little pixel lifter on the Level Up login (16×16 grid). */
+function PixelLifter() {
+  return (
+    <svg
+      className="lh-sprite"
+      viewBox="0 0 16 16"
+      shapeRendering="crispEdges"
+      aria-hidden="true"
+    >
+      <rect x="5" y="1" width="6" height="5" fill="#ffd9a8" />
+      <rect x="5" y="1" width="6" height="2" fill="#5a3a1a" />
+      <rect x="6" y="4" width="1" height="1" fill="#000" />
+      <rect x="9" y="4" width="1" height="1" fill="#000" />
+      <rect x="4" y="6" width="8" height="5" fill="#ff2e88" />
+      <rect x="1" y="7" width="3" height="2" fill="#ffd9a8" />
+      <rect x="12" y="7" width="3" height="2" fill="#ffd9a8" />
+      <rect x="0" y="6" width="2" height="4" fill="#555" />
+      <rect x="14" y="6" width="2" height="4" fill="#555" />
+      <rect x="5" y="11" width="2" height="4" fill="#2e6bff" />
+      <rect x="9" y="11" width="2" height="4" fill="#2e6bff" />
+    </svg>
+  );
+}
+
+const quests = [
+  ['LIFT', 'Finish a session', '+100 XP'],
+  ['WALK', 'Hit your step goal', '+40 XP'],
+  ['EAT', 'Eat properly', '+30 XP'],
+];
+
+/** The login hero for Beast Mode and Level Up (docs/design/LOOKS.md §4). */
+function LookHero({ look }) {
+  const title = lookWord(look, 'loginTitle', '');
+  const [first, ...rest] = title.split(' ');
+  return (
+    <section className="look-hero" data-hero={look} aria-label="About LifeOS">
+      {look === 'beast' ? (
+        <>
+          <h1>
+            {first} {rest.slice(0, -1).join(' ')}
+            <br />
+            {rest.at(-1)}
+          </h1>
+          <p className="lh-sub">{lookWord(look, 'loginSub', '')}</p>
+          <ul className="lh-tags" aria-label="What is inside">
+            {['Gym', 'Food', 'Steps', 'Money', 'Notes'].map((tag) => (
+              <li key={tag}>{tag}</li>
+            ))}
+          </ul>
+          <span className="lh-stripes" aria-hidden="true" />
+        </>
+      ) : (
+        <>
+          <span className="lh-stars" aria-hidden="true" />
+          <PixelLifter />
+          <h1>
+            PLAYER 1<br />
+            READY?
+          </h1>
+          <p className="lh-sub">{lookWord(look, 'loginSub', '')}</p>
+          <ul className="lh-quests" aria-label="Daily quests">
+            {quests.map(([name, what, xp]) => (
+              <li key={name}>
+                <b>{name}</b>
+                <span>{what}</span>
+                <em>{xp}</em>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
     </section>
   );
 }
@@ -190,25 +265,32 @@ const pause = (ms, signal) =>
     );
   });
 
-async function restoreSession(signal) {
+// Retries while the sleeping server wakes (gateway errors only).
+async function withWake(path, options = {}) {
+  const { signal } = options;
   const started = Date.now();
   for (;;) {
     try {
-      return await apiRequest('/auth/me', { signal });
+      return await apiRequest(path, options);
     } catch (failure) {
       if (
-        signal.aborted ||
+        signal?.aborted ||
         !GATEWAY_ERRORS.has(failure.status) ||
         Date.now() - started >= WAKE_LIMIT_MS
       )
         throw failure;
-      await pause(WAKE_RETRY_MS, signal);
+      await pause(WAKE_RETRY_MS, signal ?? new AbortController().signal);
     }
   }
 }
 
+const restoreSession = (signal) => withWake('/auth/me', { signal });
+
 export default function App() {
   useTheme();
+  const look = useLook();
+  const loud = look !== 'classic';
+  const w = (key, fallback) => lookWord(look, key, fallback);
   const contentRef = useRef(null);
   const errorRef = useRef(null);
   const [user, setUser] = useState(null);
@@ -237,8 +319,12 @@ export default function App() {
     };
   }, [waiting]);
 
+  // The saved-session check runs in the background; the sign-in buttons stay
+  // usable. Signing in first cancels it (see authenticate).
+  const restoreRef = useRef(null);
   useEffect(() => {
     const controller = new AbortController();
+    restoreRef.current = controller;
     restoreSession(controller.signal)
       .then((result) => {
         if (!controller.signal.aborted) setUser(result.user);
@@ -254,10 +340,12 @@ export default function App() {
   }, []);
 
   const authenticate = useCallback(async (path, body) => {
+    restoreRef.current?.abort();
+    setRestoring(false);
     setBusy(true);
     setError('');
     try {
-      const result = await apiRequest(path, { method: 'POST', body });
+      const result = await withWake(path, { method: 'POST', body });
       setUser(result.user);
       setPassword('');
       setConfirmPassword('');
@@ -278,7 +366,7 @@ export default function App() {
 
   async function submit(event) {
     event.preventDefault();
-    if (busy || restoring) return;
+    if (busy) return;
     if (!identifier.trim() || !password)
       return setError('Enter your ID/email and password.');
     if (new TextEncoder().encode(password).length > 72)
@@ -350,13 +438,19 @@ export default function App() {
       <header className="app-header">
         <Brand />
         <span className="header-note">
-          A little more life. A little less noise.
+          {loud ? '' : 'A little more life. A little less noise.'}
         </span>
+        <LookMenu />
         <ThemeToggle />
       </header>
+      {loud && look === 'beast' && (
+        <div className="look-marquee" aria-hidden="true">
+          <span>{w('marquee', '').repeat(4)}</span>
+        </div>
+      )}
       {
         <div className="main-grid">
-          <StoryPanel />
+          {loud ? <LookHero look={look} /> : <StoryPanel />}
           <section className="login-panel" aria-label="Account sign-in">
             <div className="login-content" ref={contentRef}>
               <div className="welcome-icon" aria-hidden="true">
@@ -367,11 +461,18 @@ export default function App() {
                   ? 'MAKE A LITTLE SPACE FOR YOURSELF'
                   : 'LET’S PICK UP WHERE YOU LEFT OFF'}
               </span>
-              <h2>{registering ? 'A fresh start.' : 'Welcome back.'}</h2>
+              <h2>
+                {registering
+                  ? w('registerTitle', 'A fresh start.')
+                  : w('formTitle', 'Welcome back.')}
+              </h2>
               <p className="login-description">
                 {registering
-                  ? 'Create one account for the web and Android.'
-                  : 'Your space is waiting. Come on in.'}
+                  ? w(
+                      'registerSub',
+                      'Create one account for the web and Android.',
+                    )
+                  : w('formSub', 'Your space is waiting. Come on in.')}
               </p>
               <SpaceChips className="login-chips" />
               {error && (
@@ -404,7 +505,7 @@ export default function App() {
                         maxLength={100}
                         value={name}
                         onChange={(event) => setName(event.target.value)}
-                        disabled={busy || restoring}
+                        disabled={busy}
                         required
                       />
                     </>
@@ -430,7 +531,7 @@ export default function App() {
                     maxLength={254}
                     value={identifier}
                     onChange={(event) => setIdentifier(event.target.value)}
-                    disabled={busy || restoring}
+                    disabled={busy}
                     required
                   />
                   <label htmlFor="password" className="password-label">
@@ -451,7 +552,7 @@ export default function App() {
                       }
                       value={password}
                       onChange={(event) => setPassword(event.target.value)}
-                      disabled={busy || restoring}
+                      disabled={busy}
                       required
                     />
                     <button
@@ -461,7 +562,7 @@ export default function App() {
                         showPassword ? 'Hide password' : 'Show password'
                       }
                       aria-pressed={showPassword}
-                      disabled={busy || restoring}
+                      disabled={busy}
                       onClick={() => setShowPassword(!showPassword)}
                     >
                       {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
@@ -485,7 +586,7 @@ export default function App() {
                         onChange={(event) =>
                           setConfirmPassword(event.target.value)
                         }
-                        disabled={busy || restoring}
+                        disabled={busy}
                         required
                       />
                       <p className="session-help">
@@ -500,15 +601,15 @@ export default function App() {
                   <button
                     className="primary-button"
                     type="submit"
-                    disabled={busy || restoring}
+                    disabled={busy}
                   >
                     {busy
                       ? registering
-                        ? 'Creating your account…'
-                        : 'Signing you in…'
+                        ? w('busy', 'Creating your account…')
+                        : w('busy', 'Signing you in…')
                       : registering
-                        ? 'Create account'
-                        : 'Sign in'}
+                        ? w('registerSubmit', 'Create account')
+                        : w('submit', 'Sign in')}
                     <ArrowRight size={18} />
                   </button>
                 </form>
@@ -517,10 +618,10 @@ export default function App() {
                     type="button"
                     className="auth-demo"
                     onClick={() => authenticate('/auth/demo')}
-                    disabled={busy || restoring}
+                    disabled={busy}
                   >
                     <Sparkles size={18} aria-hidden="true" />
-                    Just looking? Try the demo, no sign-up
+                    {w('demo', 'Just looking? Try the demo, no sign-up')}
                   </button>
                   <p>
                     A private sample account. It is deleted within 24 hours.
@@ -530,11 +631,11 @@ export default function App() {
                   type="button"
                   className="auth-switch"
                   onClick={switchMode}
-                  disabled={busy || restoring}
+                  disabled={busy}
                 >
                   {registering
-                    ? 'Already have an account? Sign in'
-                    : 'New here? Create account'}
+                    ? w('backToLogin', 'Already have an account? Sign in')
+                    : w('register', 'New here? Create account')}
                 </button>
                 <div className="divider">
                   <span />
@@ -544,7 +645,9 @@ export default function App() {
                 <GoogleButton
                   onCredential={googleLogin}
                   onError={googleError}
-                  disabled={busy || restoring}
+                  disabled={busy}
+                  label={w('google', 'Continue with Google')}
+                  theme={loud ? 'filled_black' : 'outline'}
                 />
                 <p className="access-note">
                   Google creates your account on your first sign-in.

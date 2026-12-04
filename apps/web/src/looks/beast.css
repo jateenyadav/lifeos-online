@@ -1,0 +1,916 @@
+/*
+ * Beast Mode: black and acid lime, Anton headings, slanted buttons, a lime "go" card,
+ * an outlined marquee behind page headers. Reference: docs/design/looks-board.html §1.
+ */
+
+/* ---------- Base type ---------- */
+html[data-look='beast'] body {
+  font-weight: 500;
+}
+html[data-look='beast'] h1,
+html[data-look='beast'] h2,
+html[data-look='beast'] h3,
+html[data-look='beast'] h4 {
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+  line-height: 1.05;
+}
+html[data-look='beast'] h2 {
+  font-size: max(1em, 18px);
+}
+html[data-look='beast'] .card-head h2,
+html[data-look='beast'] .section-title {
+  font-size: 20px;
+}
+html[data-look='beast'] :focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+html[data-look='beast'] .eyebrow,
+html[data-look='beast'] .space-eyebrow,
+html[data-look='beast'] .label,
+html[data-look='beast'] .stat-label,
+html[data-look='beast'] .field > span:first-child,
+html[data-look='beast'] .segmented legend,
+html[data-look='beast'] .avatar-picker legend {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: 900;
+  font-size: 12px;
+}
+html[data-look='beast'] .mid-number,
+html[data-look='beast'] .big-number,
+html[data-look='beast'] .space-stat strong,
+html[data-look='beast'] .gym-ring-center strong {
+  font-weight: 400;
+  letter-spacing: 0.01em;
+}
+html[data-look='beast'] .space-stat strong {
+  font-size: 34px;
+  line-height: 1;
+}
+
+/* ---------- Buttons ---------- */
+html[data-look='beast'] .btn,
+html[data-look='beast'] .primary-button,
+html[data-look='beast'] .space-primary,
+html[data-look='beast'] .space-secondary,
+html[data-look='beast'] .auth-demo,
+html[data-look='beast'] .auth-switch,
+html[data-look='beast'] .google-placeholder {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 900;
+}
+html[data-look='beast'] .btn-primary,
+html[data-look='beast'] .primary-button,
+html[data-look='beast'] .space-primary {
+  background: var(--primary);
+  color: var(--primary-ink);
+  border-radius: 4px;
+  transform: skew(-6deg);
+  transition:
+    transform 150ms var(--ease-out),
+    box-shadow 150ms var(--ease-out),
+    background 150ms;
+}
+html[data-look='beast'] .btn-primary:hover:not(:disabled),
+html[data-look='beast'] .primary-button:hover:not(:disabled),
+html[data-look='beast'] .space-primary:hover:not(:disabled) {
+  background: var(--primary);
+  box-shadow:
+    0 0 0 2px var(--bg),
+    0 0 0 4px var(--primary);
+}
+html[data-look='beast'] .btn-primary:active:not(:disabled),
+html[data-look='beast'] .primary-button:active:not(:disabled),
+html[data-look='beast'] .space-primary:active:not(:disabled) {
+  transform: skew(-6deg) scale(0.96);
+}
+html[data-look='beast'] .btn:active:not(:disabled),
+html[data-look='beast'] .space-secondary:active:not(:disabled) {
+  transform: scale(0.96);
+}
+html[data-look='beast'] .btn-quiet,
+html[data-look='beast'] .space-secondary {
+  background: transparent;
+  border: 1px solid #333;
+  color: var(--text);
+}
+html[data-look='beast'] .btn-quiet:hover:not(:disabled),
+html[data-look='beast'] .space-secondary:hover:not(:disabled) {
+  background: #1b1b1b;
+  border-color: var(--primary);
+}
+html[data-look='beast'] .link-button,
+html[data-look='beast'] .auth-switch {
+  color: var(--primary);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 900;
+}
+html[data-look='beast'] .icon-button:hover:not(:disabled) {
+  color: var(--primary);
+}
+html[data-look='beast'] .chip[aria-pressed='true'] {
+  transform: skew(-6deg);
+}
+
+/* ---------- Cards ---------- */
+html[data-look='beast'] .card,
+html[data-look='beast'] .space-stat,
+html[data-look='beast'] .space-editor,
+html[data-look='beast'] .workout-record,
+html[data-look='beast'] .routine-record,
+html[data-look='beast'] .today-checklist,
+html[data-look='beast'] .today-reminders,
+html[data-look='beast'] .quick-space,
+html[data-look='beast'] .activity-strip,
+html[data-look='beast'] .space-empty,
+html[data-look='beast'] .unscheduled-list,
+html[data-look='beast'] .lumi-card {
+  background: var(--surface);
+  border: 0;
+  border-left: 4px solid var(--primary);
+  border-radius: 6px;
+}
+html[data-look='beast'] a.space-stat:hover,
+html[data-look='beast'] .quick-space:hover {
+  border-color: var(--primary);
+  background: #1b1b1b;
+}
+html[data-look='beast'] .quick-space h3 {
+  font-size: 22px;
+}
+html[data-look='beast'] .stat-icon,
+html[data-look='beast'] .quick-icon {
+  border-radius: 4px;
+  transform: skew(-8deg);
+  background: #0b0b0b;
+  color: var(--primary);
+}
+html[data-look='beast'] .demo-banner,
+html[data-look='beast'] .workspace-notice {
+  border-radius: 4px;
+  border: 1px solid #2c2c2c;
+  border-left: 4px solid var(--hot);
+  background: #151515;
+  color: var(--text);
+}
+html[data-look='beast'] .demo-banner svg {
+  color: var(--hot);
+}
+html[data-look='beast'] .field input,
+html[data-look='beast'] .field select,
+html[data-look='beast'] .field textarea,
+html[data-look='beast'] .search-box,
+html[data-look='beast'] .global-search,
+html[data-look='beast'] .amount-input,
+html[data-look='beast'] .gym-num,
+html[data-look='beast'] .workspace-shell textarea {
+  border-radius: 4px;
+  border-color: #2c2c2c;
+  background: #1b1b1b;
+}
+html[data-look='beast'] .field input:focus,
+html[data-look='beast'] .field select:focus,
+html[data-look='beast'] .field textarea:focus,
+html[data-look='beast'] .global-search:focus-within,
+html[data-look='beast'] .search-box:focus-within {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary);
+}
+
+/* ---------- Shell: sidebar, top bar, bottom nav ---------- */
+html[data-look='beast'] .brand-mark {
+  border-radius: 4px;
+  background: var(--primary);
+  color: #0b0b0b;
+  transform: skew(-8deg);
+  box-shadow: none;
+}
+html[data-look='beast'] .brand-word {
+  font-family: 'Anton', Impact, sans-serif;
+  font-weight: 400;
+  font-size: 26px;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: var(--text);
+}
+html[data-look='beast'] .brand-word b {
+  font-weight: 400;
+  color: var(--primary);
+  background: none;
+  -webkit-text-fill-color: currentColor;
+}
+html[data-look='beast'] .workspace-sidebar {
+  background: #0b0b0b;
+  border-right-color: #1f1f1f;
+}
+@media (min-width: 900px) {
+  html[data-look='beast'] .workspace-shell {
+    background: linear-gradient(
+      to right,
+      #0b0b0b calc(var(--rail, var(--sidebar)) - 1px),
+      #1f1f1f calc(var(--rail, var(--sidebar)) - 1px),
+      #1f1f1f var(--rail, var(--sidebar)),
+      transparent var(--rail, var(--sidebar))
+    );
+  }
+  html[data-look='beast'] .workspace-sidebar nav a {
+    border-radius: 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    font-weight: 900;
+    font-size: 12px;
+  }
+  html[data-look='beast'] .workspace-sidebar nav a[aria-current='page'] {
+    background: #151515;
+    color: var(--primary);
+  }
+  html[data-look='beast']
+    .workspace-sidebar
+    nav
+    a[aria-current='page']::before {
+    width: 4px;
+    border-radius: 0;
+    top: 6px;
+    bottom: 6px;
+  }
+}
+html[data-look='beast'] .nav-icon {
+  border-radius: 4px;
+  transform: skew(-8deg);
+  background: #1b1b1b;
+  color: var(--text-muted);
+}
+html[data-look='beast'] .workspace-sidebar nav a:hover .nav-icon {
+  color: var(--text);
+}
+html[data-look='beast']
+  .workspace-sidebar
+  nav
+  a[aria-current='page']
+  .nav-icon {
+  background: var(--primary);
+  color: #0b0b0b;
+}
+html[data-look='beast'] .collapse-button {
+  border-radius: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 900;
+  font-size: 12px;
+}
+html[data-look='beast'] .workspace-topbar {
+  background: color-mix(in srgb, #0b0b0b 92%, transparent);
+  border-bottom-color: #1f1f1f;
+}
+html[data-look='beast'] .topbar-title strong {
+  font-family: 'Anton', Impact, sans-serif;
+  font-weight: 400;
+  font-size: 24px;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+html[data-look='beast'] .menu,
+html[data-look='beast'] .search-results,
+html[data-look='beast'] .sheet {
+  background: #111;
+  border-color: #2c2c2c;
+  border-radius: 6px;
+}
+@media (max-width: 899px) {
+  html[data-look='beast'] .workspace-sidebar {
+    background: color-mix(in srgb, #0b0b0b 96%, transparent);
+    border-top: 1px solid #222;
+  }
+  html[data-look='beast'] .workspace-sidebar nav a {
+    text-transform: uppercase;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    font-size: 10px;
+  }
+  html[data-look='beast'] .workspace-sidebar nav a[aria-current='page'] {
+    color: var(--primary);
+  }
+  html[data-look='beast'] .workspace-sidebar nav a .nav-icon {
+    background: transparent;
+    color: var(--text-muted);
+  }
+  html[data-look='beast']
+    .workspace-sidebar
+    nav
+    a[aria-current='page']
+    .nav-icon {
+    background: var(--primary);
+    color: #0b0b0b;
+  }
+}
+
+/* ---------- Tabs ---------- */
+html[data-look='beast'] .tabs {
+  border-bottom-color: #222;
+}
+html[data-look='beast'] .tabs a {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 900;
+  font-size: 13px;
+  border-radius: 4px 4px 0 0;
+}
+html[data-look='beast'] .tabs a[aria-current='page'] {
+  color: var(--primary);
+}
+html[data-look='beast'] .tabs a[aria-current='page']::after {
+  background: var(--primary);
+  height: 4px;
+  border-radius: 0;
+  transform: skew(-20deg);
+}
+
+/* ---------- Marquee behind page headers (decorative, CSS only) ---------- */
+html[data-look='beast'] .gym-space > .page-head,
+html[data-look='beast'] .today-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  overflow: clip;
+}
+html[data-look='beast'] .gym-space > .page-head::before,
+html[data-look='beast'] .today-hero::before {
+  content: 'NO ZERO DAYS · SHOW UP · ONE MORE REP · NO ZERO DAYS · SHOW UP · ONE MORE REP · ' /
+    '';
+  position: absolute;
+  z-index: -1;
+  left: 0;
+  top: 50%;
+  margin-top: -0.55em;
+  white-space: nowrap;
+  font-family: 'Anton', Impact, sans-serif;
+  font-size: 128px;
+  line-height: 1.1;
+  color: transparent;
+  -webkit-text-stroke: 1px #232323;
+  pointer-events: none;
+  animation: beast-marquee 40s linear infinite;
+  will-change: transform;
+}
+@keyframes beast-marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* ---------- Rank header (DAY N + compact rank line) ---------- */
+html[data-look='beast'] .rank-beast h1 {
+  font-size: clamp(56px, 7vw, 92px);
+  line-height: 0.92;
+  letter-spacing: 0.01em;
+}
+html[data-look='beast'] .rank-beast h1 b {
+  font-weight: 400;
+  color: var(--primary);
+}
+html[data-look='beast'] .rank-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text);
+}
+html[data-look='beast'] .rank-line span {
+  padding: 4px 9px;
+  border-radius: 3px;
+  background: #1b1b1b;
+  transform: skew(-8deg);
+}
+html[data-look='beast'] .rank-line span:first-child {
+  background: var(--primary);
+  color: #0b0b0b;
+}
+html[data-look='beast'] .page-head .rank + p {
+  font-weight: 700;
+}
+
+/* ---------- Today ---------- */
+html[data-look='beast'] .today-hero {
+  background: transparent;
+  border: 0;
+  padding: 18px 0 8px;
+  box-shadow: none;
+  border-radius: 0;
+}
+html[data-look='beast'] .today-hero::after {
+  display: none;
+}
+html[data-look='beast'] .today-hero p {
+  color: var(--text);
+  font-weight: 700;
+}
+html[data-look='beast'] .hero-pill {
+  border-radius: 4px;
+  background: #151515;
+  border-color: #262626;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 900;
+  font-size: 12px;
+}
+html[data-look='beast'] .lumi-card figcaption strong {
+  font-family: 'Anton', Impact, sans-serif;
+  font-weight: 400;
+  text-transform: uppercase;
+  font-size: 18px;
+}
+html[data-look='beast'] .week-dots li {
+  border-radius: 2px;
+  transform: skew(-12deg);
+  background: #262626;
+}
+html[data-look='beast'] .week-dots li.on {
+  background: var(--primary);
+}
+html[data-look='beast'] .progress-ring circle {
+  stroke: #262626;
+}
+html[data-look='beast'] .progress-ring circle + circle {
+  stroke: var(--primary);
+}
+html[data-look='beast'] .daily-progress {
+  border-radius: 2px;
+  background: #262626;
+}
+html[data-look='beast'] .daily-progress > span {
+  border-radius: 2px;
+  background: linear-gradient(90deg, #d4ff00, #ff3d00);
+}
+html[data-look='beast'] .today-routine,
+html[data-look='beast'] .today-reminder {
+  border-radius: 4px;
+}
+html[data-look='beast'] .tiny-checkbox {
+  border-radius: 3px;
+}
+html[data-look='beast'] .section-label h2 {
+  font-size: 26px;
+}
+html[data-look='beast'] .mini-empty h3 {
+  font-size: 22px;
+}
+/* The Gym card on Today: lime "go" card until the gym is done. */
+html[data-look='beast'] .space-stat.gym-card.is-todo {
+  background: var(--primary);
+  color: #0b0b0b;
+  border-left: 0;
+}
+html[data-look='beast'] .space-stat.gym-card.is-todo .stat-label,
+html[data-look='beast'] .space-stat.gym-card.is-todo small,
+html[data-look='beast'] .space-stat.gym-card.is-todo .gym-card-arrow {
+  color: #0b0b0b;
+}
+html[data-look='beast'] .space-stat.gym-card.is-todo .stat-icon {
+  background: #0b0b0b;
+  color: var(--primary);
+}
+html[data-look='beast'] .space-stat.gym-card.is-todo strong {
+  font-size: 30px;
+  transform: skew(-4deg);
+  transform-origin: left;
+}
+html[data-look='beast'] a.space-stat.gym-card.is-todo:hover {
+  background: var(--primary-hover);
+}
+
+/* ---------- Gym ---------- */
+html[data-look='beast'] .gym-tabs a[aria-current='page']::after {
+  background: var(--primary);
+}
+/* The "go" card: solid lime, black text, skewed −4°. The skew is on a backdrop so
+   inputs and buttons inside stay square to the pointer. */
+html[data-look='beast'] .gym-hero {
+  position: relative;
+  isolation: isolate;
+  background: none;
+  border: 0;
+  color: #0b0b0b;
+  padding: 26px 30px;
+}
+html[data-look='beast'] .gym-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--primary);
+  border-radius: 6px;
+  transform: skew(-4deg);
+}
+html[data-look='beast'] .gym-hero .label {
+  color: #0b0b0b;
+}
+html[data-look='beast'] .gym-go {
+  font-family: 'Anton', Impact, sans-serif;
+  font-size: clamp(34px, 4.6vw, 58px);
+  line-height: 0.95;
+  text-transform: uppercase;
+  transform: skew(-4deg);
+  transform-origin: left bottom;
+}
+html[data-look='beast'] .gym-hero .gym-nudge {
+  font-family: var(--font-text);
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0;
+}
+html[data-look='beast'] .gym-hero .btn-primary {
+  background: #0b0b0b;
+  color: var(--primary);
+}
+html[data-look='beast'] .gym-hero .btn-primary:hover:not(:disabled) {
+  background: #0b0b0b;
+  box-shadow:
+    0 0 0 2px var(--primary),
+    0 0 0 4px #0b0b0b;
+}
+html[data-look='beast'] .gym-hero .btn-quiet {
+  border-color: #0b0b0b;
+  color: #0b0b0b;
+}
+html[data-look='beast'] .gym-hero .btn-quiet:hover:not(:disabled) {
+  background: #0b0b0b14;
+  border-color: #0b0b0b;
+}
+html[data-look='beast'] .gym-hero :focus-visible {
+  outline-color: #0b0b0b;
+}
+/* The tick: a black block with a lime check; done turns hot orange. */
+html[data-look='beast'] .gym-tick {
+  border-radius: 4px;
+  border: 0;
+  background: #0b0b0b;
+  color: var(--primary);
+  min-height: 64px;
+  transition:
+    transform 200ms var(--ease-out),
+    background 150ms;
+}
+html[data-look='beast'] .gym-tick small {
+  color: #b5b5b5;
+}
+html[data-look='beast'] .gym-tick strong {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-weight: 900;
+}
+html[data-look='beast'] .gym-tick:hover:not(:disabled) {
+  border-color: transparent;
+  box-shadow: 0 0 0 2px var(--primary);
+}
+html[data-look='beast'] .gym-tick-box {
+  border-radius: 4px;
+  border-color: var(--primary);
+  transform: skew(-8deg);
+  color: #0b0b0b;
+}
+/* Black on hot orange: white would be only 3.5:1. */
+html[data-look='beast'] .gym-tick.is-on {
+  background: var(--hot);
+  color: #0b0b0b;
+  transform: scale(1.03);
+}
+html[data-look='beast'] .gym-tick.is-on small {
+  color: #0b0b0b;
+}
+html[data-look='beast'] .gym-tick.is-on .gym-tick-box {
+  background: #0b0b0b;
+  border-color: #0b0b0b;
+  color: var(--hot);
+}
+/* Inside a sheet or a plain card the tick sits on dark, so give it a frame. */
+html[data-look='beast'] .sheet .gym-tick:not(.is-on),
+html[data-look='beast'] .card:not(.gym-hero) .gym-tick:not(.is-on) {
+  box-shadow: inset 0 0 0 1px #2c2c2c;
+}
+html[data-look='beast'] .gym-ring-track {
+  stroke: #262626;
+}
+html[data-look='beast'] .gym-ring-fill {
+  stroke: var(--primary);
+}
+html[data-look='beast'] .gym-ring[data-tone='over'] .gym-ring-fill {
+  stroke: #b0b0b0;
+}
+html[data-look='beast'] .gym-ring-center small {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 900;
+}
+html[data-look='beast'] .gym-meter {
+  border-radius: 2px;
+  background: #262626;
+}
+html[data-look='beast'] .gym-meter i {
+  border-radius: 2px;
+  /* Food meters never look red (GYM.md §6). */
+  background: linear-gradient(90deg, #d4ff00, #ffe600);
+}
+html[data-look='beast'] .gym-meter[data-tone='neutral'] i {
+  background: #b0b0b0;
+}
+html[data-look='beast'] .gym-streak {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: -4px 0 2px;
+}
+html[data-look='beast'] .gym-streak strong {
+  font-family: 'Anton', Impact, sans-serif;
+  font-weight: 400;
+  font-size: 34px;
+  line-height: 1;
+  color: var(--hot);
+}
+html[data-look='beast'] .gym-streak span,
+html[data-look='beast'] .gym-streak-line {
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+html[data-look='beast'] .gym-streak-line {
+  color: var(--hot);
+}
+html[data-look='beast'] .gym-calm {
+  border-radius: 4px;
+  background: #1b1b1b;
+}
+html[data-look='beast'] .gym-cheer {
+  border-radius: 4px;
+  background: var(--hot);
+  color: #0b0b0b;
+  text-transform: uppercase;
+  font-weight: 900;
+}
+html[data-look='beast'] .gym-cheer svg {
+  color: #0b0b0b;
+}
+html[data-look='beast'] .badge-pr {
+  background: var(--hot);
+  color: #0b0b0b;
+  border-radius: 3px;
+}
+html[data-look='beast'] .sets-table thead th {
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 900;
+}
+html[data-look='beast'] .sets-table input[type='checkbox'],
+html[data-look='beast'] input[type='checkbox'] {
+  accent-color: var(--primary);
+}
+html[data-look='beast'] .ex-card,
+html[data-look='beast'] .ex-image,
+html[data-look='beast'] .food-pick-list button {
+  border-radius: 4px;
+}
+html[data-look='beast'] .gym-cal-day {
+  border-radius: 4px;
+}
+html[data-look='beast'] .gym-cal-day[data-today='true'] {
+  box-shadow: inset 0 0 0 2px var(--primary);
+}
+html[data-look='beast'] [data-dot='gym'] {
+  background: var(--primary);
+}
+html[data-look='beast'] [data-dot='steps'] {
+  background: #f4f4f4;
+}
+html[data-look='beast'] [data-dot='food'] {
+  background: var(--hot);
+}
+
+/* ---------- Sign-in ---------- */
+html[data-look='beast'] .app-shell {
+  position: relative;
+  isolation: isolate;
+}
+html[data-look='beast'] .look-marquee {
+  position: absolute;
+  z-index: -1;
+  left: 0;
+  right: 0;
+  top: 4px;
+  overflow: hidden;
+  pointer-events: none;
+}
+html[data-look='beast'] .look-marquee span {
+  display: inline-block;
+  white-space: nowrap;
+  font-family: 'Anton', Impact, sans-serif;
+  font-size: 120px;
+  line-height: 1;
+  color: transparent;
+  -webkit-text-stroke: 1px #2a2a2a;
+  animation: beast-marquee 26s linear infinite;
+  will-change: transform;
+}
+html[data-look='beast'] .app-header {
+  position: relative;
+}
+html[data-look='beast'] .look-hero[data-hero='beast'] {
+  position: relative;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--primary);
+  color: #0b0b0b;
+  padding: clamp(28px, 5vw, 64px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 22px;
+  min-height: 520px;
+}
+html[data-look='beast'] .look-hero[data-hero='beast'] h1 {
+  font-size: clamp(64px, 9vw, 148px);
+  line-height: 0.88;
+  letter-spacing: 0;
+}
+html[data-look='beast'] .look-hero[data-hero='beast'] .lh-sub {
+  max-width: 420px;
+  font-size: 19px;
+  font-weight: 700;
+  position: relative;
+  z-index: 1;
+}
+html[data-look='beast'] .lh-tags {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  position: relative;
+  z-index: 1;
+  max-width: 62%;
+}
+html[data-look='beast'] .lh-tags li {
+  padding: 6px 12px;
+  border-radius: 3px;
+  background: #0b0b0b;
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transform: skew(-8deg);
+}
+html[data-look='beast'] .lh-stripes {
+  position: absolute;
+  right: -30px;
+  bottom: -30px;
+  width: 260px;
+  height: 260px;
+  background: repeating-linear-gradient(
+    -45deg,
+    #0b0b0b 0 14px,
+    transparent 14px 30px
+  );
+  background-size: 42.43px 42.43px;
+  animation: beast-stripes 1.2s linear infinite;
+  pointer-events: none;
+}
+@keyframes beast-stripes {
+  to {
+    background-position: 42.43px 0;
+  }
+}
+html[data-look='beast'] .login-panel {
+  background: #0f0f0f;
+  border: 1px solid #1f1f1f;
+  border-radius: 6px;
+}
+html[data-look='beast'] .welcome-icon,
+html[data-look='beast'] .login-eyebrow,
+html[data-look='arcade'] .welcome-icon,
+html[data-look='arcade'] .login-eyebrow {
+  display: none;
+}
+html[data-look='beast'] .login-panel h2 {
+  font-size: 48px;
+  letter-spacing: 0.01em;
+}
+html[data-look='beast'] .login-panel label {
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: 900;
+  font-size: 12px;
+}
+html[data-look='beast'] .login-panel input:not([type='checkbox']) {
+  border-radius: 4px;
+  background: #1b1b1b;
+  border-color: #2c2c2c;
+}
+html[data-look='beast'] .login-panel input:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary);
+}
+html[data-look='beast'] .primary-button {
+  min-height: 52px;
+  font-size: 15px;
+}
+html[data-look='beast'] .auth-demo {
+  border-radius: 4px;
+  border: 1px dashed #d4ff0099;
+  background: transparent;
+  font-size: 13px;
+}
+/* Google's own button lives in a light iframe: match its colour scheme so the
+   browser does not paint an opaque white box behind it. */
+html[data-look='beast'] .google-button,
+html[data-look='arcade'] .google-button {
+  color-scheme: light;
+  background: transparent;
+  border: 0;
+}
+html[data-look='beast'] .google-placeholder {
+  border-radius: 4px;
+  background: transparent;
+  border-color: #333;
+  font-size: 13px;
+}
+html[data-look='beast'] .google-letter {
+  color: var(--text);
+}
+html[data-look='beast'] .session-note,
+html[data-look='beast'] .error-message {
+  border-radius: 4px;
+}
+html[data-look='beast'] .login-footer {
+  border-top-color: #1f1f1f;
+  font-weight: 900;
+}
+@media (max-width: 980px) {
+  html[data-look='beast'] .look-hero[data-hero='beast'] {
+    min-height: 0;
+  }
+}
+@media (max-width: 640px) {
+  html[data-look='beast'] .look-marquee span {
+    font-size: 80px;
+  }
+  html[data-look='beast'] .look-hero[data-hero='beast'] {
+    padding: 28px 22px 34px;
+  }
+  html[data-look='beast'] .lh-stripes {
+    width: 150px;
+    height: 150px;
+  }
+  html[data-look='beast'] .lh-tags {
+    max-width: 100%;
+    padding-right: 90px;
+  }
+  html[data-look='beast'] .login-panel h2 {
+    font-size: 40px;
+  }
+  html[data-look='beast'] .gym-space > .page-head::before,
+  html[data-look='beast'] .today-hero::before {
+    font-size: 96px;
+  }
+}
+@media (max-width: 980px) {
+  /* The hero leads on small screens, kept short so the form is close. */
+  html[data-look='beast'] .look-hero[data-hero='beast'] {
+    order: -2;
+  }
+}
+@media (max-width: 640px) {
+  html[data-look='beast'] .look-hero[data-hero='beast'] {
+    gap: 14px;
+    padding: 26px 22px 28px;
+  }
+  html[data-look='beast'] .look-hero[data-hero='beast'] h1 {
+    font-size: 64px;
+  }
+  html[data-look='beast'] .look-hero[data-hero='beast'] .lh-sub {
+    font-size: 16px;
+    padding-right: 70px;
+  }
+  html[data-look='beast'] .lh-tags {
+    display: none;
+  }
+  html[data-look='beast'] .lh-stripes {
+    width: 110px;
+    height: 110px;
+  }
+}
+/* On Today the marquee runs behind "DAY N", not behind the routine line. */
+html[data-look='beast'] .today-hero::before {
+  top: 30px;
+  margin-top: 0;
+}

@@ -6,11 +6,13 @@ import 'auth/auth_api.dart';
 import 'auth/auth_controller.dart';
 import 'auth/google_identity.dart';
 import 'auth/token_store.dart';
+import 'gym/gym_controller.dart';
 import 'config.dart';
 import 'screens/login_screen.dart';
 import 'screens/home_screen.dart';
 import 'theme/app_theme.dart';
 import 'theme/theme_controller.dart';
+import 'theme/tokens.dart';
 import 'money/money_palette.dart';
 import 'spendsense/app.dart';
 import 'spendsense/core/host_app.dart';
@@ -30,6 +32,8 @@ void configureMoney() {
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   configureMoney();
+  // Gym: drift file, Health Connect and the "lifeos/gym" native channel.
+  GymEnv.useDevice();
   final db = AppDatabase.openDefault();
   // Quick Settings tile opens just the quick-add screen.
   if (PlatformDispatcher.instance.defaultRouteName == '/quick-add') {
@@ -74,26 +78,42 @@ class _LifeOsAppState extends State<LifeOsApp> {
       widget.theme ?? ThemeController(MemoryPreferenceStore());
   static final _light = buildTheme(Brightness.light);
   static final _dark = buildTheme(Brightness.dark);
+  static final _looks = <Look, ThemeData>{};
+
+  /// Beast Mode / Level Up: one dark theme each, built once.
+  static ThemeData _lookTheme(Look look) =>
+      _looks[look] ??= buildTheme(Brightness.dark, look);
+
+  /// The look on screen. A look change swaps the theme at once: the looks
+  /// use different fonts and shapes, which do not blend.
+  Look? _shownLook;
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: _theme,
-    builder: (context, _) => MaterialApp(
-      title: 'LifeOS',
-      debugShowCheckedModeBanner: false,
-      theme: _light,
-      darkTheme: _dark,
-      themeMode: _theme.mode,
-      home: AnimatedBuilder(
-        animation: widget.controller,
-        builder: (context, _) => widget.controller.account == null
-            ? LoginScreen(controller: widget.controller)
-            : HomeScreen(
-                key: ValueKey(widget.controller.account!.id),
-                controller: widget.controller,
-                theme: _theme,
-              ),
-      ),
-    ),
+    builder: (context, _) {
+      final lookChanged = _shownLook != null && _shownLook != _theme.look;
+      _shownLook = _theme.look;
+      return MaterialApp(
+        title: 'LifeOS',
+        debugShowCheckedModeBanner: false,
+        themeAnimationDuration: lookChanged
+            ? Duration.zero
+            : kThemeAnimationDuration,
+        theme: _theme.look.darkOnly ? _lookTheme(_theme.look) : _light,
+        darkTheme: _theme.look.darkOnly ? _lookTheme(_theme.look) : _dark,
+        themeMode: _theme.effectiveMode,
+        home: AnimatedBuilder(
+          animation: widget.controller,
+          builder: (context, _) => widget.controller.account == null
+              ? LoginScreen(controller: widget.controller)
+              : HomeScreen(
+                  key: ValueKey(widget.controller.account!.id),
+                  controller: widget.controller,
+                  theme: _theme,
+                ),
+        ),
+      );
+    },
   );
 }

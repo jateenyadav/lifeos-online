@@ -8,8 +8,10 @@ import { hashToken } from '../src/auth.js';
 import { createAccountDeletion } from '../src/account-deletion.js';
 import { workspaceModels } from '../src/workspace-models.js';
 import { moneyModels } from '../src/money/store-mongo.js';
+import { gymModels } from '../src/gym/store-mongo.js';
 
 const moneyNames = Object.keys(moneyModels).map((name) => `money.${name}`);
+const gymNames = Object.keys(gymModels).map((name) => `gym.${name}`);
 
 let passwordHash;
 before(async () => {
@@ -28,6 +30,7 @@ function fixture({
   const collections = [
     ...Object.keys(workspaceModels),
     ...moneyNames,
+    ...gymNames,
     'aiKnowledge',
     'aiUsage',
   ];
@@ -99,6 +102,9 @@ function fixture({
     money: Object.fromEntries(
       Object.keys(moneyModels).map((name) => [name, models[`money.${name}`]]),
     ),
+    gym: Object.fromEntries(
+      Object.keys(gymModels).map((name) => [name, models[`gym.${name}`]]),
+    ),
     transaction: async (action) => {
       const snapshot = structuredClone(records);
       try {
@@ -162,7 +168,7 @@ function fixture({
   };
 }
 
-test('deletion removes the owner, all sessions, every space, hidden payments and AI knowledge only', async () => {
+test('deletion removes the owner, all sessions, every space, hidden payments, gym records and AI knowledge only', async () => {
   const saved = fixture();
   const response = await saved.remove().expect(204);
   assert.match(response.headers['set-cookie'][0], /lifeos_session=;/);

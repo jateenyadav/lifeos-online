@@ -1,7 +1,7 @@
 name: lifeos_mobile
 description: LifeOS shared-account login for Android and iOS.
 publish_to: none
-version: 0.3.0+3
+version: 0.4.0+4
 environment:
   sdk: ^3.11.0
 dependencies:
@@ -28,6 +28,10 @@ dependencies:
   pointycastle: ^4.0.0
   local_auth: ^3.0.2
   google_sign_in_platform_interface: ^3.1.0
+  health: ^13.3.2
+  cached_network_image: ^3.4.1
+  mobile_scanner: ^7.5.0
+  flutter_cache_manager: ^3.5.0
 dev_dependencies:
   integration_test:
     sdk: flutter
@@ -36,6 +40,9 @@ dev_dependencies:
   flutter_lints: ^6.0.0
 flutter:
   uses-material-design: true
+  assets:
+    # Gym exercise + food data (copied by scripts/gym-data.mjs).
+    - assets/gym/
   fonts:
     - family: Jakarta
       fonts:
@@ -65,3 +72,21 @@ flutter:
           weight: 600
         - asset: assets/fonts/Manrope-700.ttf
           weight: 700
+    # Beast Mode + Level Up looks (docs/design/LOOKS.md), SIL Open Font License.
+    - family: Anton
+      fonts:
+        - asset: assets/fonts/Anton-400.ttf
+    - family: Archivo
+      fonts:
+        - asset: assets/fonts/Archivo-500.ttf
+          weight: 500
+        - asset: assets/fonts/Archivo-700.ttf
+          weight: 700
+        - asset: assets/fonts/Archivo-900.ttf
+          weight: 900
+    - family: PressStart2P
+      fonts:
+        - asset: assets/fonts/PressStart2P-400.ttf
+    - family: VT323
+      fonts:
+        - asset: assets/fonts/VT323-400.ttf

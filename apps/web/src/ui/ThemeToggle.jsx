@@ -1,13 +1,15 @@
 import { Monitor, Moon, Sun } from 'lucide-react';
-import { useThemeToggle } from './prefs.js';
+import { darkOnly, useLook, useThemeToggle } from './prefs.js';
 
 export const themeIcons = { system: Monitor, light: Sun, dark: Moon };
 export const themeNames = { system: 'System', light: 'Light', dark: 'Dark' };
 const nextTheme = { system: 'light', light: 'dark', dark: 'system' };
 
-/** One button that cycles System → Light → Dark. */
+/** One button that cycles System → Light → Dark. Hidden in the dark-only looks. */
 export default function ThemeToggle() {
   const [theme, cycle] = useThemeToggle();
+  const look = useLook();
+  if (darkOnly(look)) return null;
   const Icon = themeIcons[theme] ?? Monitor;
   return (
     <button

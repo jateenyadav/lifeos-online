@@ -39,7 +39,13 @@ function loadGoogle() {
   return googleScript;
 }
 
-export default function GoogleButton({ onCredential, onError, disabled }) {
+export default function GoogleButton({
+  onCredential,
+  onError,
+  disabled,
+  label = 'Continue with Google',
+  theme = 'outline',
+}) {
   const container = useRef(null);
   const disabledRef = useRef(disabled);
   const [status, setStatus] = useState('loading');
@@ -82,7 +88,7 @@ export default function GoogleButton({ onCredential, onError, disabled }) {
           previousWidth = width;
           container.current.replaceChildren();
           google.accounts.id.renderButton(container.current, {
-            theme: 'outline',
+            theme,
             size: 'large',
             shape: 'rectangular',
             text: 'continue_with',
@@ -109,7 +115,7 @@ export default function GoogleButton({ onCredential, onError, disabled }) {
       observer?.disconnect();
       if (resizeButton) window.removeEventListener('resize', resizeButton);
     };
-  }, [clientId, onCredential, onError, attempt]);
+  }, [clientId, onCredential, onError, attempt, theme]);
 
   if (!clientId)
     return (
@@ -118,7 +124,7 @@ export default function GoogleButton({ onCredential, onError, disabled }) {
           <span className="google-letter" aria-hidden="true">
             G
           </span>
-          Continue with Google
+          {label}
         </button>
         <p className="setup-note">
           Google sign-in needs your Google client ID. Run npm run setup:google.

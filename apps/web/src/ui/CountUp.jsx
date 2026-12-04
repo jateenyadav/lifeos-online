@@ -1,9 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { useMotion } from './prefs.js';
+import { useLook, useMotion } from './prefs.js';
 
-/** Counts a number up once on first show (650 ms, ease-out). Static when motion is off. */
+/**
+ * Counts a number up once on first show (ease-out: 650 ms in Classic, 1.2 s in Beast
+ * Mode and Level Up). Static when motion is off.
+ */
 export default function CountUp({ value, format = String, className = '' }) {
   const moving = useMotion();
+  const duration = useLook() === 'classic' ? 650 : 1200;
   const [shown, setShown] = useState(moving ? 0 : value);
   const started = useRef(false);
   useEffect(() => {
@@ -18,7 +22,7 @@ export default function CountUp({ value, format = String, className = '' }) {
     const begin = performance.now();
     let frame;
     const tick = (now) => {
-      const progress = Math.min(1, (now - begin) / 650);
+      const progress = Math.min(1, (now - begin) / duration);
       const eased = 1 - (1 - progress) ** 3;
       setShown(progress >= 1 ? value : Math.round(value * eased));
       if (progress < 1) frame = requestAnimationFrame(tick);
@@ -26,6 +30,6 @@ export default function CountUp({ value, format = String, className = '' }) {
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [value, moving]);
+  }, [value, moving, duration]);
   return <span className={`count-up ${className}`}>{format(shown)}</span>;
 }

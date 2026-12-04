@@ -49,6 +49,7 @@ It must not copy SpendSense (no glassmorphism purple gradient, no Plus Jakarta S
 
 Space colours (icon tiles, small accents only, never whole-page washes): Today mint, Notes sky,
 Workouts coral, Routines amber, Money `#2DD4BF` teal, AI `#A3E635` lime.
+Gym pink: `#F472B6` dark / `#C2185B` light (token `--space-gym`, `apps/web/src/gym/gym-base.css`).
 Charts: categorical order mint, sky, coral, amber, teal, lime, `#F472B6` pink, `#C084FC` lilac,
 `#94A3B8` slate (validated for both backgrounds). No rainbow gradients on text.
 

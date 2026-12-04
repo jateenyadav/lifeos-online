@@ -13,6 +13,8 @@ import {
 import { createCloudAi } from './ai-cloud.js';
 import { createAccountDeletion } from './account-deletion.js';
 import { moneyModels, mongoMoney } from './money/store-mongo.js';
+import { gymModels, mongoGym } from './gym/store-mongo.js';
+import { gymLimits } from './gym/schemas.js';
 
 const config = readConfig();
 await mongoose.connect(config.mongoUri, { serverSelectionTimeoutMS: 10000 });
@@ -24,6 +26,7 @@ await Promise.all(
     AiUsage,
     ...Object.values(workspaceModels),
     ...Object.values(moneyModels),
+    ...Object.values(gymModels),
   ].map((model) => model.createIndexes()),
 );
 const deleteAccountData = createAccountDeletion();
@@ -33,6 +36,7 @@ const app = createApp({
   sessions: mongoSessions,
   workspaces: mongoWorkspaces,
   money: mongoMoney,
+  gym: mongoGym,
   aiKnowledge: mongoAiKnowledge,
   cloudAi: createCloudAi({ ...config.cloudAi, usage: mongoAiUsage }),
   deleteAccountData,
@@ -66,8 +70,20 @@ async function sweepDemoAccounts() {
     console.error(`Demo sweep failed: ${error.message}`);
   }
 }
+// Gym tombstones older than 90 days are no longer needed by any device.
+async function purgeGymTombstones() {
+  try {
+    await mongoGym.purgeTombstones(
+      Date.now() - gymLimits.tombstoneDays * 86400000,
+    );
+  } catch (error) {
+    console.error(`Gym tombstone purge failed: ${error.message}`);
+  }
+}
 void sweepDemoAccounts();
+void purgeGymTombstones();
 setInterval(sweepDemoAccounts, 3600000).unref();
+setInterval(purgeGymTombstones, 24 * 3600000).unref();
 server.on('error', (error) => {
   console.error(`API could not start: ${error.code}`);
   void mongoose.disconnect().finally(() => process.exit(1));

@@ -1,0 +1,284 @@
+/* The Look picker (Settings and the top-bar popover). Each card's preview paints with
+   its own look's colours, so all three read correctly whatever look is active. */
+
+.look-menu {
+  position: relative;
+}
+.look-menu > .icon-button {
+  width: 44px;
+  height: 44px;
+}
+.look-popover {
+  width: min(560px, calc(100vw - 24px));
+  padding: 14px;
+}
+.look-picker {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.look-picker legend {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+  padding: 0;
+}
+.look-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.look-card {
+  position: relative;
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  padding: 8px;
+  min-height: 44px;
+  border-radius: var(--radius-md);
+  border: 2px solid var(--surface-border);
+  background: var(--surface-2);
+  cursor: pointer;
+  transition: border-color var(--fast);
+}
+.look-card:hover {
+  border-color: color-mix(in srgb, var(--primary) 50%, var(--surface-border));
+}
+.look-card[data-checked='true'] {
+  border-color: var(--primary);
+}
+.look-card:has(input:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.look-card-name {
+  font-weight: 800;
+  font-size: 14px;
+  margin-top: 4px;
+}
+.look-card small {
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+html[data-look='arcade'] .look-card {
+  border: 0;
+  box-shadow: var(--px-sm);
+  margin: 3px;
+}
+html[data-look='arcade'] .look-card[data-checked='true'] {
+  box-shadow:
+    var(--px-sm),
+    inset 0 0 0 3px var(--yellow);
+}
+html[data-look='arcade'] .look-card-name {
+  font-family: var(--font-display);
+  font-size: 9px;
+  font-weight: 400;
+  font-size-adjust: none;
+  line-height: 1.6;
+  text-transform: uppercase;
+}
+html[data-look='arcade'] .look-card small {
+  font-size: 15px;
+}
+html[data-look='beast'] .look-card-name {
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 900;
+}
+
+/* ----- previews ----- */
+.look-preview {
+  display: grid;
+  gap: 6px;
+  height: 108px;
+  padding: 10px;
+  overflow: hidden;
+  font-size-adjust: none;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.lp-head {
+  line-height: 1;
+}
+.lp-go {
+  justify-self: start;
+  padding: 4px 7px;
+  font-size: 10px;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.lp-card {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+}
+.lp-ring {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border-radius: 50%;
+}
+.lp-bar {
+  flex: 1;
+  height: 6px;
+  overflow: hidden;
+}
+.lp-bar i {
+  display: block;
+  height: 100%;
+  width: 70%;
+  transform-origin: left;
+  transform: scaleX(0.6);
+  transition: transform 600ms cubic-bezier(0.2, 0.9, 0.2, 1);
+}
+.look-card:hover .lp-bar i,
+.look-card[data-checked='true'] .lp-bar i {
+  transform: scaleX(1);
+}
+
+.look-preview[data-preview='beast'] {
+  background: #0b0b0b;
+  border-radius: 4px;
+  color: #f4f4f4;
+}
+[data-preview='beast'] .lp-head {
+  font-family: 'Anton', Impact, sans-serif;
+  font-size: 22px;
+}
+[data-preview='beast'] .lp-head b {
+  font-weight: 400;
+  color: #d4ff00;
+}
+[data-preview='beast'] .lp-go {
+  font-family: 'Anton', Impact, sans-serif;
+  background: #d4ff00;
+  color: #0b0b0b;
+  border-radius: 3px;
+  transform: skew(-4deg);
+}
+[data-preview='beast'] .lp-card {
+  background: #151515;
+  border-left: 3px solid #d4ff00;
+  border-radius: 3px;
+}
+[data-preview='beast'] .lp-ring {
+  border: 3px solid #d4ff00;
+  border-right-color: #262626;
+}
+[data-preview='beast'] .lp-bar {
+  background: #262626;
+  border-radius: 2px;
+}
+[data-preview='beast'] .lp-bar i {
+  background: linear-gradient(90deg, #d4ff00, #ff3d00);
+}
+
+.look-preview[data-preview='arcade'] {
+  background:
+    radial-gradient(2px 2px at 80% 20%, #fff, transparent),
+    radial-gradient(2px 2px at 30% 75%, #fff, transparent), #140c2b;
+  color: #fff;
+}
+[data-preview='arcade'] .lp-head {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 11px;
+  color: #ffe14d;
+  text-shadow: 2px 2px 0 #ff2e88;
+}
+[data-preview='arcade'] .lp-xp {
+  display: block;
+  height: 6px;
+  background: repeating-linear-gradient(90deg, #7dff6b 0 5px, #000 5px 7px);
+  width: 64%;
+}
+[data-preview='arcade'] .lp-go {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 7px;
+  background: #ff2e88;
+  color: #000;
+  box-shadow:
+    0 -2px 0 #000,
+    0 2px 0 #000,
+    -2px 0 0 #000,
+    2px 0 0 #000;
+}
+[data-preview='arcade'] .lp-card {
+  background: #2b1d5c;
+  box-shadow:
+    0 -2px 0 #000,
+    0 2px 0 #000,
+    -2px 0 0 #000,
+    2px 0 0 #000;
+}
+[data-preview='arcade'] .lp-ring {
+  border-radius: 0;
+  border: 3px solid #5ef0ff;
+}
+[data-preview='arcade'] .lp-bar {
+  background: #000;
+}
+[data-preview='arcade'] .lp-bar i {
+  background: repeating-linear-gradient(90deg, #7dff6b 0 5px, #4fd63d 5px 7px);
+  transition-timing-function: steps(5, end);
+}
+
+.look-preview[data-preview='classic'] {
+  background: linear-gradient(135deg, #0b1220, #12203a);
+  border-radius: 10px;
+  color: #e8eef9;
+}
+[data-preview='classic'] .lp-head {
+  font-family: 'Sora', 'Manrope', sans-serif;
+  font-weight: 700;
+  font-size: 18px;
+  letter-spacing: -0.02em;
+}
+[data-preview='classic'] .lp-head b {
+  color: #34d399;
+}
+[data-preview='classic'] .lp-go {
+  font-family: 'Manrope', sans-serif;
+  font-weight: 700;
+  background: #131f35;
+  border: 1px solid #22314f;
+  border-radius: 999px;
+}
+[data-preview='classic'] .lp-card {
+  background: #131f35;
+  border: 1px solid #22314f;
+  border-radius: 10px;
+}
+[data-preview='classic'] .lp-ring {
+  border: 3px solid #34d399;
+  border-right-color: #22345a;
+}
+[data-preview='classic'] .lp-bar {
+  background: #22345a;
+  border-radius: 99px;
+}
+[data-preview='classic'] .lp-bar i {
+  background: #34d399;
+  border-radius: 99px;
+}
+
+@media (max-width: 520px) {
+  .look-cards {
+    grid-template-columns: 1fr;
+  }
+  .look-card {
+    grid-template-columns: 120px 1fr;
+    align-items: center;
+    column-gap: 12px;
+  }
+  .look-preview {
+    grid-row: span 2;
+    height: 96px;
+  }
+}

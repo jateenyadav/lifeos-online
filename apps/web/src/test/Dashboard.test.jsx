@@ -49,13 +49,14 @@ test('loads Today and navigates to the spaces with real addresses', async () => 
       expect.anything(),
     ),
   );
-  expect(within(nav).getAllByRole('link')).toHaveLength(5);
+  expect(within(nav).getAllByRole('link')).toHaveLength(6);
   expect(
     screen.queryByRole('link', { name: 'Personal AI' }),
   ).not.toBeInTheDocument();
   for (const [title, hash, action] of [
     ['Notes & reminders', '#notes', 'New note'],
     ['Workout tracker', '#workouts', 'Log workout'],
+    ['Gym', '#gym', 'Quick session (10 min)'],
     ['Daily routines', '#routines', 'Add routine'],
     ['Money', '#money', 'Add payment'],
   ]) {

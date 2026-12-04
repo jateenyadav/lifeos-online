@@ -2,6 +2,7 @@ package com.lifeos.lifeos_mobile
 
 import android.content.Intent
 import android.os.Bundle
+import com.lifeos.lifeos_mobile.gym.GymNative
 import com.lifeos.lifeos_mobile.spendsense.NativeChannels
 import com.lifeos.lifeos_mobile.spendsense.PaymentNotificationListener
 import com.lifeos.lifeos_mobile.spendsense.ShareReceiverActivity
@@ -18,19 +19,25 @@ class MainActivity : FlutterFragmentActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         NativeChannels.register(this, flutterEngine)
+        // Gym: phone step counter, evening reminder, rest-timer buzz.
+        GymNative.register(this, flutterEngine)
         // Re-bind the payment notification listener if Android dropped it (e.g. after an update).
         PaymentNotificationListener.requestRebind(this)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) takeShared(intent)
+        if (savedInstanceState == null) {
+            takeShared(intent)
+            GymNative.takeIntent(intent)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
         takeShared(intent)
+        GymNative.takeIntent(intent)
     }
 
     /** Screenshots shared via ShareReceiverActivity → queued for Flutter. */
@@ -38,6 +45,9 @@ class MainActivity : FlutterFragmentActivity() {
         if (intent?.action != ShareReceiverActivity.ACTION_SHARED_IMAGES) return
         val paths = intent.getStringArrayListExtra(ShareReceiverActivity.EXTRA_PATHS) ?: return
         NativeChannels.addSharedImages(paths)
+        // The reader lives in Money, which only starts on its first visit:
+        // ask LifeOS to open Money so the shared screenshot is read now.
+        GymNative.requestOpen("money_share")
     }
 
     @Deprecated("Needed for the Google account chooser")
@@ -49,7 +59,9 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        NativeChannels.onPermissionResult(requestCode, grantResults)
+        if (!GymNative.onPermissionResult(requestCode, grantResults)) {
+            NativeChannels.onPermissionResult(requestCode, grantResults)
+        }
     }
 
     override fun onDestroy() {

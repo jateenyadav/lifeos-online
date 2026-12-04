@@ -2,9 +2,11 @@
  * Dev-only mock API (never bundled). Start with:
  *   MOCK_API=1 npm run dev -w apps/web          (LifeOS AI off)
  *   MOCK_API=1 MOCK_AI=1 npm run dev -w apps/web (LifeOS AI on)
- * Sign in with the demo button. Money data comes from the in-memory fake (fake-money.js).
+ * Sign in with the demo button. Money data comes from the in-memory fake (fake-money.js),
+ * Gym data from fake-gym.js (POST /api/gym/sync, made-up demo records).
  */
 import { createFakeMoney } from './fake-money.js';
+import { createFakeGym } from './fake-gym.js';
 
 const day = (offset = 0) => {
   const date = new Date();
@@ -149,6 +151,7 @@ function sampleSpaces() {
 export function mockApi() {
   const money = createFakeMoney({ seed: true });
   const spaces = sampleSpaces();
+  const gym = createFakeGym({ seed: true });
   const user = {
     id: 'demo-user',
     name: 'Aarav Sharma',
@@ -204,6 +207,12 @@ export function mockApi() {
             lifeos: { available: ai, dailyLimit: 30, remaining: 27 },
           });
         if (url === '/api/ai/knowledge') return send(200, { documents: [] });
+        if (url === '/api/gym/sync' && method === 'POST') {
+          const result = gym.handle(body, {
+            client: request.headers['x-lifeos-client'],
+          });
+          return send(result.status, result.body);
+        }
         if (url.startsWith('/api/money')) {
           const result = money.handle(method, url, body);
           if (result.bytes)
