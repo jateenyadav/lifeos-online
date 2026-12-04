@@ -4,7 +4,7 @@ A Flutter mobile app for **Android and iOS**, a matching **React website**, and 
 
 **Live website:** https://lifeos-jateen.netlify.app
 
-[![LifeOS demo: sign in, Today, notes, workouts, spending and routines](docs/demo.gif)](docs/demo.mp4)
+[![LifeOS demo: try the demo account, Today, Gym, Money, Khata and routines](docs/demo.gif)](docs/demo.mp4)
 
 ▶ [Watch the full 20-second demo with sound](docs/demo.mp4)
 
