@@ -190,22 +190,27 @@ const pause = (ms, signal) =>
     );
   });
 
-async function restoreSession(signal) {
+// Render's free server sleeps. While it wakes up, the proxy answers 502/503/504,
+// so we keep trying for up to WAKE_LIMIT_MS before giving up.
+async function untilAwake(run, signal) {
   const started = Date.now();
   for (;;) {
     try {
-      return await apiRequest('/auth/me', { signal });
+      return await run();
     } catch (failure) {
       if (
-        signal.aborted ||
+        signal?.aborted ||
         !GATEWAY_ERRORS.has(failure.status) ||
         Date.now() - started >= WAKE_LIMIT_MS
       )
         throw failure;
-      await pause(WAKE_RETRY_MS, signal);
+      await pause(WAKE_RETRY_MS, signal ?? new AbortController().signal);
     }
   }
 }
+
+const restoreSession = (signal) =>
+  untilAwake(() => apiRequest('/auth/me', { signal }), signal);
 
 export default function App() {
   useTheme();
@@ -222,6 +227,7 @@ export default function App() {
   const [name, setName] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [waking, setWaking] = useState(false);
+  const restoreRef = useRef(null);
 
   useEffect(() => {
     if (error) errorRef.current?.scrollIntoView?.({ block: 'nearest' });
@@ -239,6 +245,7 @@ export default function App() {
 
   useEffect(() => {
     const controller = new AbortController();
+    restoreRef.current = controller;
     restoreSession(controller.signal)
       .then((result) => {
         if (!controller.signal.aborted) setUser(result.user);
@@ -254,10 +261,16 @@ export default function App() {
   }, []);
 
   const authenticate = useCallback(async (path, body) => {
+    // The login form works while the session check is still running. Signing
+    // in replaces that check, so stop it instead of making the user wait.
+    restoreRef.current?.abort();
+    setRestoring(false);
     setBusy(true);
     setError('');
     try {
-      const result = await apiRequest(path, { method: 'POST', body });
+      const result = await untilAwake(() =>
+        apiRequest(path, { method: 'POST', body }),
+      );
       setUser(result.user);
       setPassword('');
       setConfirmPassword('');
@@ -278,7 +291,7 @@ export default function App() {
 
   async function submit(event) {
     event.preventDefault();
-    if (busy || restoring) return;
+    if (busy) return;
     if (!identifier.trim() || !password)
       return setError('Enter your ID/email and password.');
     if (new TextEncoder().encode(password).length > 72)
@@ -404,7 +417,7 @@ export default function App() {
                         maxLength={100}
                         value={name}
                         onChange={(event) => setName(event.target.value)}
-                        disabled={busy || restoring}
+                        disabled={busy}
                         required
                       />
                     </>
@@ -430,7 +443,7 @@ export default function App() {
                     maxLength={254}
                     value={identifier}
                     onChange={(event) => setIdentifier(event.target.value)}
-                    disabled={busy || restoring}
+                    disabled={busy}
                     required
                   />
                   <label htmlFor="password" className="password-label">
@@ -451,7 +464,7 @@ export default function App() {
                       }
                       value={password}
                       onChange={(event) => setPassword(event.target.value)}
-                      disabled={busy || restoring}
+                      disabled={busy}
                       required
                     />
                     <button
@@ -461,7 +474,7 @@ export default function App() {
                         showPassword ? 'Hide password' : 'Show password'
                       }
                       aria-pressed={showPassword}
-                      disabled={busy || restoring}
+                      disabled={busy}
                       onClick={() => setShowPassword(!showPassword)}
                     >
                       {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
@@ -485,7 +498,7 @@ export default function App() {
                         onChange={(event) =>
                           setConfirmPassword(event.target.value)
                         }
-                        disabled={busy || restoring}
+                        disabled={busy}
                         required
                       />
                       <p className="session-help">
@@ -500,7 +513,7 @@ export default function App() {
                   <button
                     className="primary-button"
                     type="submit"
-                    disabled={busy || restoring}
+                    disabled={busy}
                   >
                     {busy
                       ? registering
@@ -517,7 +530,7 @@ export default function App() {
                     type="button"
                     className="auth-demo"
                     onClick={() => authenticate('/auth/demo')}
-                    disabled={busy || restoring}
+                    disabled={busy}
                   >
                     <Sparkles size={18} aria-hidden="true" />
                     Just looking? Try the demo, no sign-up
@@ -530,7 +543,7 @@ export default function App() {
                   type="button"
                   className="auth-switch"
                   onClick={switchMode}
-                  disabled={busy || restoring}
+                  disabled={busy}
                 >
                   {registering
                     ? 'Already have an account? Sign in'
@@ -544,7 +557,7 @@ export default function App() {
                 <GoogleButton
                   onCredential={googleLogin}
                   onError={googleError}
-                  disabled={busy || restoring}
+                  disabled={busy}
                 />
                 <p className="access-note">
                   Google creates your account on your first sign-in.

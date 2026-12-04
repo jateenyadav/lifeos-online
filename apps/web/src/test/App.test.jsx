@@ -488,3 +488,47 @@ test('duplicate email errors remain visible and switching to login clears passwo
   );
   expect(screen.getByLabelText('Password', { exact: true })).toHaveValue('');
 });
+
+test('the login form works while a sleeping server is still waking up', async () => {
+  const interactions = userEvent.setup();
+  // The session check never answers, like a Render server that is still asleep.
+  let sessionCheckAborted = false;
+  fetch.mockImplementationOnce(
+    (_path, options) =>
+      new Promise((_resolve, reject) => {
+        options.signal.addEventListener('abort', () => {
+          sessionCheckAborted = true;
+          reject(new DOMException('Aborted', 'AbortError'));
+        });
+      }),
+  );
+  render(<App />);
+  expect(screen.getByText('Checking your session…')).toBeInTheDocument();
+  const signIn = screen.getByRole('button', { name: 'Sign in', exact: true });
+  expect(signIn).toBeEnabled();
+  expect(screen.getByLabelText('Your ID or email')).toBeEnabled();
+
+  // First login attempt hits the proxy while the server wakes (502), then works.
+  fetch
+    .mockResolvedValueOnce(new Response('Bad Gateway', { status: 502 }))
+    .mockResolvedValueOnce(jsonResponse({ user }));
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    await interactions.type(screen.getByLabelText('Your ID or email'), 'demo');
+    await interactions.type(
+      screen.getByLabelText('Password', { exact: true }),
+      'a-correct-password',
+    );
+    await interactions.click(signIn);
+    await act(() => vi.advanceTimersByTimeAsync(3000));
+    expect(
+      await screen.findByRole('heading', { name: 'Hello, LifeOS.' }),
+    ).toBeInTheDocument();
+  } finally {
+    vi.useRealTimers();
+  }
+  expect(sessionCheckAborted).toBe(true);
+  expect(
+    fetch.mock.calls.filter(([path]) => path === '/api/auth/login'),
+  ).toHaveLength(2);
+});
