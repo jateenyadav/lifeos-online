@@ -804,3 +804,77 @@ html:not([data-look='beast']):not([data-look='arcade'])
     height: 50px;
   }
 }
+
+/* ---------- Tablets: one hero stat across, two below (no orphan card) ---------- */
+@media (min-width: 641px) and (max-width: 899px) {
+  .workspace-shell:is(
+      [data-space='notes'],
+      [data-space='workouts'],
+      [data-space='routines']
+    )
+    .space-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .workspace-shell:is(
+      [data-space='notes'],
+      [data-space='workouts'],
+      [data-space='routines']
+    )
+    .space-stat:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ---------- Phones: comfortable tap targets and readable small type ----------
+   Applies in every space and every look. 40 px is the smallest target; 12 px the
+   smallest running text (the pixel font of Level Up keeps its own sizes). */
+@media (max-width: 640px) {
+  .workspace-shell .topbar-brand {
+    min-width: 40px;
+    min-height: 40px;
+    align-items: center;
+    justify-content: center;
+  }
+  .workspace-shell .section-label a,
+  .workspace-shell .td-head > a,
+  .workspace-shell .link-button {
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+  }
+  .workspace-shell .space-filters button,
+  .workspace-shell :is(.chip, .chips-sm .chip, .pill, .btn-sm),
+  .workspace-shell .btn {
+    min-height: 40px;
+  }
+  .workspace-shell .icon-button {
+    min-width: 40px;
+    min-height: 40px;
+  }
+  .workspace-shell .qty-stepper .icon-button {
+    width: 40px;
+    height: 40px;
+  }
+  .workspace-shell details > summary {
+    min-height: 44px;
+  }
+  /* Long button labels wrap inside the card instead of pushing it wider. */
+  .workspace-shell .btn {
+    max-width: 100%;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.2;
+    padding-block: 8px;
+  }
+  .workspace-shell .card {
+    min-width: 0;
+  }
+  html:not([data-look='arcade']) .workspace-shell :is(.tab-count, .badge) {
+    font-size: 12px;
+  }
+  html:not([data-look='arcade'])
+    .workspace-shell
+    :is(.done-word, .routine-history > span, .budget-row-top small) {
+    font-size: 12px;
+  }
+}

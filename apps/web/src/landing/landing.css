@@ -2053,8 +2053,8 @@ html.has-cursor .landing :is(input, textarea, select) {
 @media (max-width: 640px) {
   .hero-type .l-eyebrow {
     gap: 8px;
-    font-size: 10px;
-    letter-spacing: 0.06em;
+    font-size: 12px;
+    letter-spacing: 0.04em;
     white-space: nowrap;
     color: var(--text);
     text-shadow:
@@ -2062,14 +2062,37 @@ html.has-cursor .landing :is(input, textarea, select) {
       0 0 2px var(--bg);
   }
 }
-@media (max-width: 360px) {
+@media (max-width: 340px) {
   .hero-type .l-eyebrow {
-    font-size: 8.5px;
+    font-size: 10px;
     letter-spacing: 0.03em;
   }
 }
 @media (max-width: 640px) {
   .hero-title {
     text-shadow: 0 2px 24px color-mix(in srgb, var(--bg) 70%, transparent);
+  }
+}
+
+/* Phones: every control at least 40 px to tap, small labels at least 12 px. */
+@media (max-width: 640px) {
+  .l-brand {
+    min-height: 40px;
+  }
+  .l-signin {
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+  }
+  .marquee-pause {
+    width: 40px;
+    height: 40px;
+  }
+  .mv-step {
+    font-size: 12px;
+  }
+  .landing .login-footer,
+  html:not([data-look='arcade']) .landing .login-eyebrow {
+    font-size: 12px;
   }
 }

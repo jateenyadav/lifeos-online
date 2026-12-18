@@ -72,6 +72,9 @@
   --radius-md: 14px;
   --radius-lg: 20px;
   --radius-pill: 999px;
+  /* Spacing scale: inner padding of a card and the gap between cards. */
+  --card-pad: clamp(16px, 1.8vw, 24px);
+  --card-gap: clamp(12px, 1.4vw, 18px);
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --fast: 150ms;
   --normal: 220ms;

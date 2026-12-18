@@ -629,6 +629,17 @@
   gap: 16px;
   align-items: start;
 }
+/* Keep long action labels ("Copy yesterday's breakfast") inside the
+   card padding instead of widening the card's grid column. */
+.food-slot {
+  grid-template-columns: minmax(0, 1fr);
+}
+.food-slot .row-actions .btn {
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.2;
+}
 .food-slot .meal-list li:first-child {
   border-top: 0;
 }
