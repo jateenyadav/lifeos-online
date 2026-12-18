@@ -698,6 +698,14 @@ html[data-look='arcade'] .gym-hero .btn-quiet {
   color: var(--cyan);
   box-shadow: var(--px);
 }
+@media (max-width: 380px) {
+  /* the pixel font made the quick-session button wider than a small phone */
+  html[data-look='arcade'] .gym-hero .row-actions .btn {
+    white-space: normal;
+    max-width: 100%;
+    text-align: left;
+  }
+}
 html[data-look='arcade'] .gym-hero :focus-visible {
   outline-color: #000;
 }

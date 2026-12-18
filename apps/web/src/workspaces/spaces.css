@@ -1,0 +1,806 @@
+/*
+ * Inner spaces: Notes, Workouts, Routines and Money.
+ * Every rule is scoped to those four spaces, so Today and Gym keep their own design.
+ * Reveals are driven by data-rv (see ui/motion/useSpaceReveal.js) and only run
+ * when motion is allowed. Animations use the individual translate / scale
+ * properties so they never fight the hover transform.
+ */
+
+.workspace-shell[data-space='notes'] {
+  --wm: '02';
+}
+.workspace-shell[data-space='workouts'] {
+  --wm: '03';
+}
+.workspace-shell[data-space='routines'] {
+  --wm: '05';
+}
+.workspace-shell:is([data-space='money'], [data-space='spending']) {
+  --wm: '06';
+}
+
+/* ---------- Heading with a big space number behind it ---------- */
+.workspace-shell:is(
+    [data-space='notes'],
+    [data-space='workouts'],
+    [data-space='routines'],
+    [data-space='money'],
+    [data-space='spending']
+  )
+  .workspace-content
+  > :is(.space-heading, .page-head),
+.workspace-shell:is(
+    [data-space='notes'],
+    [data-space='workouts'],
+    [data-space='routines'],
+    [data-space='money'],
+    [data-space='spending']
+  )
+  .workspace-content
+  :is(.space-heading, .page-head) {
+  position: relative;
+  isolation: isolate;
+  padding-top: 8px;
+}
+.workspace-shell:is(
+    [data-space='notes'],
+    [data-space='workouts'],
+    [data-space='routines'],
+    [data-space='money'],
+    [data-space='spending']
+  )
+  .workspace-content
+  :is(.space-heading, .page-head)::after {
+  content: var(--wm);
+  position: absolute;
+  right: 0;
+  top: 50%;
+  translate: 0 -50%;
+  z-index: -1;
+  pointer-events: none;
+  font-family: var(--font-display);
+  font-weight: 800;
+  font-size: clamp(84px, 11vw, 176px);
+  line-height: 0.8;
+  letter-spacing: -0.04em;
+  color: transparent;
+  -webkit-text-stroke: 1.5px
+    color-mix(in srgb, var(--space-accent) 38%, transparent);
+  font-variant-numeric: tabular-nums;
+}
+html[data-look='beast']
+  .workspace-shell:is(
+    [data-space='notes'],
+    [data-space='workouts'],
+    [data-space='routines'],
+    [data-space='money'],
+    [data-space='spending']
+  )
+  .workspace-content
+  :is(.space-heading, .page-head)::after {
+  -webkit-text-stroke: 0;
+  color: color-mix(in srgb, var(--text) 9%, transparent);
+  font-weight: 400;
+  letter-spacing: 0;
+  font-size: clamp(96px, 13vw, 210px);
+}
+html[data-look='arcade']
+  .workspace-shell:is(
+    [data-space='notes'],
+    [data-space='workouts'],
+    [data-space='routines'],
+    [data-space='money'],
+    [data-space='spending']
+  )
+  .workspace-content
+  :is(.space-heading, .page-head)::after {
+  -webkit-text-stroke: 0;
+  color: color-mix(in srgb, var(--space-accent) 22%, transparent);
+  font-weight: 400;
+  letter-spacing: 0;
+  font-size: clamp(40px, 4.6vw, 68px);
+  line-height: 1;
+  top: 0;
+  translate: none;
+  text-shadow: 4px 4px 0 color-mix(in srgb, #000 40%, transparent);
+}
+
+/* A short accent rule above the eyebrow */
+.workspace-shell:is(
+    [data-space='notes'],
+    [data-space='workouts'],
+    [data-space='routines']
+  )
+  .space-heading
+  .space-eyebrow::before,
+.workspace-shell:is([data-space='money'], [data-space='spending'])
+  .page-head
+  .eyebrow::before {
+  content: '';
+  display: inline-block;
+  width: 22px;
+  height: 2px;
+  margin-right: 8px;
+  vertical-align: middle;
+  background: var(--space-accent);
+  border-radius: 2px;
+}
+html[data-look='arcade']
+  .workspace-shell
+  :is(.space-heading .space-eyebrow, .page-head .eyebrow)::before {
+  border-radius: 0;
+  height: 4px;
+  width: 12px;
+}
+
+/* ---------- Stats: one hero figure and two supporting ones ---------- */
+@media (min-width: 900px) {
+  .workspace-shell:is(
+      [data-space='notes'],
+      [data-space='workouts'],
+      [data-space='routines']
+    )
+    .space-stats {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .workspace-shell:is(
+      [data-space='notes'],
+      [data-space='workouts'],
+      [data-space='routines']
+    )
+    .space-stat:first-child
+    strong {
+    font-size: clamp(40px, 4.2vw, 60px);
+    line-height: 1;
+  }
+}
+.workspace-shell:is(
+    [data-space='notes'],
+    [data-space='workouts'],
+    [data-space='routines']
+  )
+  .space-stat:first-child {
+  overflow: hidden;
+}
+.workspace-shell:is(
+    [data-space='notes'],
+    [data-space='workouts'],
+    [data-space='routines']
+  )
+  .space-stat:first-child::after {
+  content: '';
+  position: absolute;
+  inset: auto -20% -60% auto;
+  width: 60%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--space-accent) 22%, transparent),
+    transparent
+  );
+  pointer-events: none;
+}
+html[data-look='beast'] .workspace-shell .space-stat:first-child::after,
+html[data-look='arcade'] .workspace-shell .space-stat:first-child::after {
+  display: none;
+}
+html[data-look='beast']
+  .workspace-shell:is(
+    [data-space='notes'],
+    [data-space='workouts'],
+    [data-space='routines']
+  )
+  .space-stat:first-child {
+  background: linear-gradient(
+    100deg,
+    color-mix(in srgb, var(--primary) 12%, var(--surface)) 0%,
+    var(--surface) 70%
+  );
+}
+
+/* ---------- Hover lift and press, per look ---------- */
+.workspace-shell:is(
+    [data-space='notes'],
+    [data-space='workouts'],
+    [data-space='routines'],
+    [data-space='money'],
+    [data-space='spending']
+  )
+  :is(
+    .note-card,
+    .workout-record,
+    .routine-record,
+    .space-stat,
+    .activity-strip,
+    .card:not(.card .card)
+  ) {
+  transition:
+    transform 260ms var(--ease-out, cubic-bezier(0.2, 0.8, 0.2, 1)),
+    box-shadow 260ms ease,
+    border-color 260ms ease,
+    background-color 260ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  html:not([data-look='beast']):not([data-look='arcade'])
+    .workspace-shell:is(
+      [data-space='notes'],
+      [data-space='workouts'],
+      [data-space='routines'],
+      [data-space='money'],
+      [data-space='spending']
+    )
+    :is(
+      .note-card,
+      .workout-record,
+      .routine-record,
+      .space-stat,
+      .card:not(.card .card)
+    ):hover {
+    transform: translateY(-3px);
+    box-shadow:
+      0 2px 6px #0000000f,
+      0 18px 40px -12px color-mix(in srgb, var(--space-accent) 35%, transparent);
+    border-color: color-mix(
+      in srgb,
+      var(--space-accent) 45%,
+      var(--surface-border)
+    );
+  }
+  html[data-look='beast']
+    .workspace-shell:is(
+      [data-space='notes'],
+      [data-space='workouts'],
+      [data-space='routines'],
+      [data-space='money'],
+      [data-space='spending']
+    )
+    :is(
+      .note-card,
+      .workout-record,
+      .routine-record,
+      .space-stat,
+      .card:not(.card .card)
+    ):hover {
+    transform: translateX(4px);
+    box-shadow: inset 4px 0 0 var(--primary);
+  }
+  html[data-look='arcade']
+    .workspace-shell:is(
+      [data-space='notes'],
+      [data-space='workouts'],
+      [data-space='routines'],
+      [data-space='money'],
+      [data-space='spending']
+    )
+    :is(
+      .note-card,
+      .workout-record,
+      .routine-record,
+      .space-stat,
+      .card:not(.card .card)
+    ):hover {
+    transform: translate(-2px, -2px);
+    box-shadow:
+      var(--px-sm),
+      5px 5px 0 #000;
+  }
+}
+.workspace-shell:is(
+    [data-space='notes'],
+    [data-space='workouts'],
+    [data-space='routines'],
+    [data-space='money'],
+    [data-space='spending']
+  )
+  :is(.note-card, .workout-record, .routine-record, a.space-stat):active {
+  transform: scale(0.985);
+  transition-duration: 90ms;
+}
+html[data-look='arcade']
+  .workspace-shell
+  :is(.note-card, .workout-record, .routine-record, a.space-stat):active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 #000;
+}
+.workspace-shell:is(
+    [data-space='notes'],
+    [data-space='workouts'],
+    [data-space='routines']
+  )
+  :is(.space-primary, .space-secondary, .routine-check):active:not(:disabled) {
+  scale: 0.96;
+}
+
+/* ---------- Notes: a pinboard ---------- */
+.workspace-shell[data-space='notes'] .notes-grid {
+  grid-auto-flow: dense;
+  gap: 18px;
+}
+@media (min-width: 760px) {
+  .workspace-shell[data-space='notes'] .note-card.pinned {
+    grid-column: span 2;
+  }
+  .workspace-shell[data-space='notes'] .note-card.pinned h2 {
+    font-family: var(--font-display);
+    font-size: clamp(22px, 2.2vw, 30px);
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+  }
+}
+html:not([data-look='beast']):not([data-look='arcade'])
+  .workspace-shell[data-space='notes']
+  .note-card {
+  background:
+    linear-gradient(
+      160deg,
+      color-mix(in srgb, var(--tone) 10%, transparent) 0%,
+      transparent 55%
+    ),
+    var(--surface);
+}
+html:not([data-look='beast']):not([data-look='arcade'])
+  .workspace-shell[data-space='notes']
+  .note-card::before {
+  left: 0;
+  right: auto;
+  top: 18px;
+  bottom: 18px;
+  width: 3px;
+  height: auto;
+  border-radius: 0 3px 3px 0;
+}
+html[data-look='beast'] .workspace-shell[data-space='notes'] .note-card {
+  border: 0;
+  border-left: 4px solid var(--tone);
+  border-radius: 6px;
+  background: var(--surface);
+}
+html[data-look='beast']
+  .workspace-shell[data-space='notes']
+  .note-card::before {
+  display: none;
+}
+html[data-look='beast'] .workspace-shell[data-space='notes'] .note-card h2 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.01em;
+}
+html[data-look='arcade']
+  .workspace-shell[data-space='notes']
+  .note-card::before {
+  left: 0;
+  right: 0;
+  height: 6px;
+  border-radius: 0;
+  opacity: 1;
+}
+@media (hover: hover) and (pointer: fine) {
+  .workspace-shell[data-space='notes'] .note-card .record-actions {
+    opacity: 0.35;
+    transition: opacity 200ms ease;
+  }
+  .workspace-shell[data-space='notes']
+    .note-card:is(:hover, :focus-within)
+    .record-actions {
+    opacity: 1;
+  }
+}
+
+/* ---------- Workouts: week chart and a timeline ---------- */
+.workspace-shell[data-space='workouts'] .activity-days > div {
+  flex: 1;
+  min-width: 0;
+  gap: 6px;
+}
+.workspace-shell[data-space='workouts'] .activity-min {
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 700;
+  min-height: 14px;
+  color: var(--space-accent);
+  font-variant-numeric: tabular-nums;
+}
+.workspace-shell[data-space='workouts'] .activity-bar {
+  position: relative;
+  display: block;
+  width: 100%;
+  max-width: 34px;
+  height: 96px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.workspace-shell[data-space='workouts'] .activity-bar::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: var(--h, 0%);
+  border-radius: inherit;
+  background: linear-gradient(
+    to top,
+    var(--space-accent),
+    color-mix(in srgb, var(--space-accent) 60%, #fff)
+  );
+  transform-origin: bottom;
+}
+html[data-look='beast'] .workspace-shell[data-space='workouts'] .activity-bar {
+  border-radius: 3px;
+}
+html[data-look='beast']
+  .workspace-shell[data-space='workouts']
+  .activity-bar::after {
+  background: var(--primary);
+}
+html[data-look='beast'] .workspace-shell[data-space='workouts'] .activity-min {
+  color: var(--primary);
+}
+html[data-look='arcade'] .workspace-shell[data-space='workouts'] .activity-bar {
+  border-radius: 0;
+  box-shadow: inset 0 0 0 2px #000;
+}
+html[data-look='arcade']
+  .workspace-shell[data-space='workouts']
+  .activity-bar::after {
+  background: var(--space-accent);
+  border-radius: 0;
+}
+.workspace-shell[data-space='workouts'] .activity-days strong {
+  width: 30px;
+  height: 30px;
+  font-size: 13px;
+  border-radius: 9px;
+}
+@media (min-width: 900px) {
+  .workspace-shell[data-space='workouts'] .activity-strip {
+    grid-template-columns: minmax(200px, 0.8fr) minmax(0, 2fr);
+    align-items: end;
+    gap: 32px;
+    padding: 24px 28px;
+  }
+  .workspace-shell[data-space='workouts'] .activity-strip h2 {
+    font-family: var(--font-display);
+    font-size: 26px;
+    line-height: 1.1;
+  }
+  .workspace-shell[data-space='workouts'] .activity-bar {
+    height: 120px;
+  }
+}
+
+.workspace-shell[data-space='workouts'] .record-list {
+  position: relative;
+  padding-left: 30px;
+}
+.workspace-shell[data-space='workouts'] .record-list::before {
+  content: '';
+  position: absolute;
+  left: 10px;
+  top: 12px;
+  bottom: 12px;
+  width: 2px;
+  border-radius: 2px;
+  background: linear-gradient(
+    to bottom,
+    var(--space-accent),
+    color-mix(in srgb, var(--space-accent) 10%, transparent)
+  );
+}
+.workspace-shell[data-space='workouts'] .workout-record {
+  position: relative;
+  overflow: visible;
+}
+.workspace-shell[data-space='workouts'] .workout-record::before {
+  content: '';
+  position: absolute;
+  left: -26px;
+  top: 28px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--bg);
+  border: 3px solid var(--space-accent);
+}
+.workspace-shell[data-space='workouts']
+  .workout-record[data-type='Cardio']::before {
+  border-color: var(--chart-2);
+}
+.workspace-shell[data-space='workouts']
+  .workout-record[data-type='Mobility']::before {
+  border-color: var(--chart-5);
+}
+html[data-look='beast']
+  .workspace-shell[data-space='workouts']
+  .record-list::before {
+  background: #2a2a2a;
+  border-radius: 0;
+}
+html[data-look='beast']
+  .workspace-shell[data-space='workouts']
+  .workout-record::before {
+  border-radius: 2px;
+  border-color: var(--primary);
+  transform: skew(-10deg);
+}
+html[data-look='arcade']
+  .workspace-shell[data-space='workouts']
+  .record-list::before {
+  background: repeating-linear-gradient(
+    to bottom,
+    var(--space-accent) 0 6px,
+    transparent 6px 12px
+  );
+  border-radius: 0;
+}
+html[data-look='arcade']
+  .workspace-shell[data-space='workouts']
+  .workout-record::before {
+  border-radius: 0;
+  border-width: 2px;
+  border-color: #000;
+  background: var(--space-accent);
+}
+
+/* ---------- Routines: a board of big check buttons ---------- */
+@media (min-width: 1100px) {
+  .workspace-shell[data-space='routines'] .record-list {
+    grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
+    gap: 14px;
+  }
+}
+.workspace-shell[data-space='routines'] .routine-record {
+  align-items: center;
+  padding: 18px 20px;
+}
+.workspace-shell[data-space='routines'] .routine-check {
+  width: 58px;
+  height: 58px;
+  border-radius: 18px;
+  transition:
+    background-color 200ms ease,
+    scale 160ms ease;
+}
+html[data-look='beast'] .workspace-shell[data-space='routines'] .routine-check {
+  border-radius: 4px;
+}
+html[data-look='arcade']
+  .workspace-shell[data-space='routines']
+  .routine-check {
+  border-radius: 0;
+}
+html:not([data-look='beast']):not([data-look='arcade'])
+  .workspace-shell[data-space='routines']
+  .routine-record.is-done {
+  background:
+    linear-gradient(
+      100deg,
+      color-mix(in srgb, var(--space-accent) 14%, transparent),
+      transparent 60%
+    ),
+    var(--surface);
+}
+html[data-look='beast']
+  .workspace-shell[data-space='routines']
+  .routine-record.is-done {
+  background: linear-gradient(
+    100deg,
+    color-mix(in srgb, var(--primary) 14%, var(--surface)),
+    var(--surface) 65%
+  );
+}
+html[data-look='arcade']
+  .workspace-shell[data-space='routines']
+  .routine-record.is-done {
+  background: color-mix(in srgb, var(--space-accent) 16%, var(--surface));
+}
+.workspace-shell[data-space='routines'] .daily-progress {
+  height: 14px;
+  overflow: hidden;
+}
+.workspace-shell[data-space='routines'] .daily-progress > span {
+  display: block;
+  height: 100%;
+  transform-origin: left center;
+}
+
+/* ---------- Money: a softer glow on the hero card ---------- */
+html:not([data-look='beast']):not([data-look='arcade'])
+  .workspace-shell:is([data-space='money'], [data-space='spending'])
+  .hero-card {
+  background:
+    radial-gradient(
+      120% 90% at 100% 0%,
+      color-mix(in srgb, var(--space-accent) 16%, transparent),
+      transparent 60%
+    ),
+    var(--surface);
+}
+
+/* ---------- Reveals (only when motion is allowed) ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion='off']) .workspace-content [data-rv=''] {
+    opacity: 0;
+  }
+  html:not([data-motion='off']) .workspace-content [data-rv='in'] {
+    animation: rv-rise 720ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    animation-delay: calc(var(--rv-i, 0) * 70ms);
+  }
+  html[data-look='beast']:not([data-motion='off'])
+    .workspace-content
+    [data-rv='in'] {
+    animation-name: rv-wipe;
+    animation-duration: 620ms;
+    animation-timing-function: cubic-bezier(0.7, 0, 0.2, 1);
+  }
+  html[data-look='arcade']:not([data-motion='off'])
+    .workspace-content
+    [data-rv='in'] {
+    animation-name: rv-pop;
+    animation-duration: 420ms;
+    animation-timing-function: steps(4, end);
+  }
+
+  /* bars and progress fill grow after their card lands */
+  html:not([data-motion='off'])
+    .workspace-shell[data-space='workouts']
+    .activity-strip[data-rv='in']
+    .activity-bar::after {
+    animation: rv-bar 900ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    animation-delay: calc(var(--rv-i, 0) * 70ms + 240ms + var(--bd, 0ms));
+  }
+  html:not([data-motion='off'])
+    .workspace-shell[data-space='routines']
+    .daily-progress[data-rv='in']
+    > span {
+    animation: rv-fill 1000ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    animation-delay: 200ms;
+  }
+  .workspace-shell[data-space='workouts']
+    .activity-days
+    > div:nth-child(2)
+    .activity-bar::after {
+    --bd: 50ms;
+  }
+  .workspace-shell[data-space='workouts']
+    .activity-days
+    > div:nth-child(3)
+    .activity-bar::after {
+    --bd: 100ms;
+  }
+  .workspace-shell[data-space='workouts']
+    .activity-days
+    > div:nth-child(4)
+    .activity-bar::after {
+    --bd: 150ms;
+  }
+  .workspace-shell[data-space='workouts']
+    .activity-days
+    > div:nth-child(5)
+    .activity-bar::after {
+    --bd: 200ms;
+  }
+  .workspace-shell[data-space='workouts']
+    .activity-days
+    > div:nth-child(6)
+    .activity-bar::after {
+    --bd: 250ms;
+  }
+  .workspace-shell[data-space='workouts']
+    .activity-days
+    > div:nth-child(7)
+    .activity-bar::after {
+    --bd: 300ms;
+  }
+}
+
+@keyframes rv-rise {
+  from {
+    opacity: 0;
+    translate: 0 22px;
+    filter: blur(6px);
+  }
+}
+@keyframes rv-wipe {
+  from {
+    opacity: 0.2;
+    translate: -18px 0;
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes rv-pop {
+  from {
+    opacity: 0;
+    scale: 0.92;
+    translate: 0 8px;
+  }
+}
+@keyframes rv-bar {
+  from {
+    scale: 1 0;
+  }
+}
+@keyframes rv-fill {
+  from {
+    scale: 0 1;
+  }
+}
+
+/* ---------- Phones ---------- */
+@media (max-width: 640px) {
+  /* a few wide chart labels and the Level Up gym hero pushed small phones
+     sideways by a few pixels; clip keeps sticky headers working */
+  .workspace-content {
+    overflow-x: clip;
+  }
+  .workspace-shell:is(
+      [data-space='notes'],
+      [data-space='workouts'],
+      [data-space='routines'],
+      [data-space='money'],
+      [data-space='spending']
+    )
+    .workspace-content
+    :is(.space-heading, .page-head)::after {
+    font-size: 60px;
+    top: -2px;
+    translate: none;
+    opacity: 0.55;
+  }
+  html[data-look='arcade']
+    .workspace-shell
+    .workspace-content
+    :is(.space-heading, .page-head)::after {
+    font-size: 40px;
+  }
+  .workspace-shell:is(
+      [data-space='notes'],
+      [data-space='workouts'],
+      [data-space='routines']
+    )
+    .space-stats {
+    grid-template-columns: 1fr 1fr;
+  }
+  .workspace-shell:is(
+      [data-space='notes'],
+      [data-space='workouts'],
+      [data-space='routines']
+    )
+    .space-stat:first-child {
+    grid-column: 1 / -1;
+  }
+  .workspace-shell:is(
+      [data-space='notes'],
+      [data-space='workouts'],
+      [data-space='routines']
+    )
+    .space-stat:first-child
+    strong {
+    font-size: 44px;
+    line-height: 1;
+  }
+  .workspace-shell[data-space='workouts'] .activity-bar {
+    height: 72px;
+  }
+  .workspace-shell[data-space='workouts'] .activity-days {
+    gap: 4px;
+  }
+  .workspace-shell[data-space='workouts'] .record-list {
+    padding-left: 22px;
+  }
+  .workspace-shell[data-space='workouts'] .record-list::before {
+    left: 6px;
+  }
+  .workspace-shell[data-space='workouts'] .workout-record::before {
+    left: -21px;
+    width: 10px;
+    height: 10px;
+  }
+  .workspace-shell[data-space='routines'] .routine-check {
+    width: 50px;
+    height: 50px;
+  }
+}

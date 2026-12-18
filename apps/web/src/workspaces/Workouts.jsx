@@ -41,6 +41,15 @@ export default function Workouts({ store, create = false }) {
   const days = recentDays();
   const workouts = store.data.workouts;
   const thisWeek = workouts.filter((entry) => days.includes(entry.date));
+  // the busiest day of the week sets the height of the minute bars
+  const weekPeak = Math.max(
+    1,
+    ...days.map((date) =>
+      thisWeek
+        .filter((entry) => entry.date === date)
+        .reduce((total, entry) => total + (Number(entry.duration) || 0), 0),
+    ),
+  );
   const visible = workouts
     .filter(
       (entry) =>
@@ -103,12 +112,23 @@ export default function Workouts({ store, create = false }) {
             const count = workouts.filter(
               (entry) => entry.date === date,
             ).length;
+            const minutes = workouts
+              .filter((entry) => entry.date === date)
+              .reduce(
+                (total, entry) => total + (Number(entry.duration) || 0),
+                0,
+              );
             return (
               <div
                 key={date}
                 className={count ? 'active' : ''}
                 title={`${displayDate(date)}: ${count} sessions`}
+                style={{ '--h': `${Math.round((minutes / weekPeak) * 100)}%` }}
               >
+                <em className="activity-min" aria-hidden="true">
+                  {minutes ? `${minutes}m` : ''}
+                </em>
+                <i className="activity-bar" aria-hidden="true" />
                 <span>
                   {new Date(`${date}T12:00:00`).toLocaleDateString('en-IN', {
                     weekday: 'short',

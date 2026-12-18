@@ -21,19 +21,25 @@ import Notes from './workspaces/Notes.jsx';
 import Workouts from './workspaces/Workouts.jsx';
 import Routines from './workspaces/Routines.jsx';
 import PersonalAi from './workspaces/PersonalAi.jsx';
-import Money from './money/Money.jsx';
 import './workspaces/workspaces.css';
+import './shell.css';
 import DeleteAccount from './DeleteAccount.jsx';
 import { apiRequest } from './api.js';
 import Avatar, { avatarPairs } from './ui/Avatar.jsx';
 import { Sheet, Switch } from './ui/Sheet.jsx';
-import { usePrefs, useTheme } from './ui/prefs.js';
+import { useMotion, usePrefs, usePalette, useTheme } from './ui/prefs.js';
+import { preloadMotion } from './ui/motion3d.js';
+import { useSpaceReveal } from './ui/motion/useSpaceReveal.js';
+import './workspaces/spaces.css';
+import { changeSpace, changeTheme } from './ui/motion/viewTransition.js';
+import { paletteById } from './ui/palettes.js';
 import LookPicker, { LookMenu } from './ui/LookPicker.jsx';
 import ThemeToggle, { themeIcons, themeNames } from './ui/ThemeToggle.jsx';
 import Lumi from './ui/Lumi.jsx';
 
 // Gym is its own chunk: it loads the first time someone opens it.
 const Gym = lazy(() => import('./gym/Gym.jsx'));
+const Money = lazy(() => import('./money/Money.jsx'));
 
 const spaces = [
   {
@@ -108,12 +114,22 @@ export function readRoute() {
 
 function SettingsPanel({ user, onClose, onAccountDeleted }) {
   const [prefs, setPref] = usePrefs();
+  const palette = usePalette();
+  const fixedMode = palette ? paletteById(palette).mode : null;
   return (
     <Sheet title="Settings" onClose={onClose}>
       <div className="settings">
         <LookPicker />
-        <fieldset className="segmented">
-          <legend>Theme</legend>
+        <fieldset className="segmented" disabled={Boolean(fixedMode)}>
+          <legend>
+            Theme
+            {fixedMode && (
+              <small className="field-hint">
+                {' '}
+                {paletteById(palette).name} is always {fixedMode}.
+              </small>
+            )}
+          </legend>
           {['system', 'light', 'dark'].map((value) => {
             const Icon = themeIcons[value];
             return (
@@ -123,7 +139,9 @@ function SettingsPanel({ user, onClose, onAccountDeleted }) {
                   name="theme"
                   value={value}
                   checked={prefs.theme === value}
-                  onChange={() => setPref('theme', value)}
+                  onChange={(event) =>
+                    changeTheme(event, () => setPref('theme', value))
+                  }
                 />
                 <Icon size={16} aria-hidden="true" />
                 {themeNames[value]}
@@ -361,7 +379,7 @@ function GlobalSearch({ store, visibleSpaces }) {
       <input
         type="search"
         aria-label="Search LifeOS"
-        placeholder="Search notes, habits, gym, payments…"
+        placeholder="Search…"
         value={text}
         onFocus={() => setOpen(true)}
         onChange={(event) => {
@@ -398,16 +416,22 @@ export default function Dashboard({
   onSessionExpired,
 }) {
   useTheme();
+  const moving = useMotion();
+  const contentRef = useRef(null);
+  useEffect(() => {
+    if (moving) preloadMotion();
+  }, [moving]);
   const [route, setRoute] = useState(readRoute);
   const [prefs, setPref] = usePrefs();
   const [settings, setSettings] = useState(false);
   const [ai, setAi] = useState(null);
   const store = useWorkspace(onSessionExpired);
   useEffect(() => {
-    const changed = () => {
-      setRoute(readRoute());
-      window.scrollTo?.({ top: 0 });
-    };
+    const changed = () =>
+      changeSpace(() => {
+        setRoute(readRoute());
+        window.scrollTo?.({ top: 0 });
+      });
     window.addEventListener('hashchange', changed);
     return () => window.removeEventListener('hashchange', changed);
   }, []);
@@ -434,12 +458,22 @@ export default function Dashboard({
   const activeSpace = spaces.find((space) => space.id === showing);
   const Space = activeSpace.component;
   const collapsed = prefs.sidebarCollapsed;
+  const navIndex = Math.max(
+    0,
+    visibleSpaces.findIndex((space) => space.id === showing),
+  );
+  const spaceNumber = String(navIndex + 1).padStart(2, '0');
+  useSpaceReveal(contentRef, showing, moving);
 
   return (
     <div
       className={`workspace-shell ${collapsed ? 'is-collapsed' : ''}`}
       data-space={showing}
     >
+      <div className="shell-aura" aria-hidden="true">
+        <span className="shell-aura-a" />
+        <span className="shell-aura-b" />
+      </div>
       <aside className="workspace-sidebar">
         <a
           className="workspace-brand"
@@ -453,8 +487,12 @@ export default function Dashboard({
             life<b>OS</b>
           </span>
         </a>
-        <nav aria-label="Workspaces">
-          {visibleSpaces.map((space) => {
+        <nav
+          aria-label="Workspaces"
+          style={{ '--i': navIndex, '--n': visibleSpaces.length }}
+        >
+          <span className="nav-indicator" aria-hidden="true" />
+          {visibleSpaces.map((space, index) => {
             const Icon = space.icon;
             return (
               <a
@@ -470,6 +508,9 @@ export default function Dashboard({
                 </span>
                 <span className="nav-label" aria-hidden="true">
                   {space.title}
+                </span>
+                <span className="nav-num" aria-hidden="true">
+                  {String(index + 1).padStart(2, '0')}
                 </span>
                 <span className="nav-short" aria-hidden="true">
                   {space.short}
@@ -496,7 +537,11 @@ export default function Dashboard({
                 <Sparkles size={16} />
               </span>
             </a>
-            <strong>{activeSpace.title}</strong>
+            <span className="topbar-index" aria-hidden="true">
+              {spaceNumber}
+              <i>/{String(visibleSpaces.length).padStart(2, '0')}</i>
+            </span>
+            <strong key={showing}>{activeSpace.title}</strong>
           </div>
           <GlobalSearch store={store} visibleSpaces={visibleSpaces} />
           <div className="topbar-tools">
@@ -520,7 +565,7 @@ export default function Dashboard({
             />
           </div>
         </header>
-        <main className="workspace-content" id="main">
+        <main className="workspace-content" id="main" ref={contentRef}>
           {user.provider === 'demo' && (
             <p className="demo-banner" role="status">
               <Sparkles size={16} aria-hidden="true" />

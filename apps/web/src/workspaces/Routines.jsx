@@ -27,6 +27,7 @@ import {
   SpaceHeading,
   Stat,
 } from './shared.jsx';
+import { burst } from '../ui/burst.js';
 
 const icons = {
   Medicine: Pill,
@@ -205,7 +206,10 @@ export default function Routines({ store, create = false }) {
                 aria-label={`${completed ? 'Undo' : 'Complete'} ${entry.title}`}
                 aria-pressed={completed}
                 disabled={store.saving}
-                onClick={() => store.check(entry.id, date, !completed)}
+                onClick={(event) => {
+                  if (!completed) burst(event.currentTarget);
+                  store.check(entry.id, date, !completed);
+                }}
               >
                 {completed ? (
                   <Check size={22} strokeWidth={2.6} className="check-pop" />

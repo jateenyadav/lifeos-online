@@ -86,6 +86,7 @@ export function BarChart({
                 />
                 <rect
                   className="bar"
+                  style={{ '--bi': index }}
                   x={index * 10 + gap * 5}
                   y={100 - Math.max(h, d.value ? 1.2 : 0)}
                   width={10 - gap * 10}

@@ -1202,7 +1202,7 @@ button.record-tag:hover {
   font-size: clamp(32px, 4vw, 44px);
   letter-spacing: -0.035em;
 }
-.today-hero h1 > span {
+.today-hero h1 .greet-dot {
   color: var(--primary);
 }
 .today-hero p {

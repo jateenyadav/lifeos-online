@@ -1,10 +1,17 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import {
+  DEFAULT_PALETTE,
+  paletteById,
+  paletteMode,
+  themeColorFor,
+} from './palettes.js';
 
 /** Small per-device preferences. Storage can be blocked (private mode), so every access is guarded. */
 const KEY = 'lifeos.prefs';
 export const LOOKS = ['beast', 'arcade', 'classic'];
 const defaults = {
   look: 'beast', // 'beast' | 'arcade' | 'classic'
+  palette: DEFAULT_PALETTE, // Classic's colour theme, see palettes.js
   theme: 'system', // 'system' | 'light' | 'dark', for every look
   lumi: true,
   motion: true,
@@ -82,12 +89,28 @@ const themeColors = {
 };
 const resolveTheme = (theme, dark) =>
   theme === 'light' || theme === 'dark' ? theme : dark ? 'dark' : 'light';
+/** Classic's colour theme, or null for the other looks and for Midnight + mint. */
+const paletteOf = (prefs, look) => {
+  if (look !== 'classic') return null;
+  const id = paletteById(prefs?.palette).id;
+  return id === DEFAULT_PALETTE ? null : id;
+};
+const writePalette = (root, palette) => {
+  if (palette) root.dataset.palette = palette;
+  else delete root.dataset.palette;
+};
 /** Sets <html data-look data-theme> right away (before React renders) so the first paint is right. */
 export function applyLookEarly() {
   try {
     const root = document.documentElement;
-    root.dataset.look = lookOf(current);
-    root.dataset.theme = resolveTheme(current.theme, systemDark());
+    const look = lookOf(current);
+    const palette = paletteOf(current, look);
+    root.dataset.look = look;
+    writePalette(root, palette);
+    root.dataset.theme = paletteMode(
+      palette ?? DEFAULT_PALETTE,
+      resolveTheme(current.theme, systemDark()),
+    );
   } catch {
     /* no document */
   }
@@ -110,17 +133,31 @@ export function useTheme() {
     query.addEventListener('change', changed);
     return () => query.removeEventListener('change', changed);
   }, []);
-  const resolved = resolveTheme(prefs.theme, dark);
+  const palette = paletteOf(prefs, look);
+  // Aurora, Monsoon, Ember and Ink have one fixed mode.
+  const resolved = paletteMode(
+    palette ?? DEFAULT_PALETTE,
+    resolveTheme(prefs.theme, dark),
+  );
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.look = look;
+    writePalette(root, palette);
     root.dataset.theme = resolved;
     root.dataset.motion = prefs.motion ? 'on' : 'off';
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', themeColors[look][resolved]);
-  }, [look, resolved, prefs.motion]);
+      ?.setAttribute(
+        'content',
+        palette ? themeColorFor(palette, resolved) : themeColors[look][resolved],
+      );
+  }, [look, palette, resolved, prefs.motion]);
   return resolved;
+}
+
+/** Non-hook check for event handlers: the user's setting and the OS setting both allow motion. */
+export function motionAllowed() {
+  return current.motion !== false && !systemReducedMotion();
 }
 
 /** True when animation should run: the user's setting and the OS setting both allow it. */
@@ -152,3 +189,11 @@ export function useThemeToggle() {
   );
   return [prefs.theme, cycle];
 }
+
+/** Classic's colour theme id, or null in Beast Mode, Level Up and Midnight + mint. */
+export function usePalette() {
+  const [prefs] = usePrefs();
+  return paletteOf(prefs, lookOf(prefs));
+}
+/** True for the loud looks (Beast Mode and Level Up). */
+export const isLoud = (look) => look === 'beast' || look === 'arcade';

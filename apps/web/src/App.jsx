@@ -1,43 +1,43 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import {
   ArrowRight,
-  Check,
   Dumbbell,
   Eye,
   EyeOff,
   Heart,
   LockKeyhole,
-  Monitor,
   NotebookPen,
-  Smartphone,
   Sparkles,
   Wallet,
 } from 'lucide-react';
 import { apiRequest } from './api.js';
 import GoogleButton from './GoogleButton.jsx';
-import Dashboard from './Dashboard.jsx';
-import Lumi from './ui/Lumi.jsx';
-import ThemeToggle from './ui/ThemeToggle.jsx';
-import { LookMenu } from './ui/LookPicker.jsx';
+import Landing from './landing/Landing.jsx';
+import Curtain from './landing/Curtain.jsx';
+// The signed-in screens load lazily, but their styles stay here, in the same
+// place in the cascade as before (ahead of the looks), so every look still wins.
+import './workspaces/today.css';
+import './gym/gym-base.css';
+import './workspaces/personal-ai.css';
+import './money/money.css';
+import './workspaces/workspaces.css';
+import './shell.css';
+import './workspaces/spaces.css';
 import { lookWord } from './ui/looks.js';
-import { useLook, useTheme } from './ui/prefs.js';
-
-function Brand() {
-  return (
-    <a className="brand" href="/" aria-label="LifeOS home">
-      <span className="brand-mark" aria-hidden="true">
-        <Sparkles size={18} />
-      </span>
-      <span className="brand-word">
-        life<b>OS</b>
-      </span>
-    </a>
-  );
-}
+import { useLook, useMotion, useTheme } from './ui/prefs.js';
+import { preloadMotion } from './ui/motion3d.js';
+import WordReveal from './ui/motion/WordReveal.jsx';
 
 const previewSpaces = [
   { id: 'notes', label: 'Notes & reminders', icon: NotebookPen },
-  { id: 'workouts', label: 'Workouts', icon: Dumbbell },
+  { id: 'gym', label: 'Gym', icon: Dumbbell },
   { id: 'routines', label: 'Routines', icon: Heart },
   { id: 'money', label: 'Money & khata', icon: Wallet },
 ];
@@ -52,195 +52,6 @@ function SpaceChips({ className = '' }) {
         </li>
       ))}
     </ul>
-  );
-}
-
-function StoryPanel() {
-  return (
-    <section className="story-panel" aria-label="About LifeOS">
-      <div className="story-content">
-        <span className="eyebrow">
-          <span className="status-dot" /> YOUR EVERYDAY, IN ONE PLACE
-        </span>
-        <h1>
-          Make room for
-          <br />
-          what <em>matters.</em>
-        </h1>
-        <p className="story-description">
-          Notes, workouts, habits, money and khata in one place. One account for
-          the web and your phone.
-        </p>
-        <SpaceChips />
-        <div className="illustration" aria-hidden="true">
-          <span className="preview-label">Preview · sample data</span>
-          <div className="preview-card preview-today">
-            <div className="preview-hero">
-              <div>
-                <small>YOUR DAY, A LITTLE LIGHTER</small>
-                <strong>
-                  Hello, there<span>.</span>
-                </strong>
-              </div>
-              <Lumi mood="happy" size={64} className="preview-lumi" />
-            </div>
-            <div className="preview-stats">
-              <div className="preview-stat" data-space="routines">
-                <svg viewBox="0 0 36 36" className="preview-ring">
-                  <circle cx="18" cy="18" r="14" />
-                  <circle
-                    cx="18"
-                    cy="18"
-                    r="14"
-                    pathLength="100"
-                    strokeDasharray="67 100"
-                  />
-                </svg>
-                <div>
-                  <b>2 / 3</b>
-                  <small>Routines done</small>
-                </div>
-              </div>
-              <div className="preview-stat" data-space="workouts">
-                <div className="preview-dots">
-                  {[1, 0, 1, 1, 0, 1, 0].map((on, index) => (
-                    <i key={index} className={on ? 'on' : ''} />
-                  ))}
-                </div>
-                <div>
-                  <b>4 sessions</b>
-                  <small>Last 7 days</small>
-                </div>
-              </div>
-            </div>
-            <div className="preview-row">
-              <span className="mini-check">
-                <Check size={12} />
-              </span>
-              <span>Drink 8 glasses of water</span>
-              <span className="preview-tag">Water</span>
-            </div>
-            <div className="preview-row">
-              <span className="mini-check empty" />
-              <span>Night skin care</span>
-              <span className="preview-tag">Evening</span>
-            </div>
-          </div>
-          <div className="floating-note preview-spend" data-space="money">
-            <span className="preview-spend-head">
-              <Wallet size={14} /> Spent this month
-            </span>
-            <strong>₹46,848</strong>
-            <span className="preview-bar">
-              <i data-cat="Shopping" style={{ width: '51%' }} />
-              <i data-cat="Food" style={{ width: '25%' }} />
-              <i data-cat="Bills" style={{ width: '12%' }} />
-              <i data-cat="Travel" style={{ width: '7%' }} />
-              <i data-cat="Health" style={{ width: '5%' }} />
-            </span>
-          </div>
-          <div className="floating-device preview-tell" data-space="money">
-            <span className="preview-tell-head">
-              <Wallet size={14} /> Khata
-            </span>
-            <p className="preview-khata">
-              <span>Rahul owes you</span>
-              <b>₹2,500</b>
-            </p>
-            <p className="preview-khata">
-              <span>You owe Priya</span>
-              <b className="out">₹1,500</b>
-            </p>
-          </div>
-        </div>
-        <div className="platform-list">
-          <span>
-            <Monitor size={15} /> Web
-          </span>
-          <span>
-            <Smartphone size={15} /> Android
-          </span>
-          <span className="platform-divider" />
-          <span>One account, one place for your day</span>
-        </div>
-      </div>
-      <p className="story-footnote">Built for real days, not perfect ones.</p>
-    </section>
-  );
-}
-
-/** The little pixel lifter on the Level Up login (16×16 grid). */
-function PixelLifter() {
-  return (
-    <svg
-      className="lh-sprite"
-      viewBox="0 0 16 16"
-      shapeRendering="crispEdges"
-      aria-hidden="true"
-    >
-      <rect x="5" y="1" width="6" height="5" fill="#ffd9a8" />
-      <rect x="5" y="1" width="6" height="2" fill="#5a3a1a" />
-      <rect x="6" y="4" width="1" height="1" fill="#000" />
-      <rect x="9" y="4" width="1" height="1" fill="#000" />
-      <rect x="4" y="6" width="8" height="5" fill="#ff2e88" />
-      <rect x="1" y="7" width="3" height="2" fill="#ffd9a8" />
-      <rect x="12" y="7" width="3" height="2" fill="#ffd9a8" />
-      <rect x="0" y="6" width="2" height="4" fill="#555" />
-      <rect x="14" y="6" width="2" height="4" fill="#555" />
-      <rect x="5" y="11" width="2" height="4" fill="#2e6bff" />
-      <rect x="9" y="11" width="2" height="4" fill="#2e6bff" />
-    </svg>
-  );
-}
-
-const quests = [
-  ['LIFT', 'Finish a session', '+100 XP'],
-  ['WALK', 'Hit your step goal', '+40 XP'],
-  ['EAT', 'Eat properly', '+30 XP'],
-];
-
-/** The login hero for Beast Mode and Level Up (docs/design/LOOKS.md §4). */
-function LookHero({ look }) {
-  const title = lookWord(look, 'loginTitle', '');
-  const [first, ...rest] = title.split(' ');
-  return (
-    <section className="look-hero" data-hero={look} aria-label="About LifeOS">
-      {look === 'beast' ? (
-        <>
-          <h1>
-            {first} {rest.slice(0, -1).join(' ')}
-            <br />
-            {rest.at(-1)}
-          </h1>
-          <p className="lh-sub">{lookWord(look, 'loginSub', '')}</p>
-          <ul className="lh-tags" aria-label="What is inside">
-            {['Gym', 'Food', 'Steps', 'Money', 'Notes'].map((tag) => (
-              <li key={tag}>{tag}</li>
-            ))}
-          </ul>
-          <span className="lh-stripes" aria-hidden="true" />
-        </>
-      ) : (
-        <>
-          <span className="lh-stars" aria-hidden="true" />
-          <PixelLifter />
-          <h1>
-            PLAYER 1<br />
-            READY?
-          </h1>
-          <p className="lh-sub">{lookWord(look, 'loginSub', '')}</p>
-          <ul className="lh-quests" aria-label="Daily quests">
-            {quests.map(([name, what, xp]) => (
-              <li key={name}>
-                <b>{name}</b>
-                <span>{what}</span>
-                <em>{xp}</em>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </section>
   );
 }
 
@@ -286,9 +97,43 @@ async function withWake(path, options = {}) {
 
 const restoreSession = (signal) => withWake('/auth/me', { signal });
 
+// The signed-in app is its own chunk: the landing page does not wait for it.
+const loadDashboard = () => import('./Dashboard.jsx');
+const Dashboard = lazy(loadDashboard);
+
+/** Shown for the moment the app chunk is still arriving after sign-in. */
+function OpeningApp() {
+  return (
+    <div className="app-opening" role="status">
+      <span className="app-opening-mark" aria-hidden="true" />
+      <span className="sr-only">Opening your spaces…</span>
+    </div>
+  );
+}
+
 export default function App() {
-  useTheme();
+  const mode = useTheme();
+  const moving = useMotion();
   const look = useLook();
+  // Fetch the animation library while the sign-in page is idle, ready for the dashboard.
+  useEffect(() => {
+    if (!moving) return undefined;
+    const idle = window.requestIdleCallback ?? ((run) => setTimeout(run, 1200));
+    const cancel = window.cancelIdleCallback ?? clearTimeout;
+    const handle = idle(() => preloadMotion());
+    return () => cancel(handle);
+  }, [moving]);
+  // Fetch the app itself while the sign-in page is idle, so signing in opens at once.
+  useEffect(() => {
+    const idle = window.requestIdleCallback ?? ((run) => setTimeout(run, 1500));
+    const cancel = window.cancelIdleCallback ?? clearTimeout;
+    const handle = idle(() => {
+      loadDashboard().catch(() => {
+        /* offline: it loads on sign-in instead */
+      });
+    });
+    return () => cancel(handle);
+  }, []);
   const loud = look !== 'classic';
   const w = (key, fallback) => lookWord(look, key, fallback);
   const contentRef = useRef(null);
@@ -304,6 +149,13 @@ export default function App() {
   const [name, setName] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [waking, setWaking] = useState(false);
+  // The curtain plays when someone signs in from this page (not on a restored session).
+  const [entering, setEntering] = useState(false);
+  const [seenUser, setSeenUser] = useState(null);
+  if (user !== seenUser) {
+    setSeenUser(user);
+    if (user && !seenUser && !restoring) setEntering(true);
+  }
 
   useEffect(() => {
     if (error) errorRef.current?.scrollIntoView?.({ block: 'nearest' });
@@ -419,252 +271,226 @@ export default function App() {
 
   if (user)
     return (
-      <Dashboard
-        key={user.id}
-        user={user}
-        busy={busy}
-        error={error}
-        onLogout={logout}
-        onAccountDeleted={() => {
-          setUser(null);
-          setError('');
-        }}
-        onSessionExpired={sessionExpired}
-      />
+      <>
+        <Suspense fallback={<OpeningApp />}>
+          <Dashboard
+            key={user.id}
+            user={user}
+            busy={busy}
+            error={error}
+            onLogout={logout}
+            onAccountDeleted={() => {
+              setUser(null);
+              setError('');
+            }}
+            onSessionExpired={sessionExpired}
+          />
+        </Suspense>
+        {entering && moving && (
+          <Curtain name={user.name} onDone={() => setEntering(false)} />
+        )}
+      </>
     );
 
   return (
-    <main className="app-shell">
-      <header className="app-header">
-        <Brand />
-        <span className="header-note">
-          {loud ? '' : 'A little more life. A little less noise.'}
-        </span>
-        <LookMenu />
-        <ThemeToggle />
-      </header>
-      {loud && look === 'beast' && (
-        <div className="look-marquee" aria-hidden="true">
-          <span>{w('marquee', '').repeat(4)}</span>
-        </div>
-      )}
-      {
-        <div className="main-grid">
-          {loud ? <LookHero look={look} /> : <StoryPanel />}
-          <section className="login-panel" aria-label="Account sign-in">
-            <div className="login-content" ref={contentRef}>
-              <div className="welcome-icon" aria-hidden="true">
-                <Sparkles size={22} />
-              </div>
-              <span className="eyebrow login-eyebrow">
-                {registering
-                  ? 'MAKE A LITTLE SPACE FOR YOURSELF'
-                  : 'LET’S PICK UP WHERE YOU LEFT OFF'}
-              </span>
-              <h2>
-                {registering
-                  ? w('registerTitle', 'A fresh start.')
-                  : w('formTitle', 'Welcome back.')}
-              </h2>
-              <p className="login-description">
-                {registering
-                  ? w(
-                      'registerSub',
-                      'Create one account for the web and Android.',
-                    )
-                  : w('formSub', 'Your space is waiting. Come on in.')}
-              </p>
-              <SpaceChips className="login-chips" />
-              {error && (
-                <div className="error-message" role="alert" ref={errorRef}>
-                  {error}
-                </div>
-              )}
-              {waiting && (restoring || waking) && (
-                <p className="session-note" role="status">
-                  {waking
-                    ? 'Waking up the server, this can take up to a minute…'
-                    : 'Checking your session…'}
-                </p>
-              )}
-              <>
-                <form
-                  onSubmit={submit}
-                  aria-label={
-                    registering ? 'Email registration' : 'Password login'
-                  }
-                >
-                  {registering && (
-                    <>
-                      <label htmlFor="name">Your name</label>
-                      <input
-                        id="name"
-                        name="name"
-                        autoComplete="name"
-                        placeholder="Enter your name"
-                        maxLength={100}
-                        value={name}
-                        onChange={(event) => setName(event.target.value)}
-                        disabled={busy}
-                        required
-                      />
-                    </>
-                  )}
-                  <label
-                    htmlFor="identifier"
-                    className={registering ? 'password-label' : undefined}
-                  >
-                    {registering ? 'Email address' : 'Your ID or email'}
-                  </label>
+    <Landing
+      mode={mode}
+      moving={moving}
+      busy={busy}
+      onDemo={() => authenticate('/auth/demo')}
+    >
+      <section className="login-panel" aria-label="Account sign-in">
+        <div className="login-content" ref={contentRef}>
+          <div className="welcome-icon" aria-hidden="true">
+            <Sparkles size={22} />
+          </div>
+          <span className="eyebrow login-eyebrow">
+            {registering
+              ? 'MAKE A LITTLE SPACE FOR YOURSELF'
+              : 'LET’S PICK UP WHERE YOU LEFT OFF'}
+          </span>
+          <WordReveal as="h2" key={registering ? 'register' : 'login'}>
+            {registering
+              ? w('registerTitle', 'A fresh start.')
+              : w('formTitle', 'Welcome back.')}
+          </WordReveal>
+          <p className="login-description">
+            {registering
+              ? w('registerSub', 'Create one account for the web and Android.')
+              : w('formSub', 'Your space is waiting. Come on in.')}
+          </p>
+          <SpaceChips className="login-chips" />
+          {error && (
+            <div className="error-message" role="alert" ref={errorRef}>
+              {error}
+            </div>
+          )}
+          {waiting && (restoring || waking) && (
+            <p className="session-note" role="status">
+              {waking
+                ? 'Waking up the server, this can take up to a minute…'
+                : 'Checking your session…'}
+            </p>
+          )}
+          <>
+            <form
+              onSubmit={submit}
+              aria-label={registering ? 'Email registration' : 'Password login'}
+            >
+              {registering && (
+                <>
+                  <label htmlFor="name">Your name</label>
                   <input
-                    id="identifier"
-                    name="identifier"
-                    type={registering ? 'email' : 'text'}
-                    autoComplete={registering ? 'email' : 'username'}
-                    autoCapitalize="none"
-                    spellCheck={false}
-                    placeholder={
-                      registering
-                        ? 'Enter your email'
-                        : 'Enter your ID or email'
-                    }
-                    maxLength={254}
-                    value={identifier}
-                    onChange={(event) => setIdentifier(event.target.value)}
+                    id="name"
+                    name="name"
+                    autoComplete="name"
+                    placeholder="Enter your name"
+                    maxLength={100}
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
                     disabled={busy}
                     required
                   />
-                  <label htmlFor="password" className="password-label">
-                    Password
-                  </label>
-                  <div className="password-field">
-                    <input
-                      id="password"
-                      name="password"
-                      type={showPassword ? 'text' : 'password'}
-                      autoComplete={
-                        registering ? 'new-password' : 'current-password'
-                      }
-                      placeholder={
-                        registering
-                          ? 'At least 8 characters'
-                          : 'Enter your password'
-                      }
-                      value={password}
-                      onChange={(event) => setPassword(event.target.value)}
-                      disabled={busy}
-                      required
-                    />
-                    <button
-                      type="button"
-                      className="password-toggle"
-                      aria-label={
-                        showPassword ? 'Hide password' : 'Show password'
-                      }
-                      aria-pressed={showPassword}
-                      disabled={busy}
-                      onClick={() => setShowPassword(!showPassword)}
-                    >
-                      {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                    </button>
-                  </div>
-                  {registering && (
-                    <>
-                      <label
-                        htmlFor="confirm-password"
-                        className="password-label"
-                      >
-                        Confirm password
-                      </label>
-                      <input
-                        id="confirm-password"
-                        name="confirmPassword"
-                        type={showPassword ? 'text' : 'password'}
-                        autoComplete="new-password"
-                        placeholder="Enter your password again"
-                        value={confirmPassword}
-                        onChange={(event) =>
-                          setConfirmPassword(event.target.value)
-                        }
-                        disabled={busy}
-                        required
-                      />
-                      <p className="session-help">
-                        Use at least 8 characters. Maximum 72 bytes.
-                      </p>
-                    </>
-                  )}
-                  <p className="session-help">
-                    <LockKeyhole size={12} /> Your session stays private on this
-                    device.
-                  </p>
-                  <button
-                    className="primary-button"
-                    type="submit"
-                    disabled={busy}
-                  >
-                    {busy
-                      ? registering
-                        ? w('busy', 'Creating your account…')
-                        : w('busy', 'Signing you in…')
-                      : registering
-                        ? w('registerSubmit', 'Create account')
-                        : w('submit', 'Sign in')}
-                    <ArrowRight size={18} />
-                  </button>
-                </form>
-                <div className="auth-demo-block">
-                  <button
-                    type="button"
-                    className="auth-demo"
-                    onClick={() => authenticate('/auth/demo')}
-                    disabled={busy}
-                  >
-                    <Sparkles size={18} aria-hidden="true" />
-                    {w('demo', 'Just looking? Try the demo, no sign-up')}
-                  </button>
-                  <p>
-                    A private sample account. It is deleted within 24 hours.
-                  </p>
-                </div>
+                </>
+              )}
+              <label
+                htmlFor="identifier"
+                className={registering ? 'password-label' : undefined}
+              >
+                {registering ? 'Email address' : 'Your ID or email'}
+              </label>
+              <input
+                id="identifier"
+                name="identifier"
+                type={registering ? 'email' : 'text'}
+                autoComplete={registering ? 'email' : 'username'}
+                autoCapitalize="none"
+                spellCheck={false}
+                placeholder={
+                  registering ? 'Enter your email' : 'Enter your ID or email'
+                }
+                maxLength={254}
+                value={identifier}
+                onChange={(event) => setIdentifier(event.target.value)}
+                disabled={busy}
+                required
+              />
+              <label htmlFor="password" className="password-label">
+                Password
+              </label>
+              <div className="password-field">
+                <input
+                  id="password"
+                  name="password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete={
+                    registering ? 'new-password' : 'current-password'
+                  }
+                  placeholder={
+                    registering
+                      ? 'At least 8 characters'
+                      : 'Enter your password'
+                  }
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  disabled={busy}
+                  required
+                />
                 <button
                   type="button"
-                  className="auth-switch"
-                  onClick={switchMode}
+                  className="password-toggle"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-pressed={showPassword}
                   disabled={busy}
+                  onClick={() => setShowPassword(!showPassword)}
                 >
-                  {registering
-                    ? w('backToLogin', 'Already have an account? Sign in')
-                    : w('register', 'New here? Create account')}
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
                 </button>
-                <div className="divider">
-                  <span />
-                  or keep it simple
-                  <span />
-                </div>
-                <GoogleButton
-                  onCredential={googleLogin}
-                  onError={googleError}
-                  disabled={busy}
-                  label={w('google', 'Continue with Google')}
-                  theme={loud ? 'filled_black' : 'outline'}
-                />
-                <p className="access-note">
-                  Google creates your account on your first sign-in.
-                </p>
-              </>
-              <div className="secure-note">
-                <LockKeyhole size={13} />
-                <span>A secure start to something good.</span>
               </div>
+              {registering && (
+                <>
+                  <label htmlFor="confirm-password" className="password-label">
+                    Confirm password
+                  </label>
+                  <input
+                    id="confirm-password"
+                    name="confirmPassword"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    placeholder="Enter your password again"
+                    value={confirmPassword}
+                    onChange={(event) => setConfirmPassword(event.target.value)}
+                    disabled={busy}
+                    required
+                  />
+                  <p className="session-help">
+                    Use at least 8 characters. Maximum 72 bytes.
+                  </p>
+                </>
+              )}
+              <p className="session-help">
+                <LockKeyhole size={12} /> Your session stays private on this
+                device.
+              </p>
+              <button className="primary-button" type="submit" disabled={busy}>
+                {busy
+                  ? registering
+                    ? w('busy', 'Creating your account…')
+                    : w('busy', 'Signing you in…')
+                  : registering
+                    ? w('registerSubmit', 'Create account')
+                    : w('submit', 'Sign in')}
+                <ArrowRight size={18} />
+              </button>
+            </form>
+            <div className="auth-demo-block">
+              <button
+                type="button"
+                className="auth-demo"
+                onClick={() => authenticate('/auth/demo')}
+                disabled={busy}
+              >
+                <Sparkles size={18} aria-hidden="true" />
+                {w('demo', 'Just looking? Try the demo, no sign-up')}
+              </button>
+              <p>A private sample account. It is deleted within 24 hours.</p>
             </div>
-            <footer className="login-footer">
-              <span>MADE FOR YOUR EVERYDAY</span>
-              <span>LifeOS · First chapter</span>
-            </footer>
-          </section>
+            <button
+              type="button"
+              className="auth-switch"
+              onClick={switchMode}
+              disabled={busy}
+            >
+              {registering
+                ? w('backToLogin', 'Already have an account? Sign in')
+                : w('register', 'New here? Create account')}
+            </button>
+            <div className="divider">
+              <span />
+              or keep it simple
+              <span />
+            </div>
+            <GoogleButton
+              onCredential={googleLogin}
+              onError={googleError}
+              disabled={busy}
+              label={w('google', 'Continue with Google')}
+              theme={loud ? 'filled_black' : 'outline'}
+            />
+            <p className="access-note">
+              Google creates your account on your first sign-in.
+            </p>
+          </>
+          <div className="secure-note">
+            <LockKeyhole size={13} />
+            <span>A secure start to something good.</span>
+          </div>
         </div>
-      }
-    </main>
+        <footer className="login-footer">
+          <span>MADE FOR YOUR EVERYDAY</span>
+          <span>LifeOS · First chapter</span>
+        </footer>
+      </section>
+    </Landing>
   );
 }

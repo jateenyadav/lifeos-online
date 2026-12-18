@@ -1,4 +1,6 @@
 import { ArrowRight, Pencil, Sparkles, Trash2, X } from 'lucide-react';
+import { RollText } from '../ui/CountUp.jsx';
+import WordReveal from '../ui/motion/WordReveal.jsx';
 
 export function SpaceHeading({
   eyebrow,
@@ -11,7 +13,7 @@ export function SpaceHeading({
     <div className="space-heading">
       <div>
         <span className="space-eyebrow">{eyebrow}</span>
-        <h1>{title}</h1>
+        <WordReveal as="h1">{title}</WordReveal>
         <p>{description}</p>
       </div>
       {action && (
@@ -43,7 +45,9 @@ export function Stat({
         )}
         {label}
       </span>
-      <strong>{value}</strong>
+      <strong>
+        <RollText value={value} />
+      </strong>
       {detail && <small>{detail}</small>}
       {children && <div className="stat-visual">{children}</div>}
     </Tag>

@@ -1,0 +1,320 @@
+/*
+ * Classic's colour themes (ui/palettes.js): <html data-look="classic" data-palette="…">,
+ * set by ui/prefs.js. Midnight + mint is Classic itself (tokens.css, no data-palette).
+ * Carbon + lime comes in light and dark; Aurora, Monsoon, Ember and Ink have one mode.
+ * Also: the redesign's shared tokens (mono type, display weight, line, grain) and its
+ * type for Classic: Gabarito for display, Figtree for text, DM Mono for small labels.
+ * Beast Mode and Level Up keep their own fonts (tokens-looks.css wins on specificity).
+ */
+@import '@fontsource-variable/gabarito';
+@import '@fontsource-variable/figtree';
+@import '@fontsource/dm-mono/400.css';
+@import '@fontsource/dm-mono/500.css';
+@import '@fontsource/space-grotesk/500.css';
+@import '@fontsource/space-grotesk/700.css';
+@import '@fontsource/fraunces/600.css';
+@import '@fontsource/fraunces/700.css';
+
+:root {
+  --font-display: 'Gabarito Variable', 'Figtree Variable', system-ui, sans-serif;
+  --font-text: 'Figtree Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'DM Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  --display-weight: 600;
+  --display-track: -0.035em;
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --grain-opacity: 0.05;
+  --line: color-mix(in srgb, var(--text) 9%, transparent);
+}
+:root[data-theme='dark'] {
+  --grain-opacity: 0.07;
+}
+
+/* Carbon + lime, light */
+html:root[data-palette='carbon'] {
+  color-scheme: light;
+  --bg: #f6f7f2;
+  --bg-elevated: #ffffff;
+  --surface: #ffffff;
+  --surface-border: #e1e4d8;
+  --surface-2: #eef0e8;
+  --surface-3: #e2e6da;
+  --text: #141612;
+  --text-muted: #565c4f;
+  --text-faint: #686e61;
+  --primary: #161814;
+  --primary-hover: #2a2d26;
+  --primary-ink: #e4ff9a;
+  --primary-soft: #a6e22e2e;
+  --accent: #d9480f;
+  --info: #0369a1;
+  --warn: #a16207;
+  --danger: #c2261d;
+  --money-in: #3f6f0a;
+  --money-out: #c2261d;
+  --focus: #4d7c0f;
+  --line: #14161214;
+  --shadow-card: 0 1px 0 #ffffff inset, 0 1px 2px #14161210, 0 12px 32px #1416120d;
+  --shadow-pop: 0 2px 6px #1416121a, 0 30px 60px #14161226;
+  --hero-tint: linear-gradient(135deg, #c6f36b2e, #ffffff00 60%);
+  --glow:
+    radial-gradient(1100px 620px at 0% -10%, #c6f36b2b, transparent 60%),
+    radial-gradient(900px 600px at 100% 110%, #7cc7ff1c, transparent 60%);
+  --space-today: #4d7c0f;
+  --space-notes: #0369a1;
+  --space-workouts: #d9480f;
+  --space-routines: #a16207;
+  --space-money: #0f766e;
+  --space-ai: #0e7490;
+  --chart-1: #65a30d;
+  --chart-2: #0284c7;
+  --chart-3: #e8590c;
+  --chart-4: #d97706;
+  --chart-5: #0d9488;
+  --chart-6: #a3a30a;
+  --chart-7: #db2777;
+  --chart-8: #0891b2;
+  --chart-9: #a1a59a;
+  --grain-opacity: 0.05;
+  --space-gym: #be185d;
+}
+/* Carbon + lime, dark */
+html:root[data-palette='carbon'][data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0b0c0b;
+  --bg-elevated: #121412;
+  --surface: #151715eb;
+  --surface-border: #262a25;
+  --surface-2: #1b1e1a;
+  --surface-3: #262a24;
+  --text: #f3f5ee;
+  --text-muted: #a5ab9e;
+  --text-faint: #8c9285;
+  --primary: #d4f87a;
+  --primary-hover: #e4ffa0;
+  --primary-ink: #141a05;
+  --primary-soft: #d4f87a1f;
+  --accent: #ff7a59;
+  --info: #7cc7ff;
+  --warn: #ffc857;
+  --danger: #ff6b6b;
+  --money-in: #b5ec6a;
+  --money-out: #ff8a73;
+  --focus: #d4f87a;
+  --line: #ffffff12;
+  --shadow-card: 0 1px 0 #ffffff0a inset;
+  --shadow-pop: 0 30px 70px #000000a6;
+  --hero-tint: linear-gradient(135deg, #d4f87a14, #7cc7ff0a 70%);
+  --glow:
+    radial-gradient(1100px 620px at 0% -10%, #d4f87a12, transparent 60%),
+    radial-gradient(900px 600px at 100% 110%, #7cc7ff0c, transparent 60%);
+  --space-today: #d4f87a;
+  --space-notes: #7cc7ff;
+  --space-workouts: #ff7a59;
+  --space-routines: #ffc857;
+  --space-money: #5ee6c1;
+  --space-ai: #8be9fd;
+  --chart-1: #d4f87a;
+  --chart-2: #7cc7ff;
+  --chart-3: #ff7a59;
+  --chart-4: #ffc857;
+  --chart-5: #5ee6c1;
+  --chart-6: #f9a8d4;
+  --chart-7: #fb923c;
+  --chart-8: #67e8f9;
+  --chart-9: #8c9285;
+  --grain-opacity: 0.07;
+  --space-gym: #f472b6;
+}
+
+html:root[data-palette='aurora'] {
+  color-scheme: dark;
+  --bg: #030914;
+  --bg-elevated: #08142a;
+  --surface: #0c1a31e6;
+  --surface-border: #1c2e52;
+  --surface-2: #11223f;
+  --surface-3: #183058;
+  --text: #eaf6ff;
+  --text-muted: #97b0cf;
+  --text-faint: #819bbd;
+  --primary: #22d3ee;
+  --primary-hover: #67e8f9;
+  --primary-ink: #03141a;
+  --primary-soft: #22d3ee1f;
+  --accent: #f472b6;
+  --info: #60a5fa;
+  --warn: #facc15;
+  --danger: #f87171;
+  --money-in: #4ade80;
+  --money-out: #f472b6;
+  --focus: #67e8f9;
+  --shadow-card: 0 0 0 1px #22d3ee0d, 0 18px 40px #0008;
+  --shadow-pop: 0 24px 60px #000a;
+  --hero-tint: linear-gradient(135deg, #4ade8014, #22d3ee1a 50%, #f472b616);
+  /* the aurora itself: three soft curtains along the top of the sky */
+  --glow:
+    radial-gradient(820px 300px at 18% -4%, #4ade8024, transparent 70%),
+    radial-gradient(760px 320px at 55% -8%, #22d3ee26, transparent 70%),
+    radial-gradient(620px 280px at 92% -2%, #f472b61f, transparent 70%),
+    radial-gradient(900px 600px at 100% 110%, #22d3ee0d, transparent 60%);
+  --space-today: #22d3ee;
+  --space-notes: #60a5fa;
+  --space-workouts: #f472b6;
+  --space-routines: #facc15;
+  --space-money: #4ade80;
+  --space-ai: #a3e635;
+  --chart-1: #22d3ee;
+  --chart-2: #60a5fa;
+  --chart-3: #f472b6;
+  --chart-4: #facc15;
+  --chart-5: #4ade80;
+  --chart-6: #a3e635;
+  --chart-7: #fb923c;
+  --chart-8: #2dd4bf;
+  --chart-9: #94a3b8;
+  --font-display: 'Space Grotesk', 'Manrope', system-ui, sans-serif;
+}
+
+/* ---------- Monsoon: rain-washed teal on misty green, mango accent ---------- */
+html:root[data-palette='monsoon'] {
+  color-scheme: light;
+  --bg: #eaf2f0;
+  --bg-elevated: #f7fbfa;
+  --surface: #ffffff;
+  --surface-border: #cfdfdb;
+  --surface-2: #e2edea;
+  --surface-3: #d4e4e0;
+  --text: #0b2a2e;
+  --text-muted: #46676a;
+  --text-faint: #557477;
+  --primary: #0b6e7f;
+  --primary-hover: #095c6a;
+  --primary-ink: #ffffff;
+  --primary-soft: #0b6e7f1a;
+  --accent: #d9702a;
+  --info: #2563eb;
+  --warn: #b45309;
+  --danger: #dc2626;
+  --money-in: #0f7a5a;
+  --money-out: #c2414b;
+  --focus: #0b6e7f;
+  --shadow-card: 0 1px 2px #0b2a2e12, 0 10px 28px #0b2a2e12;
+  --shadow-pop: 0 2px 6px #0b2a2e1a, 0 24px 48px #0b2a2e26;
+  --hero-tint: linear-gradient(135deg, #0b6e7f12, #e8833a12);
+  --glow:
+    radial-gradient(1100px 600px at 0% 0%, #3fa7a01a, transparent 60%),
+    radial-gradient(900px 600px at 100% 100%, #e8833a12, transparent 60%);
+  --space-today: #0b6e7f;
+  --space-notes: #2563eb;
+  --space-workouts: #c2414b;
+  --space-routines: #b45309;
+  --space-money: #0f7a5a;
+  --space-ai: #4d7c0f;
+  --chart-1: #0b6e7f;
+  --chart-2: #3fa7a0;
+  --chart-3: #c2414b;
+  --chart-4: #e8833a;
+  --chart-5: #2563eb;
+  --chart-6: #65a30d;
+  --chart-7: #db2777;
+  --chart-8: #0891b2;
+  --chart-9: #94a3b8;
+  --font-display: 'Fraunces', Georgia, serif;
+}
+
+/* ---------- Ember: late-evening coral and gold ---------- */
+html:root[data-palette='ember'] {
+  color-scheme: dark;
+  --bg: #160d10;
+  --bg-elevated: #1f1216;
+  --surface: #24151ae8;
+  --surface-border: #3d2530;
+  --surface-2: #2d1b21;
+  --surface-3: #3b242c;
+  --text: #fff1ea;
+  --text-muted: #cfafa5;
+  --text-faint: #b8978d;
+  --primary: #ff7a59;
+  --primary-hover: #ff9478;
+  --primary-ink: #2a0d05;
+  --primary-soft: #ff7a591f;
+  --accent: #ffc857;
+  --info: #7dd3fc;
+  --warn: #ffc857;
+  --danger: #ff6b6b;
+  --money-in: #7be0a8;
+  --money-out: #ff8a7a;
+  --focus: #ffc857;
+  --shadow-card: none;
+  --shadow-pop: 0 24px 60px #000a;
+  --hero-tint: linear-gradient(135deg, #ff7a591c, #ffc85712);
+  --glow:
+    radial-gradient(1100px 600px at 0% 0%, #ff7a5914, transparent 60%),
+    radial-gradient(900px 600px at 100% 100%, #ffc8570f, transparent 60%);
+  --space-today: #ff7a59;
+  --space-notes: #7dd3fc;
+  --space-workouts: #ff4d6d;
+  --space-routines: #ffc857;
+  --space-money: #7be0a8;
+  --space-ai: #c4e36b;
+  --chart-1: #ff7a59;
+  --chart-2: #7dd3fc;
+  --chart-3: #ff4d6d;
+  --chart-4: #ffc857;
+  --chart-5: #7be0a8;
+  --chart-6: #c4e36b;
+  --chart-7: #f9a8d4;
+  --chart-8: #fdba74;
+  --chart-9: #a8a29e;
+  --font-display: 'Fraunces', Georgia, serif;
+}
+
+/* ---------- Ink: black on white, one red; hard edges and offset shadows ---------- */
+html:root[data-palette='ink'] {
+  color-scheme: light;
+  --bg: #ffffff;
+  --bg-elevated: #ffffff;
+  --surface: #ffffff;
+  --surface-border: #000000;
+  --surface-2: #f2f2f2;
+  --surface-3: #e4e4e4;
+  --text: #000000;
+  --text-muted: #3d3d3d;
+  --text-faint: #575757;
+  --primary: #000000;
+  --primary-hover: #2b2b2b;
+  --primary-ink: #ffffff;
+  --primary-soft: #0000000f;
+  --accent: #e5260f;
+  --info: #000000;
+  --warn: #8a5a00;
+  --danger: #d3200f;
+  --money-in: #0a7d32;
+  --money-out: #d3200f;
+  --focus: #e5260f;
+  --shadow-card: 4px 4px 0 #000000;
+  --shadow-pop: 6px 6px 0 #000000;
+  --hero-tint: none;
+  --glow: none;
+  --space-today: #000000;
+  --space-notes: #000000;
+  --space-workouts: #e5260f;
+  --space-routines: #000000;
+  --space-money: #000000;
+  --space-ai: #000000;
+  --chart-1: #000000;
+  --chart-2: #e5260f;
+  --chart-3: #6b6b6b;
+  --chart-4: #a3a3a3;
+  --chart-5: #333333;
+  --chart-6: #f08c7f;
+  --chart-7: #8c8c8c;
+  --chart-8: #c7c7c7;
+  --chart-9: #dedede;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --font-display: 'Space Grotesk', 'Manrope', system-ui, sans-serif;
+}
+
+/* ---------- Bits of tokens.css/styles.css that use fixed mint colours ---------- */

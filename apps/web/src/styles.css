@@ -1169,8 +1169,11 @@ input[type='radio'] {
   align-items: center;
   justify-content: center;
   gap: 8px;
+  padding-inline: 18px;
+  text-wrap: balance;
 }
 .auth-demo svg {
+  flex: none;
   color: var(--primary);
 }
 .auth-demo:hover:not(:disabled) {

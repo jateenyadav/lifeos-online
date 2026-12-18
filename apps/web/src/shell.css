@@ -1,0 +1,585 @@
+/*
+ * The app shell, redrawn: a floating rail with a sliding marker, a space-coloured
+ * aura behind everything, a big numbered title bar, and content that rises in
+ * whenever a space opens. Loaded after workspaces.css, so it wins on equal selectors.
+ */
+
+@property --aura {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #d4f87a;
+}
+
+.workspace-shell {
+  --rail-gap: 12px;
+  --nav-h: 48px;
+  --nav-gap: 4px;
+  --aura: var(--space-accent);
+  position: relative;
+  isolation: isolate;
+  background: none;
+  transition: --aura 900ms var(--ease-out);
+}
+@media (min-width: 900px) {
+  .workspace-shell {
+    background: none;
+    grid-template-columns: calc(var(--sidebar) + var(--rail-gap)) minmax(0, 1fr);
+  }
+  .workspace-shell.is-collapsed {
+    grid-template-columns:
+      calc(var(--sidebar-collapsed) + var(--rail-gap))
+      minmax(0, 1fr);
+  }
+}
+
+/* ---------- Aura: two soft lights in the space colour, plus film grain ---------- */
+.shell-aura {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+}
+.shell-aura-a,
+.shell-aura-b {
+  position: absolute;
+  border-radius: 50%;
+}
+.shell-aura-a {
+  width: min(1100px, 90vw);
+  aspect-ratio: 1;
+  right: -18vw;
+  top: -48vh;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--aura) 26%, transparent),
+    color-mix(in srgb, var(--aura) 8%, transparent) 55%,
+    transparent
+  );
+}
+.shell-aura-b {
+  width: min(900px, 80vw);
+  aspect-ratio: 1;
+  left: 4vw;
+  bottom: -62vh;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--aura) 12%, transparent),
+    transparent
+  );
+}
+.shell-aura::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: calc(var(--grain-opacity, 0.05) * 0.8);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+html[data-theme='light'] .shell-aura-a,
+html[data-palette='ink'] .shell-aura-a {
+  opacity: 0.75;
+}
+html[data-palette='ink'] .shell-aura::after {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion='off']) .shell-aura-a {
+    animation: aura-drift 18s ease-in-out infinite alternate;
+  }
+  html:not([data-motion='off']) .shell-aura-b {
+    animation: aura-drift 24s ease-in-out -6s infinite alternate-reverse;
+  }
+}
+@keyframes aura-drift {
+  to {
+    transform: translate(-6vw, 5vh) scale(1.08);
+  }
+}
+
+/* ---------- Floating rail ---------- */
+@media (min-width: 900px) {
+  .workspace-sidebar {
+    top: var(--rail-gap);
+    height: calc(100vh - var(--rail-gap) * 2);
+    height: calc(100dvh - var(--rail-gap) * 2);
+    margin: var(--rail-gap) 0 var(--rail-gap) var(--rail-gap);
+    padding: 18px 12px 12px;
+    gap: 22px;
+    border: 1px solid var(--surface-border);
+    border-radius: 26px;
+    background: color-mix(in srgb, var(--bg-elevated) 82%, transparent);
+    backdrop-filter: blur(18px) saturate(1.2);
+    box-shadow:
+      0 1px 0 color-mix(in srgb, #fff 6%, transparent) inset,
+      0 24px 60px color-mix(in srgb, #000 22%, transparent);
+  }
+  .is-collapsed .workspace-sidebar {
+    padding-inline: 10px;
+  }
+}
+.workspace-sidebar .brand-mark {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  color: var(--primary-ink);
+  background: var(--primary);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 18%, transparent);
+}
+.workspace-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 8px 6px;
+  text-decoration: none;
+  color: var(--text);
+}
+.brand-word {
+  font-family: var(--font-display);
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+}
+.brand-word b {
+  color: var(--primary);
+}
+html[data-theme='light'][data-palette='carbon'] .brand-word b {
+  color: var(--space-today);
+}
+
+.workspace-sidebar nav {
+  position: relative;
+  gap: var(--nav-gap);
+}
+.workspace-sidebar nav a {
+  z-index: 1;
+  height: var(--nav-h);
+  min-height: var(--nav-h);
+  padding: 0 12px 0 8px;
+  border-radius: 15px;
+  font-size: 15px;
+  font-weight: 600;
+  background: transparent;
+}
+.workspace-sidebar nav a:hover {
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+}
+.workspace-sidebar nav a[aria-current='page'] {
+  background: transparent;
+  color: var(--text);
+}
+.workspace-sidebar nav a[aria-current='page']::before {
+  display: none;
+}
+.workspace-sidebar .nav-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  color: var(--text-muted);
+  background: transparent;
+  transition:
+    color 300ms var(--ease-out),
+    background 300ms var(--ease-out);
+}
+.workspace-sidebar nav a:hover .nav-icon {
+  color: var(--space-accent);
+}
+.workspace-sidebar nav a[aria-current='page'] .nav-icon {
+  color: var(--space-accent);
+  background: color-mix(in srgb, var(--space-accent) 16%, transparent);
+}
+.nav-num {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-faint);
+  letter-spacing: 0.04em;
+}
+.workspace-sidebar nav a[aria-current='page'] .nav-num {
+  color: var(--space-accent);
+}
+.is-collapsed .nav-num {
+  display: none;
+}
+
+/* The marker that slides to the open space. --i is its index, --n the count. */
+.nav-indicator {
+  position: absolute;
+  z-index: 0;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: var(--nav-h);
+  border-radius: 15px;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--space-accent) 11%, var(--surface-2));
+  border: 1px solid color-mix(in srgb, var(--space-accent) 34%, transparent);
+  box-shadow: 0 10px 30px -12px
+    color-mix(in srgb, var(--space-accent) 55%, transparent);
+  transform: translateY(calc(var(--i, 0) * (var(--nav-h) + var(--nav-gap))));
+  transition:
+    transform 620ms cubic-bezier(0.3, 1.35, 0.5, 1),
+    background 500ms var(--ease-out),
+    border-color 500ms var(--ease-out),
+    box-shadow 500ms var(--ease-out);
+}
+.nav-indicator::before {
+  content: '';
+  position: absolute;
+  left: -13px;
+  top: 12px;
+  bottom: 12px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--space-accent);
+  box-shadow: 0 0 14px var(--space-accent);
+}
+.is-collapsed .nav-indicator::before {
+  left: -11px;
+}
+
+.collapse-button {
+  min-height: 42px;
+  border-radius: 14px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+/* ---------- Title bar ---------- */
+.workspace-topbar {
+  min-height: 84px;
+  padding: 16px 40px;
+  gap: 20px;
+  background: color-mix(in srgb, var(--bg) 64%, transparent);
+  backdrop-filter: blur(16px) saturate(1.2);
+  border-bottom: 1px solid transparent;
+}
+.topbar-title {
+  gap: 14px;
+  align-items: baseline;
+}
+.topbar-index {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--space-accent);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.topbar-index i {
+  font-style: normal;
+  color: var(--text-faint);
+}
+.topbar-title strong {
+  font-size: clamp(22px, 2vw, 30px);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion='off']) .topbar-title strong {
+    animation: title-in 700ms var(--ease-out) both;
+  }
+}
+@keyframes title-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5em);
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(-10% 0 -20% 0);
+  }
+}
+.global-search {
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--surface-2) 80%, transparent);
+}
+.topbar-tools {
+  gap: 6px;
+}
+
+/* ---------- Content and the entrance of a space ---------- */
+.workspace-content {
+  max-width: 1280px;
+  padding: 24px 40px 72px;
+  gap: 28px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion='off']) .workspace-content > * {
+    animation: space-rise 900ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    animation-delay: calc(var(--k, 0) * 70ms);
+  }
+  html:not([data-motion='off']) .workspace-content > :nth-child(2) {
+    --k: 1;
+  }
+  html:not([data-motion='off']) .workspace-content > :nth-child(3) {
+    --k: 2;
+  }
+  html:not([data-motion='off']) .workspace-content > :nth-child(4) {
+    --k: 3;
+  }
+  html:not([data-motion='off']) .workspace-content > :nth-child(5) {
+    --k: 4;
+  }
+  html:not([data-motion='off']) .workspace-content > :nth-child(n + 6) {
+    --k: 5;
+  }
+}
+@keyframes space-rise {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+}
+
+/* ---------- Buttons step on hover and press on click ---------- */
+:is(.space-primary, .space-secondary, .primary-button, .secondary-button) {
+  transition:
+    background var(--fast),
+    border-color var(--fast),
+    color var(--fast),
+    transform 260ms var(--ease-out),
+    box-shadow 260ms var(--ease-out);
+}
+@media (hover: hover) {
+  :is(.space-primary, .primary-button):hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 26px -12px
+      color-mix(in srgb, var(--primary) 70%, transparent);
+  }
+  :is(.space-secondary, .secondary-button):hover:not(:disabled) {
+    transform: translateY(-2px);
+  }
+}
+:is(
+    .space-primary,
+    .space-secondary,
+    .primary-button,
+    .secondary-button,
+    .icon-button
+  ):active:not(:disabled) {
+  transform: translateY(0) scale(0.96);
+  transition-duration: 80ms;
+}
+
+/* ---------- Small screens: a floating tab bar with a sliding marker ---------- */
+@media (max-width: 899px) {
+  .workspace-sidebar {
+    left: 10px;
+    right: 10px;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    padding: 6px;
+    border: 1px solid var(--surface-border);
+    border-radius: 24px;
+    background: color-mix(in srgb, var(--bg-elevated) 86%, transparent);
+    backdrop-filter: blur(18px) saturate(1.2);
+    box-shadow: 0 18px 44px color-mix(in srgb, #000 30%, transparent);
+  }
+  .workspace-sidebar nav {
+    gap: 0;
+  }
+  .workspace-sidebar nav a,
+  .is-collapsed .workspace-sidebar nav a {
+    height: 58px;
+    min-height: 58px;
+    padding: 4px 2px;
+    border-radius: 18px;
+  }
+  .workspace-sidebar nav a:hover {
+    background: transparent;
+  }
+  .workspace-sidebar nav a .nav-icon,
+  .workspace-sidebar nav a[aria-current='page'] .nav-icon {
+    width: 28px;
+    height: 26px;
+    background: transparent;
+  }
+  .nav-num {
+    display: none;
+  }
+  .nav-indicator {
+    top: 0;
+    bottom: 0;
+    height: auto;
+    right: auto;
+    width: calc(100% / var(--n, 5));
+    border-radius: 18px;
+    transform: translateX(calc(var(--i, 0) * 100%));
+  }
+  .nav-indicator::before {
+    left: 34%;
+    right: 34%;
+    top: auto;
+    bottom: 5px;
+    width: auto;
+    height: 3px;
+    border-radius: 3px;
+  }
+  .workspace-topbar {
+    min-height: 64px;
+    padding: 10px 16px;
+  }
+  .topbar-title strong {
+    font-size: 20px;
+  }
+  .workspace-content {
+    padding: 18px 16px calc(110px + env(safe-area-inset-bottom));
+    gap: 22px;
+  }
+}
+@media (max-width: 640px) {
+  .topbar-index {
+    display: none;
+  }
+}
+
+/* ---------- Space headings: big display type with a mono eyebrow ---------- */
+.space-heading h1,
+.page-head h1 {
+  font-family: var(--font-display);
+  font-size: clamp(40px, 5vw, 80px);
+  font-weight: 700;
+  line-height: 0.92;
+  letter-spacing: -0.05em;
+}
+.space-heading p,
+.page-head p {
+  font-size: clamp(15px, 1.2vw, 18px);
+  margin-top: 12px;
+}
+.space-eyebrow,
+.eyebrow {
+  font-family: var(--font-mono);
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  margin-bottom: 12px;
+}
+
+/* ---------- Stat rows: ruled columns with big numbers, not boxes ---------- */
+.space-stats {
+  gap: 0 28px;
+}
+.space-stat {
+  padding: 18px 0 20px;
+  border: 0;
+  border-top: 1px solid var(--surface-border);
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+.space-stat::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: -1px;
+  width: 36px;
+  height: 2px;
+  background: var(--space-accent);
+  transition: width 600ms cubic-bezier(0.7, 0, 0.2, 1);
+}
+a.space-stat:hover {
+  transform: none;
+}
+a.space-stat:hover::after {
+  width: 100%;
+}
+.space-stat .stat-label {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.space-stat .stat-icon {
+  width: 26px;
+  height: 26px;
+  background: none;
+}
+.space-stat strong {
+  font-size: clamp(38px, 3.6vw, 60px);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.05em;
+  margin-top: 12px;
+}
+@media (max-width: 640px) {
+  .space-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 18px;
+  }
+  .space-stat strong {
+    font-size: 36px;
+  }
+}
+
+/* Very narrow phones: search folds into a round button and opens across the bar. */
+@media (max-width: 380px) {
+  .global-search {
+    flex: 0 0 44px;
+    width: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+  .global-search > svg {
+    position: relative;
+    z-index: 1;
+    pointer-events: none;
+  }
+  .global-search input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    min-height: 0;
+    padding: 0 12px 0 40px;
+    border-radius: inherit;
+  }
+  .global-search input::placeholder {
+    color: transparent;
+  }
+  .global-search:focus-within {
+    position: absolute;
+    top: 10px;
+    left: 12px;
+    right: 12px;
+    z-index: 5;
+    width: auto;
+    justify-content: flex-start;
+    padding-left: 14px;
+    background: var(--bg-elevated);
+  }
+  .global-search:focus-within input::placeholder {
+    color: var(--text-faint);
+  }
+}
+
+/* Six spaces on a 320 px phone: keep every bottom label readable and apart. */
+@media (max-width: 380px) {
+  .workspace-sidebar {
+    left: 6px;
+    right: 6px;
+    padding: 4px;
+  }
+  .workspace-sidebar nav a,
+  .is-collapsed .workspace-sidebar nav a {
+    min-width: 0;
+    padding: 4px 0;
+  }
+  .workspace-sidebar .nav-short {
+    max-width: 100%;
+    overflow: hidden;
+    font-size: 9.5px;
+    letter-spacing: -0.01em;
+    text-overflow: clip;
+  }
+}
+@media (max-width: 380px) {
+  html[data-look] .workspace-sidebar nav a .nav-short {
+    letter-spacing: -0.02em;
+  }
+}
+@media (max-width: 360px) {
+  html[data-look='beast'] .workspace-sidebar nav a .nav-short {
+    overflow: visible;
+    font-size: 8.5px;
+    letter-spacing: -0.03em;
+  }
+}
