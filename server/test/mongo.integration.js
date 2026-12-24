@@ -1275,9 +1275,21 @@ test('AI apps against real MongoDB: key, saves in every space, take back, switch
     await ai('undo_add', { id: meal.id });
     assert.deepEqual((await ai('get_food_and_weight')).days, []);
 
+    // What the user changed afterwards stays.
+    const mine = (await ai('add_note', { title: 'Draft', text: 'x' })).saved;
+    await site('patch', `/workspaces/notes/${mine.id}`, {
+      title: 'Draft',
+      body: 'my own words',
+    }).expect(200);
+    const refused = await client.callTool({
+      name: 'undo_add',
+      arguments: { id: mine.id },
+    });
+    assert.match(refused.content[0].text, /changed after it was added/);
+
     const view = (await site('get', '/connect').expect(200)).body;
     assert.ok(view.keys[0].lastUsedAt);
-    assert.match(view.changes[0].summary, /^Took back: Added lunch: Plain dal/);
+    assert.match(view.changes[1].summary, /^Took back: Added lunch: Plain dal/);
     assert.equal(
       view.changes.find((row) => /^Added expense/.test(row.summary)).takenBack,
       true,

@@ -23,6 +23,7 @@ export function createMcpEndpoint({ keys, toolbox, webOrigins }) {
         ({ authInfo }) => toolbox.serverFor(authInfo.extra.key),
         {
           maxRequestBodySize: MAX_BODY,
+          maxSubscriptions: 0, // nothing here changes by itself, so no line is kept open
           onerror: (error) => console.error('AI connection error:', error.name),
         },
       )

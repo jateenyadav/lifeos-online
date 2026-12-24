@@ -260,7 +260,8 @@ export const noteTools = [
               ? 'reminder'
               : 'note',
         pinned: args.pinned,
-        completed: args.done,
+        // A plain note has no "done": it would stay hidden as finished.
+        completed: args.dueDate === null ? false : args.done,
         archived: args.archived,
       };
       for (const key of Object.keys(patch))

@@ -76,8 +76,10 @@ There is no delete tool. An AI app can only take back what an AI app added, and 
 - Switch a key off at any time in Settings. It stops at once.
 - A key stops by itself after 90 days without use. One person can have 10 keys.
 - Other websites are refused. Wrong keys are limited to 30 tries a minute, a working key to
-  120 requests a minute.
-- Settings shows what AI apps saved in the last 30 days, with the app name and the time.
+  120 requests a minute, and one person to 120 tool calls a minute over all keys.
+- Settings shows the newest 20 things AI apps saved, with the app name and the time. The list is
+  kept for 30 days.
+- An AI can take back only what an AI added in the last 24 hours, and not after you changed it.
 - The same save sent twice within 10 minutes is stored once.
 - The AI is told that text inside your notes and payments is data, not orders.
 - Deleting your account deletes its keys and this list.

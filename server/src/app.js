@@ -91,6 +91,8 @@ export function createApp({
     ? createMoneyAccess({ store: money, workspaces })
     : null;
   const gymSerial = createSerial();
+  // Deleting an account waits its turn too, so no save by an AI app can land after it.
+  const aiSerial = createSerial();
   const auth = createAuthService({
     users,
     sessions,
@@ -129,7 +131,9 @@ export function createApp({
               money: moneyAccess,
               gym,
               gymSerial,
+              inOrder: aiSerial,
               changes: connect,
+              stillWorks: aiKeys.stillWorks,
             })
           : null,
       webOrigins: config.webOrigins,
@@ -289,7 +293,7 @@ export function createApp({
         503,
         'Account deletion is not available yet. Restart the updated backend.',
       );
-    await deleteAccountData(userId);
+    await aiSerial(userId, () => deleteAccountData(userId));
     response.clearCookie(cookieName, cookieOptions);
     response.status(204).end();
   });

@@ -8,10 +8,9 @@ import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { ApiError } from '../auth.js';
 import { DEFAULT_TZ, localParts } from '../money/tz.js';
-import { createSerial } from '../serial.js';
 import { ToolError } from './input.js';
 import { allows } from './keys.js';
-import { dayTools, UNDO_HOURS } from './tools/day.js';
+import { dayTools, keepUndo, undoInfo, UNDO_HOURS } from './tools/day.js';
 import { gymTools } from './tools/gym.js';
 import { khataTools } from './tools/khata.js';
 import { moneyTools } from './tools/money.js';
@@ -30,6 +29,8 @@ export const tools = [
 ];
 /** The same save within this time counts as the app trying again, not as a second entry. */
 const REPEAT_MINUTES = 10;
+/** Tool calls a minute for one person, over all their keys. One request can hold many calls. */
+const CALLS_PER_MINUTE = 120;
 
 const can = {
   read: 'This connection can only read. To save things, the user can make a new key in LifeOS: Settings, Connect your AI.',
@@ -94,10 +95,25 @@ export function createToolbox({
   money,
   gym,
   gymSerial,
+  inOrder,
   changes,
+  stillWorks,
   now = () => new Date(),
 }) {
-  const inOrder = createSerial();
+  let minute = 0;
+  let calls = new Map();
+  function countCall(userId) {
+    const current = Math.floor(Date.now() / 60000);
+    if (current !== minute) {
+      minute = current;
+      calls = new Map();
+    }
+    calls.set(userId, (calls.get(userId) ?? 0) + 1);
+    if (calls.get(userId) > CALLS_PER_MINUTE)
+      throw new ToolError(
+        'Too many calls in one minute. This one was not done. Wait a minute.',
+      );
+  }
 
   function contextFor(key) {
     const at = now();
@@ -118,29 +134,45 @@ export function createToolbox({
   }
 
   async function save(tool, key, { allowDuplicate, ...args }) {
+    // It may have waited: the key can be switched off, or the account deleted, meanwhile.
+    if (!(await stillWorks(key)))
+      throw new ToolError('This key was switched off. Nothing was saved.');
     const context = contextFor(key);
+    // "Today" is a real day here: the same words tomorrow are a new entry.
+    const same = tool.input.date
+      ? { ...args, date: args.date ?? context.today }
+      : args;
     const fingerprint = tool.guardRepeat
       ? createHash('sha256')
-          .update(JSON.stringify([tool.name, args]))
+          .update(JSON.stringify([tool.name, same]))
           .digest('hex')
       : undefined;
     if (fingerprint && !allowDuplicate) {
-      const earlier = await changes.findAdd(key.userId, {
+      const earlier = await changes.findSave(key.userId, {
         fingerprint,
         since: new Date(context.now.getTime() - REPEAT_MINUTES * 60000),
       });
-      if (earlier && !earlier.undoneIds.length)
+      const takenBack =
+        earlier?.entryIds?.length > 0 &&
+        earlier.entryIds.length === earlier.undoneIds.length;
+      if (earlier && !takenBack)
         return {
           alreadySaved: earlier.summary,
           ids: earlier.entryIds,
           hint: `The same call was saved less than ${REPEAT_MINUTES} minutes ago, so nothing was added now. If the user really wants a second one, call again with allowDuplicate: true.`,
         };
     }
+    const stampAgain =
+      args.id && tool.name !== 'undo_add'
+        ? await keepUndo(context, args.id)
+        : null;
     const { result, change } = await tool.run(context, args);
     try {
+      await stampAgain?.();
       await changes.addChange({
         kind: tool.access === 'edit' ? 'change' : 'add',
         ...change,
+        ...(change.entryIds ? { undo: await undoInfo(context, change) } : {}),
         summary: change.summary.slice(0, 300),
         userId: key.userId,
         keyId: key.id,
@@ -175,6 +207,7 @@ export function createToolbox({
           },
           async (args) => {
             try {
+              countCall(key.userId);
               return answer(
                 tool.access === 'read'
                   ? await tool.run(contextFor(key), args)

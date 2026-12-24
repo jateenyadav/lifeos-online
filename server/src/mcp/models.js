@@ -102,21 +102,26 @@ export const mongoConnect = {
         .lean()
     ).map(out);
   },
-  /** The newest add since `since` that matches: by entry id, or by fingerprint. */
-  async findAdd(userId, { entryId, fingerprint, since }) {
+  /** The newest since `since` that matches: the add of an entry, or any save by fingerprint. */
+  async findSave(userId, { entryId, fingerprint, since }) {
     return out(
       await connectModels.changes
         .findOne({
           userId,
-          kind: 'add',
           createdAt: { $gte: since },
           ...(entryId
-            ? { entryIds: entryId, undoneIds: { $ne: entryId } }
+            ? { kind: 'add', entryIds: entryId, undoneIds: { $ne: entryId } }
             : {}),
           ...(fingerprint ? { fingerprint } : {}),
         })
         .sort({ createdAt: -1, _id: -1 })
         .lean(),
+    );
+  },
+  async setStamp(userId, id, entryId, stamp) {
+    await connectModels.changes.updateOne(
+      { _id: id, userId },
+      { $set: { [`undo.stamps.${entryId}`]: stamp } },
     );
   },
   async markUndone(userId, id, entryId) {

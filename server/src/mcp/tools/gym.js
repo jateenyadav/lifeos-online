@@ -405,15 +405,23 @@ export const gymTools = [
         gym.list(userId, 'body'),
       ]);
       const weights = body
-        .map(({ id, data }) => compact({ id, ...data }))
-        .sort((a, b) => b.date.localeCompare(a.date));
-      const days = [...new Set(meals.map((row) => row.data.date))]
+        .toSorted(
+          (a, b) =>
+            b.data.date.localeCompare(a.data.date) || b.updatedAt - a.updatedAt,
+        )
+        .map(({ id, data }) => compact({ id, ...data }));
+      const allDays = [...new Set(meals.map((row) => row.data.date))]
         .sort()
-        .reverse()
-        .slice(0, 31);
+        .reverse();
+      const days = allDays.slice(0, 31);
       return {
         from,
         to,
+        ...(allDays.length > days.length
+          ? {
+              more: `Only the newest ${days.length} days are here. Ask for earlier dates to see the rest.`,
+            }
+          : {}),
         days: days.map((day) => {
           const rows = meals
             .filter((row) => row.data.date === day)

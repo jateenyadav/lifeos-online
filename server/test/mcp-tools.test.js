@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import { addDays, monthOf } from '../src/money/dates.js';
 import { connectFixture, dayBack, today } from './support/connect-fixture.js';
+import { systemUid } from './support/money-fixture.js';
 
 const names = (rows) => rows.map((row) => row.title);
 
@@ -149,6 +150,26 @@ describe('notes, reminders and routines', () => {
       days: ['Mon', 'Wed', 'Mon'],
     });
     assert.deepEqual(changed.days.to, ['Mon', 'Wed']);
+  });
+
+  test('a finished reminder that becomes a note is not hidden as finished', async () => {
+    const { saved } = await ai('add_reminder', {
+      title: 'Passport',
+      dueDate: today(),
+    });
+    await ai('complete_reminder', { id: saved.id });
+    await ai('update_note', { id: saved.id, dueDate: null });
+    const row = await app.workspaces.find('notes', 'owner-1', saved.id);
+    assert.deepEqual([row.dueDate, row.completed], [null, false]);
+  });
+
+  test('the same words added to a note twice are kept once', async () => {
+    const { saved } = await ai('add_note', { title: 'Log', text: 'Start' });
+    const more = { id: saved.id, text: 'Only once' };
+    await ai('append_to_note', more);
+    assert.ok((await ai('append_to_note', more)).alreadySaved);
+    const { text } = await ai('get_note', { id: saved.id });
+    assert.equal(text, 'Start\nOnly once');
   });
 
   test('wrong ids and empty changes are explained', async () => {
@@ -325,6 +346,57 @@ describe('workouts, gym and food', () => {
     );
     const day = await ai('get_food_and_weight');
     assert.equal(day.days[0].meals.length, 2);
+  });
+
+  test('names in other scripts and short names never match the wrong thing', async () => {
+    for (const name of ['दाल मखनी', 'water', '!!!'])
+      assert.match(
+        await ai.fails('log_meal', { meal: 'dinner', foods: [{ name }] }),
+        /Nothing was saved/,
+        name,
+      );
+    assert.match(
+      await ai.fails('log_gym_session', {
+        exercises: [{ name: 'दंड बैठक', sets: [{ reps: 10 }] }],
+      }),
+      /दंड बैठक/,
+    );
+    const { saved } = await ai('log_meal', {
+      meal: 'dinner',
+      foods: [{ name: 'दाल मखनी', kcal: 300 }],
+    });
+    assert.deepEqual([saved[0].food, saved[0].kcal], ['दाल मखनी', 300]);
+    await ai('undo_add', { id: saved[0].id });
+  });
+
+  test('more than 31 days of food says that there is more', async () => {
+    for (let day = 40; day < 73; day++)
+      await app.gym.apply(
+        'owner-2',
+        [
+          {
+            col: 'meal',
+            id: `meal-${day}`,
+            updatedAt: day,
+            deleted: false,
+            data: {
+              date: dayBack(day),
+              slot: 'lunch',
+              name: 'Rice',
+              kcal: 200,
+              qty: 1,
+            },
+          },
+        ],
+        {},
+      );
+    const other = await app.ai(1);
+    const ask = (from) =>
+      other('get_food_and_weight', { from: dayBack(from), to: dayBack(40) });
+    const cut = await ask(80);
+    assert.equal(cut.days.length, 31);
+    assert.match(cut.more, /newest 31 days/);
+    assert.equal((await ask(60)).more, undefined);
   });
 
   test('body weight is saved and read back', async () => {
@@ -522,6 +594,105 @@ for (const linked of [false, true])
       assert.ok(!people.includes('Typo Name'));
       assert.ok(people.includes('Rahul Sharma'));
     });
+
+    test('taking back a khata entry keeps a person who was there before, or was used since', async () => {
+      const contacts = () => app.money.list('contacts', 'owner-1');
+      const add = (person) =>
+        ai('add_khata_entry', { person, direction: 'i_gave', amount: 40 });
+      const named = async (name) =>
+        (await contacts()).find((row) => row.name === name);
+      // Hidden in the archive: the same person comes back, and stays after taking back.
+      const first = await add('Meena Rao');
+      await ai('undo_add', { id: first.saved.id });
+      const made = await app
+        .site(0, 'post', '/money/khata/contacts', { name: 'Meena Rao' })
+        .expect(201);
+      const { id } = made.body.contact ?? made.body;
+      await app
+        .site(0, 'patch', `/money/khata/contacts/${id}`, { archived: true })
+        .expect(200);
+      const again = await add('Meena Rao');
+      assert.equal(again.saved.newPerson, undefined);
+      assert.equal(again.saved.backFromArchive, true);
+      await ai('undo_add', { id: again.saved.id });
+      assert.equal((await named('Meena Rao')).id, id);
+      // New with the entry, but the user wrote a note on it since.
+      const fresh = await add('Kabir Das');
+      const kabir = await named('Kabir Das');
+      await app
+        .site(0, 'patch', `/money/khata/contacts/${kabir.id}`, {
+          note: 'Neighbour',
+        })
+        .expect(200);
+      await ai('undo_add', { id: fresh.saved.id });
+      assert.equal((await named('Kabir Das')).note, 'Neighbour');
+    });
+
+    if (linked) {
+      test('a payment split on the phone counts part by part and is not changed here', async () => {
+        const id = '1'.repeat(24);
+        const row = (col, uid, data) => ({
+          col,
+          id: uid,
+          updatedAt: 5,
+          deleted: false,
+          data: { uid, ...data },
+        });
+        const part = (uid, name, amountPaise) =>
+          row('split', uid, {
+            transactionId: id,
+            categoryId: systemUid(name),
+            amountPaise,
+          });
+        await app.moneyRecords.apply(
+          'owner-1',
+          [
+            row('txn', id, {
+              amountPaise: 100000,
+              direction: 'debit',
+              channel: 'upi',
+              status: 'cleared',
+              source: 'sms',
+              occurredAt: Date.now() - 1000,
+              merchantRaw: 'Big Mart',
+              categoryId: systemUid('Shopping'),
+            }),
+            part('2'.repeat(24), 'Shopping', 70000),
+            part('3'.repeat(24), 'Health', 30000),
+          ],
+          { fromPhone: true },
+        );
+        const summary = await ai('spending_summary', {
+          category: 'Health',
+          from: dayBack(1),
+        });
+        const mart = summary.biggest.find((txn) => txn.id === id);
+        assert.equal(mart.amount, 300);
+        const { payments } = await ai('list_transactions', {
+          category: 'Health',
+        });
+        const listed = payments.find((txn) => txn.id === id);
+        assert.deepEqual(listed.parts, [
+          { category: 'Shopping', amount: 700 },
+          { category: 'Health', amount: 300 },
+        ]);
+        for (const change of [{ amount: 5 }, { category: 'Health' }])
+          assert.match(
+            await ai.fails('update_transaction', { id, ...change }),
+            /split over several categories/,
+          );
+        await ai('update_transaction', { id, note: 'Monthly shop' });
+      });
+
+      test('a budget from the phone counts for every month', async () => {
+        const budget = { category: 'Health', amount: 2000 };
+        assert.equal((await ai('set_budget', budget)).month, 'every month');
+        assert.match(
+          await ai.fails('set_budget', { ...budget, month: '2027-05' }),
+          /count for every month/,
+        );
+      });
+    }
   });
 
 describe('safety', () => {
@@ -598,6 +769,81 @@ describe('safety', () => {
     const gone = (await ai('add_note', { title: 'Gone' })).saved.id;
     await app.site(0, 'delete', `/workspaces/notes/${gone}`).expect(204);
     assert.match(await ai.fails('undo_add', { id: gone }), /already gone/);
+  });
+
+  test('undo never removes what the user wrote afterwards', async () => {
+    const ai = await app.ai();
+    const { saved } = await ai('add_note', { title: 'Trip', text: 'Plan' });
+    // Changed by an AI app only: it can still be taken back.
+    await ai('append_to_note', { id: saved.id, text: 'Tickets' });
+    await app
+      .site(0, 'patch', `/workspaces/notes/${saved.id}`, {
+        title: 'Trip',
+        body: 'My own long text',
+      })
+      .expect(200);
+    assert.match(
+      await ai.fails('undo_add', { id: saved.id }),
+      /changed after it was added/,
+    );
+    // An AI change on top of it does not hide that.
+    await ai('append_to_note', { id: saved.id, text: 'Hotel' });
+    assert.match(
+      await ai.fails('undo_add', { id: saved.id }),
+      /changed after it was added/,
+    );
+    const other = (await ai('add_note', { title: 'Trip 2' })).saved.id;
+    await ai('update_note', { id: other, title: 'Trip two' });
+    await ai('undo_add', { id: other });
+    assert.equal(await app.workspaces.find('notes', 'owner-1', other), null);
+  });
+
+  test('taking back one food names that food and keeps the repeat guard', async (context) => {
+    const own = await connectFixture();
+    context.after(() => own.close());
+    const ai = await own.ai();
+    const meal = {
+      meal: 'dinner',
+      foods: [{ name: 'Banana' }, { name: 'Apple' }],
+    };
+    const { saved } = await ai('log_meal', meal);
+    const answer = await ai('undo_add', { id: saved[0].id });
+    assert.match(answer.takenBack, new RegExp(`^${saved[0].food}, from: `));
+    assert.ok((await ai('log_meal', meal)).alreadySaved);
+    await ai('undo_add', { id: saved[1].id });
+    assert.ok((await ai('log_meal', meal)).saved);
+  });
+
+  test('the same words on another day are a new entry', async () => {
+    const ai = await app.ai();
+    const row = { title: 'Tea stall', amount: 15 };
+    await ai('add_transaction', { ...row, date: dayBack(1) });
+    assert.ok((await ai('add_transaction', row)).saved);
+    assert.ok(
+      (await ai('add_transaction', { ...row, date: today() })).alreadySaved,
+    );
+  });
+
+  test('a save that waited behind account deletion is not written', async () => {
+    const own = await connectFixture();
+    try {
+      const ai = await own.ai();
+      own.owners[0].demoExpiresAt = new Date(Date.now() + 3600000);
+      let finish;
+      own.slow.deletion = new Promise((resolve) => (finish = resolve));
+      const deleting = own
+        .site(0, 'delete', '/auth/account', { confirmation: 'DELETE' })
+        .then((response) => response.status);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      const save = ai.fails('add_note', { title: 'Too late' });
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      finish();
+      assert.equal(await deleting, 204);
+      assert.match(await save, /switched off/);
+      assert.deepEqual(own.workspaces._rows, []);
+    } finally {
+      await own.close();
+    }
   });
 
   test('entries older than a day cannot be taken back', async () => {

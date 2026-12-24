@@ -265,11 +265,14 @@ export function createMoneyService({ store, now = () => new Date() }) {
   const liveTxns = (userId, filter = {}) =>
     store.list('txns', userId, { ...filter, deleted: { $ne: true } });
 
+  const cleanName = (name) => contactName(name || 'Friend') || 'Friend';
+  /** The saved person with this name, also when archived. */
+  const findContact = (userId, name) =>
+    store.findOne('contacts', userId, { key: contactKey(cleanName(name)) });
   async function resolveContact(userId, { contactId, name }) {
     if (contactId) return getContact(userId, contactId);
-    const clean = contactName(name || 'Friend') || 'Friend';
-    const key = contactKey(clean);
-    const existing = await store.findOne('contacts', userId, { key });
+    const clean = cleanName(name);
+    const existing = await findContact(userId, clean);
     if (existing) return existing;
     try {
       return await store.create(
@@ -279,7 +282,7 @@ export function createMoneyService({ store, now = () => new Date() }) {
       );
     } catch (error) {
       if (!isDuplicateKey(error)) throw error;
-      return store.findOne('contacts', userId, { key });
+      return findContact(userId, clean);
     }
   }
 
@@ -711,13 +714,7 @@ export function createMoneyService({ store, now = () => new Date() }) {
 
   async function listTxns(userId, query) {
     const filter = {};
-    for (const field of [
-      'category',
-      'accountId',
-      'direction',
-      'source',
-      'status',
-    ])
+    for (const field of ['accountId', 'direction', 'source', 'status'])
       if (query[field]) filter[field] = query[field];
     if (query.from || query.to)
       filter.date = {
@@ -727,6 +724,12 @@ export function createMoneyService({ store, now = () => new Date() }) {
     if (query.review) filter.needsReview = true;
     if (query.left) filter.peerTag = 'left';
     let rows = (await liveTxns(userId, filter)).sort(newest);
+    if (query.category)
+      rows = rows.filter(
+        (txn) =>
+          txn.category === query.category ||
+          txn.splits?.some((part) => part.category === query.category),
+      );
     if (query.q) {
       const needle = query.q.toLowerCase();
       rows = rows.filter((txn) =>
@@ -2151,5 +2154,6 @@ export function createMoneyService({ store, now = () => new Date() }) {
     overview,
     exportCsv,
     resolveContact,
+    findContact,
   };
 }

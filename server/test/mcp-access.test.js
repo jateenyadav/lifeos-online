@@ -223,6 +223,69 @@ test('keys: ten for each person, alive while used, gone after 90 quiet days or w
   assert.equal(await keys.authenticate(yours.key), null);
 });
 
+test('keys: the limit holds for requests at the same moment, and a finished demo stops its key', async () => {
+  const demo = { _id: 'demo', demoExpiresAt: new Date('2026-12-24T07:00:00Z') };
+  let at = new Date('2026-12-24T06:00:00Z');
+  const keys = createKeyService({
+    store: createMemoryConnectStore(),
+    users: { findById: async () => demo },
+    now: () => at,
+  });
+  const values = { name: 'AI', access: 'edit' };
+  const asked = await Promise.allSettled(
+    Array.from({ length: keyLimits.perUser + 5 }, () =>
+      keys.create('demo', values),
+    ),
+  );
+  const made = asked.filter((row) => row.status === 'fulfilled');
+  assert.equal(made.length, keyLimits.perUser);
+  const { key } = made[0].value;
+  const row = await keys.authenticate(key);
+  assert.equal(await keys.stillWorks(row), true);
+  at = demo.demoExpiresAt;
+  assert.equal(await keys.authenticate(key), null);
+  assert.equal(await keys.stillWorks(row), false);
+});
+
+test('many calls in one request still count one by one, over all keys of a person', async () => {
+  const app = await connectFixture();
+  try {
+    const ask = async (ai, count) =>
+      (
+        await Promise.all(
+          Array.from({ length: count }, () =>
+            ai.client.callTool({ name: 'list_routines', arguments: {} }),
+          ),
+        )
+      ).filter((result) => result.isError).length;
+    const first = await app.ai();
+    const second = await app.ai();
+    const other = await app.ai(1);
+    const refused = (await ask(first, 70)) + (await ask(second, 70));
+    // A new minute can start in between, never more than once.
+    assert.ok(refused === 20 || refused < 20);
+    if (new Date().getSeconds() > 5) assert.equal(refused, 20);
+    assert.equal(await ask(other, 1), 0);
+  } finally {
+    await app.close();
+  }
+});
+
+test('no line is kept open for an AI app', async () => {
+  const app = await connectFixture();
+  try {
+    const { key } = await app.newKey();
+    const client = await app.open(key);
+    await assert.rejects(
+      client.listen({ toolsListChanged: true }, { timeout: 3000 }),
+      /limit reached/i,
+    );
+    assert.ok((await client.listTools()).tools.length);
+  } finally {
+    await app.close();
+  }
+});
+
 test('too many wrong keys from one network are slowed down, a working key is not', async () => {
   const app = await connectFixture();
   try {

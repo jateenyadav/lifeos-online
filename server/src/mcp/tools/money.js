@@ -56,6 +56,12 @@ const txnOut = (txn) =>
       ? {}
       : { myPart: toRupees(ownMinor(txn)) }),
     category: txn.category,
+    parts: txn.splits?.length
+      ? txn.splits.map((part) => ({
+          category: part.category,
+          amount: toRupees(part.amountMinor),
+        }))
+      : null,
     paidWith: txn.channel === 'Other' ? '' : txn.channel,
     note: txn.note,
     status: txn.status === 'cleared' ? '' : txn.status,
@@ -177,6 +183,13 @@ export const moneyTools = [
         );
         const totals = periodTotals(rows);
         const spends = rows.filter((txn) => spendDelta(txn) > 0);
+        /** What counts here: of a payment split over categories, only the part asked for. */
+        const partOf = (txn) =>
+          wanted && txn.splits?.length
+            ? txn.splits
+                .filter((part) => part.category === wanted)
+                .reduce((sum, part) => sum + part.amountMinor, 0)
+            : ownMinor(txn);
         const categories = [...categorySpend(rows)]
           .filter(([name]) => !wanted || name === wanted)
           .sort((a, b) => b[1] - a[1]);
@@ -199,13 +212,13 @@ export const moneyTools = [
             spent: toRupees(minor),
           })),
           biggest: spends
-            .toSorted((a, b) => ownMinor(b) - ownMinor(a))
+            .toSorted((a, b) => partOf(b) - partOf(a))
             .slice(0, 5)
             .map((txn) => ({
               id: txn.id,
               date: txn.date,
               title: txn.title,
-              amount: toRupees(ownMinor(txn)),
+              amount: toRupees(partOf(txn)),
             })),
           ...(budgets.length
             ? { budgetsForWholeMonth: budgets.map(budgetOut) }
@@ -301,6 +314,10 @@ export const moneyTools = [
       needMoney(money);
       return money.run(userId, async (service) => {
         const before = await service.getTxn(userId, args.id);
+        if (before.splits?.length && (args.amount || args.category))
+          throw new ToolError(
+            'This payment is split over several categories, so its amount and category can only be changed in LifeOS itself.',
+          );
         const patch = {
           title: args.title,
           amountMinor: args.amount && toMinor(args.amount),
@@ -356,6 +373,12 @@ export const moneyTools = [
     async run({ money, userId, today }, args) {
       needMoney(money);
       const month = args.month ?? monthOf(today);
+      // Budgets that come from the phone have no month of their own.
+      const everyMonth = (await money.store.mode?.(userId)) === 'records';
+      if (everyMonth && month !== monthOf(today))
+        throw new ToolError(
+          'This user’s budgets come from the phone app and count for every month, so they cannot be set for one other month. Leave the month out to change the budget itself.',
+        );
       return money.run(userId, async (service) => {
         const name =
           (await checkCategory(service, userId, args.category, {
@@ -375,12 +398,12 @@ export const moneyTools = [
         const saved = budgetOut(await find());
         return {
           result: {
-            month,
+            month: everyMonth ? 'every month' : month,
             saved,
             before: before ? toRupees(before.limitMinor) : null,
           },
           change: {
-            summary: `Set budget: ${saved.category}, ${inr(toMinor(args.amount))} (${month})`,
+            summary: `Set budget: ${saved.category}, ${inr(toMinor(args.amount))} (${everyMonth ? 'every month' : month})`,
           },
         };
       });

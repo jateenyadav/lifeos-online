@@ -72,7 +72,7 @@ const words = (name) =>
     .toLowerCase()
     .replace(/\b(push|pull|chin|sit|step)[\s-]?(ups?)\b/g, '$1$2')
     .replace(/['’]/g, '')
-    .split(/[^a-z0-9]+/)
+    .split(/[^\p{L}\p{M}\p{N}]+/u)
     .filter(Boolean)
     .map((word) =>
       word.length > 3 && word.endsWith('s') && !word.endsWith('ss')
@@ -87,12 +87,14 @@ const foodShortcuts = shortcuts(usualFoods);
 
 /**
  * → { match } when it is certain, else { suggestions: [names] }.
- * Certain: the same id or name, the usual meaning, or the only close name.
+ * Certain: the same id or name, the usual meaning, or the only close name. One word alone is
+ * not enough for a close name: "water" is not Coconut water.
  */
 function pick(query, items, usual) {
   const byId = items.find((item) => item.id === query);
   if (byId) return { match: byId };
   const wanted = plain(query);
+  if (!wanted) return { suggestions: [] };
   const same = items.find((item) => plain(item.name) === wanted);
   if (same) return { match: same };
   const usualItem = items.find((item) => item.id === usual.get(wanted));
@@ -109,7 +111,7 @@ function pick(query, items, usual) {
   const [first, second] = scored;
   if (
     first?.hits === asked.length &&
-    first.extra <= 1 &&
+    first.extra <= (asked.length > 1 ? 1 : 0) &&
     !(second?.hits === first.hits && second.extra === first.extra)
   )
     return { match: first.item };

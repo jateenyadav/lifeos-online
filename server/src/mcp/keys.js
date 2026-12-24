@@ -6,6 +6,7 @@
 import { randomBytes } from 'node:crypto';
 import { ApiError, hashToken } from '../auth.js';
 import { DEFAULT_TZ, validTimeZone } from '../money/tz.js';
+import { createSerial } from '../serial.js';
 
 /** Each level can do everything the one before it can. */
 export const accessLevels = ['read', 'add', 'edit'];
@@ -30,37 +31,49 @@ export const keyOut = (row) => ({
 export function createKeyService({ store, users, now = () => new Date() }) {
   const idleEnd = (at) =>
     new Date(at.getTime() + keyLimits.idleDays * 86400000);
+  const oneByOne = createSerial(); // so two requests at once cannot pass the limit together
+  /** The key's row while it is on, not too old, and its account exists. */
+  async function working(keyHash) {
+    const at = now();
+    const row = await store.findKey(keyHash, at);
+    const user = row && (await users.findById(row.userId));
+    const over = user?.demoExpiresAt && new Date(user.demoExpiresAt) <= at;
+    return user && !over ? row : null;
+  }
+  async function create(userId, { name, access, timeZone }) {
+    const at = now();
+    if ((await store.listKeys(userId, at)).length >= keyLimits.perUser)
+      throw new ApiError(
+        409,
+        `You already have ${keyLimits.perUser} keys. Switch one off first.`,
+      );
+    const key = `lifeos_${randomBytes(32).toString('base64url')}`;
+    const row = await store.createKey({
+      userId,
+      keyHash: hashToken(key),
+      hint: key.slice(-4),
+      name,
+      access,
+      timeZone: validTimeZone(timeZone) ? timeZone : DEFAULT_TZ,
+      expiresAt: idleEnd(at),
+    });
+    return { key, item: keyOut(row) };
+  }
   return {
     list: async (userId) => (await store.listKeys(userId, now())).map(keyOut),
-    async create(userId, { name, access, timeZone }) {
-      const at = now();
-      if ((await store.listKeys(userId, at)).length >= keyLimits.perUser)
-        throw new ApiError(
-          409,
-          `You already have ${keyLimits.perUser} keys. Switch one off first.`,
-        );
-      const key = `lifeos_${randomBytes(32).toString('base64url')}`;
-      const row = await store.createKey({
-        userId,
-        keyHash: hashToken(key),
-        hint: key.slice(-4),
-        name,
-        access,
-        timeZone: validTimeZone(timeZone) ? timeZone : DEFAULT_TZ,
-        expiresAt: idleEnd(at),
-      });
-      return { key, item: keyOut(row) };
-    },
+    create: (userId, values) => oneByOne(userId, () => create(userId, values)),
     async remove(userId, id) {
       if (!(await store.removeKey(userId, id)))
         throw new ApiError(404, 'This key was not found.');
     },
+    /** Asked again right before each save, because a save can wait its turn. */
+    stillWorks: async (key) => Boolean(await working(key.keyHash)),
     /** The key's row, or null when it is wrong, switched off, too old or its account is gone. */
     async authenticate(key) {
       if (!keyPattern.test(key ?? '')) return null;
       const at = now();
-      const row = await store.findKey(hashToken(key), at);
-      if (!row || !(await users.findById(row.userId))) return null;
+      const row = await working(hashToken(key));
+      if (!row) return null;
       // Being used keeps it alive. Once a minute is enough to write that down.
       if (!row.lastUsedAt || at - row.lastUsedAt > MINUTE)
         await store.touchKey(row.id, {

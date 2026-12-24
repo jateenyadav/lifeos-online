@@ -1,6 +1,5 @@
 /** Khata: who owes whom. Entries here never count as spending. */
 import { z } from 'zod';
-import { contactKey } from '../../money/service.js';
 import {
   amount,
   compact,
@@ -31,10 +30,9 @@ const balanceOut = (minor) => ({
 
 /** The person with this name; close names are asked about, never guessed. */
 async function findPerson(service, userId, name) {
+  const contact = await service.findContact(userId, name);
+  if (contact) return { contact };
   const { contacts } = await service.khataOverview(userId);
-  const key = contactKey(name);
-  const same = contacts.find((row) => row.contact.key === key);
-  if (same) return { contact: same.contact };
   const words = name.toLowerCase().split(/\s+/);
   const close = contacts
     .map((row) => row.contact)
@@ -69,6 +67,7 @@ export const khataTools = [
           const detail = await service.contactDetail(userId, contact.id);
           return {
             person: contact.name,
+            ...(contact.archived ? { archived: true } : {}),
             ...balanceOut(detail.balance.adjustedMinor),
             entries: detail.entries.slice(0, 50).map((entry) =>
               compact({
@@ -131,6 +130,9 @@ export const khataTools = [
         const contact =
           found.contact ??
           (await service.resolveContact(userId, { name: args.person }));
+        // Money moves again, so the person belongs back in the list.
+        if (contact.archived)
+          await service.patchContact(userId, contact.id, { archived: false });
         const entry = await service.addEntry(userId, contact.id, {
           direction: args.direction === 'i_gave' ? 'gave' : 'got',
           amountMinor: toMinor(args.amount),
@@ -150,6 +152,7 @@ export const khataTools = [
               note: entry.note,
               dueDate: entry.dueDate,
               newPerson: !found.contact,
+              backFromArchive: contact.archived,
             }),
             now: balanceOut(detail.balance.adjustedMinor).balance,
           },

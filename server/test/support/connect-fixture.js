@@ -95,6 +95,8 @@ export async function connectFixture({ linked = false, without = [] } = {}) {
     }
   const parts = { workspaces, money, gym, connect };
   for (const name of without) delete parts[name];
+  /** Waits here when a test sets it, like a slow database. */
+  const slow = { deletion: null };
   const app = createApp({
     config: {
       webOrigins: ['http://localhost:5173'],
@@ -117,6 +119,15 @@ export async function connectFixture({ linked = false, without = [] } = {}) {
       },
     },
     verifyGoogle: async () => {},
+    deleteAccountData: async (userId) => {
+      await slow.deletion;
+      for (const row of await connect.listKeys(userId, new Date()))
+        await connect.removeKey(userId, row.id);
+      owners.splice(
+        owners.findIndex((owner) => owner._id === userId),
+        1,
+      );
+    },
     ...parts,
   });
   const server = app.listen(0, '127.0.0.1');
@@ -191,6 +202,7 @@ export async function connectFixture({ linked = false, without = [] } = {}) {
     gym,
     tokens,
     owners,
+    slow,
     async close() {
       await Promise.all(clients.map((client) => client.close()));
       server.closeAllConnections();

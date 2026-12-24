@@ -55,19 +55,25 @@ export function createMemoryConnectStore() {
         .slice(0, limit)
         .map(copy);
     },
-    async findAdd(userId, { entryId, fingerprint, since }) {
+    async findSave(userId, { entryId, fingerprint, since }) {
       return copy(
         changes.findLast(
           (row) =>
             row.userId === userId &&
-            row.kind === 'add' &&
             row.createdAt >= since &&
             (!entryId ||
-              (row.entryIds.includes(entryId) &&
+              (row.kind === 'add' &&
+                row.entryIds.includes(entryId) &&
                 !row.undoneIds.includes(entryId))) &&
             (!fingerprint || row.fingerprint === fingerprint),
         ),
       );
+    },
+    async setStamp(userId, id, entryId, stamp) {
+      const row = changes.find(
+        (item) => item.id === id && item.userId === userId,
+      );
+      if (row) row.undo.stamps[entryId] = stamp;
     },
     async markUndone(userId, id, entryId) {
       const row = changes.find(
