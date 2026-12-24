@@ -9,6 +9,7 @@
  */
 import { createFakeMoney } from './fake-money.js';
 import { createFakeGym } from './fake-gym.js';
+import { createFakeConnect } from './fake-connect.js';
 
 const day = (offset = 0) => {
   const date = new Date();
@@ -177,6 +178,7 @@ export function mockApi() {
   }
   const spaces = sampleSpaces();
   const gym = createFakeGym({ seed: true });
+  const connect = createFakeConnect();
   const user = {
     id: 'demo-user',
     name: 'Aarav Sharma',
@@ -232,6 +234,10 @@ export function mockApi() {
             lifeos: { available: ai, dailyLimit: 30, remaining: 27 },
           });
         if (url === '/api/ai/knowledge') return send(200, { documents: [] });
+        if (url.startsWith('/api/connect')) {
+          const result = connect.handle(method, url, body);
+          return send(result.status, result.body);
+        }
         if (url === '/api/gym/sync' && method === 'POST') {
           const result = gym.handle(body, {
             client: request.headers['x-lifeos-client'],

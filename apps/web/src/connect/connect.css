@@ -1,0 +1,157 @@
+/* Settings → Connect your AI. Only tokens, so every look and theme fits. */
+.connect-row > div {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.connect-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border-radius: 14px;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+.connect {
+  display: grid;
+  gap: 18px;
+  justify-items: stretch;
+  min-width: 0;
+}
+.connect > .link-button {
+  justify-self: start;
+  min-height: 36px;
+}
+.connect > .notice:focus {
+  outline: none;
+}
+.connect h3 {
+  font-size: var(--text-md, 16px);
+  margin-bottom: 8px;
+}
+.connect section,
+.connect .form {
+  min-width: 0;
+}
+
+.connect-access {
+  display: grid;
+  gap: 8px;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.connect-access legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+.connect-access label {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--surface-border);
+  background: var(--surface-2);
+  cursor: pointer;
+}
+.connect-access label[data-checked='true'] {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+.connect-access label:has(input:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.connect-access input {
+  flex-shrink: 0;
+  margin: 2px 0 0;
+}
+.connect-access span {
+  display: grid;
+  gap: 2px;
+}
+.connect-access small,
+.connect-item small {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.copy-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 8px;
+  align-items: end;
+}
+.copy-field input,
+.copy-field textarea {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  text-overflow: ellipsis;
+}
+.copy-field textarea {
+  overflow-wrap: anywhere;
+  resize: none;
+}
+.copy-field .btn {
+  min-width: 98px;
+}
+.copy-field small:empty {
+  display: none;
+}
+
+.connect-steps {
+  margin: 0;
+  padding-left: 22px;
+  display: grid;
+  gap: 8px;
+}
+.connect-steps a {
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.connect-list {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: grid;
+}
+.connect-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--surface-border);
+}
+.connect-item:first-child {
+  border-top: 0;
+}
+.connect-item > div:first-child {
+  display: grid;
+  gap: 2px;
+  flex: 1 1 200px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.connect-item [data-gone] {
+  text-decoration: line-through;
+  color: var(--text-muted);
+}
+.connect-item .field-error {
+  color: var(--danger);
+}
+
+@media (max-width: 480px) {
+  .copy-field {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

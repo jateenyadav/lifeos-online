@@ -24,6 +24,7 @@ import PersonalAi from './workspaces/PersonalAi.jsx';
 import './workspaces/workspaces.css';
 import './shell.css';
 import DeleteAccount from './DeleteAccount.jsx';
+import ConnectAi, { ConnectAiRow } from './connect/ConnectAi.jsx';
 import { apiRequest } from './api.js';
 import Avatar, { avatarPairs } from './ui/Avatar.jsx';
 import { Sheet, Switch } from './ui/Sheet.jsx';
@@ -116,6 +117,13 @@ function SettingsPanel({ user, onClose, onAccountDeleted }) {
   const [prefs, setPref] = usePrefs();
   const palette = usePalette();
   const fixedMode = palette ? paletteById(palette).mode : null;
+  const [connecting, setConnecting] = useState(false);
+  if (connecting)
+    return (
+      <Sheet title="Connect your AI" onClose={onClose}>
+        <ConnectAi onBack={() => setConnecting(false)} />
+      </Sheet>
+    );
   return (
     <Sheet title="Settings" onClose={onClose}>
       <div className="settings">
@@ -186,6 +194,7 @@ function SettingsPanel({ user, onClose, onAccountDeleted }) {
           </div>
           <small className="field-hint">Saved on this device.</small>
         </fieldset>
+        <ConnectAiRow onOpen={() => setConnecting(true)} />
         {onAccountDeleted && (
           <div className="settings-danger">
             <strong>Delete account</strong>
