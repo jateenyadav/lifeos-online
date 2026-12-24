@@ -26,7 +26,7 @@
     "test": "node --test scripts/test/*.test.mjs && npm run test --workspaces --if-present",
     "test:integration": "npm run test:integration -w server",
     "build": "npm run build -w apps/web",
-    "lint": "eslint apps/web server scripts",
+    "lint": "eslint apps/web server scripts netlify",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

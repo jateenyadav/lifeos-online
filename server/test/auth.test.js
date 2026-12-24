@@ -479,6 +479,23 @@ test('config validates origins and secure production requirements', () => {
   });
   assert.equal(hosted.port, 10000);
   assert.equal(hosted.mongoUri, 'mongodb+srv://cluster.example/lifeos');
+  assert.equal(readConfig(environment).publicUrl, 'http://localhost:4000');
+  const onRender = {
+    ...environment,
+    RENDER_EXTERNAL_URL: 'https://lifeos.onrender.example',
+  };
+  assert.equal(
+    readConfig(onRender).publicUrl,
+    'https://lifeos.onrender.example',
+  );
+  assert.equal(
+    readConfig({ ...onRender, PUBLIC_API_URL: 'https://api.example.com/api/' })
+      .publicUrl,
+    'https://api.example.com',
+  );
+  assert.throws(() =>
+    readConfig({ ...environment, PUBLIC_API_URL: 'api.example.com' }),
+  );
   assert.throws(() => readConfig({ ...environment, WEB_ORIGINS: '*' }));
   assert.throws(() => readConfig({ ...environment, NODE_ENV: 'production' }));
   assert.throws(() => readConfig({ ...environment, COOKIE_SAME_SITE: 'none' }));

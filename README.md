@@ -20,6 +20,9 @@ The cloud deployment still needs your hosting account and private code repositor
 
 ## What's new
 
+- **Connect your AI (MCP):** tell Claude "add 250 for lunch" or "what is left for me today" and it works with your
+  LifeOS data. Make a key in Settings, choose what it may do, switch it off any time. It can never delete.
+  See [Connect your AI](docs/CONNECT_AI.md).
 - **LifeOS AI (free, no key):** Personal AI now works on the live website. The server holds free AI keys
   (Groq first, then Google Gemini, then OpenRouter) and falls back automatically. Each user gets a daily allowance.
   Local Ollama and bring-your-own OpenAI / AWS Bedrock keys were removed: they never worked on the live site.

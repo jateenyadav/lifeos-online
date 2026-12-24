@@ -7,7 +7,12 @@ export default [
   js.configs.recommended,
   { rules: { 'no-unused-vars': ['error', { argsIgnorePattern: '^_' }] } },
   {
-    files: ['server/**/*.js', 'scripts/**/*.mjs', '**/*.config.js'],
+    files: [
+      'server/**/*.js',
+      'scripts/**/*.mjs',
+      'netlify/**/*.mjs',
+      '**/*.config.js',
+    ],
     languageOptions: { globals: globals.node },
   },
   {

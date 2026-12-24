@@ -10,7 +10,7 @@ Development base: `http://localhost:4000/api`. Flutter appends endpoint paths to
 - `POST /auth/google`: verify a Google ID token and sign in.
 - `GET /auth/me`: return the current user.
 - `POST /auth/logout`: revoke this session and clear the cookie.
-- `DELETE /auth/account`: permanently delete this account, all its sessions, daily spaces, money records, gym records, and saved AI knowledge after identity confirmation.
+- `DELETE /auth/account`: permanently delete this account, all its sessions, daily spaces, money records, gym records, saved AI knowledge, and AI app keys after identity confirmation.
 - `GET /workspaces`: load this account's daily spaces.
 - `POST`, `PATCH`, and `DELETE /workspaces/...`: create, update, and remove owned entries. See [the workspace guide](WORKSPACES.md) for the routes and fields.
 - `POST /workspaces/money/notifications`: queue a parsed INR payment for review. The current Android reader uses this route.
@@ -20,6 +20,8 @@ Development base: `http://localhost:4000/api`. Flutter appends endpoint paths to
 - `GET /workspaces/money/summary`: get people and trip balances. See [Money review](MONEY_REVIEW.md) for all fields.
 - `POST /workspaces/notification-expenses`: legacy automatic expense import for older clients only. The current client does not use it.
 - `POST /gym/sync`: send and receive Gym records. See [Gym sync](#gym-sync) below and [the Gym contract](GYM.md).
+- `/mcp`: where AI apps connect with their own key. See [AI apps](#ai-apps-mcp) below and [Connect your AI](CONNECT_AI.md).
+- `GET /connect`, `POST /connect/keys` and `DELETE /connect/keys/:id`: the "Connect your AI" part of Settings.
 
 ### Legacy notification expense request
 
@@ -209,6 +211,21 @@ Two-way sync of the phone's Money space (SpendSense) with the server. The contra
 
 Error codes (in the body next to `error`): `phone_only` (403), `not_linked` (409), `no_record` (404, sync the attachment first), `hash_mismatch` (409), `bad_image` (400), `too_large` (413), `photo_limit` (400, 500 photos). A bad change is `400 { error, index }` and nothing from that call is saved. Rate limits: 60 syncs and 120 photo uploads per minute per user.
 
+## AI apps (MCP)
+
+`/mcp` speaks [MCP](https://modelcontextprotocol.io) over HTTP (`POST` only, JSON body up to 256 KB). It accepts only an AI app key in `Authorization: Bearer lifeos_...`. Cookies and mobile tokens do not work here, and an AI app key works nowhere else. The tools are listed in [Connect your AI](CONNECT_AI.md).
+
+- `401 { error: 'invalid_key' }`: no key, a wrong key, or one that is switched off or too old.
+- `403 { error: 'origin_not_allowed' }`: a browser page that is not Claude or this app.
+- `429`: more than 30 wrong keys a minute from one network, or 120 requests a minute with one key.
+- `503 { error: 'not_available' }`: this server has no storage for keys.
+
+`/connect` needs the normal sign-in:
+
+- `GET /connect` → `{ address, keys: [{ id, name, access, hint, createdAt, lastUsedAt, expiresAt }], changes: [{ id, at, app, summary, takenBack }] }`.
+- `POST /connect/keys` with `{ name, access: 'read' | 'add' | 'edit', timeZone? }` → `201 { key, item }`. `key` is never sent again. At most 10 keys.
+- `DELETE /connect/keys/:id` → `204`. The key stops at once.
+
 ## Database collections
 
 `users` contains normalized email, optional login ID, display name, optional bcrypt password hash, optional unique Google subject ID and timestamps. Password hashes are excluded from normal queries and never returned in public responses.
@@ -218,6 +235,8 @@ Error codes (in the body next to `error`): `phone_only` (403), `not_linked` (409
 `gymrecords` holds one row per Gym record (`userId, col, id, updatedAt, deleted, data, seq`; unique `{userId, col, id}`, index `{userId, seq}`). `gymcounters` holds each user's last `seq`.
 
 `moneyrecords` holds one row per synced Money record (`userId, col, id, updatedAt, deleted, data, ext, seq`; unique `{userId, col, id}`, index `{userId, seq}`). `moneycounters` holds each user's last `seq` and last phone sync time. `moneyblobs` holds photo bytes (`userId, id, mime, bytes, sha256, data`). Tombstones older than 90 days are purged daily. Account deletion removes all three.
+
+`aikeys` holds AI app keys (`userId, keyHash, hint, name, access, timeZone, lastUsedAt, expiresAt`; unique `keyHash`; removed after `expiresAt`). `aichanges` holds what AI apps saved (`userId, keyId, keyName, tool, kind, summary, place, entryIds, undo, undoneIds, fingerprint`) and is removed after 30 days. Account deletion removes both.
 
 Session duration defaults to seven days. Sessions are not refreshed indefinitely. Every device/browser gets its own session; a fresh login with an existing session rotates/revokes that old session.
 
