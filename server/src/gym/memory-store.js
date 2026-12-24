@@ -39,6 +39,20 @@ export function createMemoryGymStore() {
       }
       return { saved, kept: changes.length - saved };
     },
+    /** Live records of one kind; `from`/`to` filter on `data.date`. */
+    async list(userId, col, { from, to } = {}) {
+      return owned(userId)
+        .filter(
+          (row) =>
+            row.col === col &&
+            !row.deleted &&
+            (!from || row.data.date >= from) &&
+            (!to || row.data.date <= to),
+        )
+        .map(({ id, updatedAt, data }) =>
+          structuredClone({ id, updatedAt, data }),
+        );
+    },
     async since(userId, cursor, limit) {
       const rows = owned(userId)
         .filter((row) => row.seq > cursor)

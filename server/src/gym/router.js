@@ -6,6 +6,7 @@
 import express, { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { ApiError } from '../auth.js';
+import { createSerial } from '../serial.js';
 import {
   changeError,
   gymLimits,
@@ -13,21 +14,14 @@ import {
   syncBodySchema,
 } from './schemas.js';
 
-export function createGymRouter({ store, currentUser }) {
+// One sync at a time per user, so seq numbers are written in the order they are handed out and a
+// reader never skips a record. AI apps save through the same queue (`serial` from app.js).
+export function createGymRouter({
+  store,
+  currentUser,
+  serial = createSerial(),
+}) {
   const router = Router();
-  // One sync at a time per user, so seq numbers are written in the order they are handed out
-  // and a reader never skips a record (single server process).
-  const queues = new Map();
-  const serial = (userId, task) => {
-    const previous = queues.get(userId) ?? Promise.resolve();
-    const run = previous.then(task);
-    const tail = run.catch(() => {});
-    queues.set(userId, tail);
-    void tail.then(() => {
-      if (queues.get(userId) === tail) queues.delete(userId);
-    });
-    return run;
-  };
 
   router.use(async (request, _response, next) => {
     request.gymUser = (await currentUser(request)).user;

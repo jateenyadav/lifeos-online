@@ -9,7 +9,13 @@ import { createWorkspaceRouter } from './workspaces.js';
 import { createAiRouter } from './ai.js';
 import { createMoneyApiRouter } from './money/router.js';
 import { createGymRouter } from './gym/router.js';
+import { createMoneyAccess } from './money/access.js';
 import { createSwitchStore } from './money/store-switch.js';
+import { createSerial } from './serial.js';
+import { createConnectRouter } from './mcp/connect-router.js';
+import { createMcpEndpoint } from './mcp/endpoint.js';
+import { createKeyService } from './mcp/keys.js';
+import { createToolbox } from './mcp/toolbox.js';
 import { seedDemo } from './demo-data.js';
 
 const loginSchema = z.object({
@@ -69,6 +75,7 @@ export function createApp({
   gym,
   aiKnowledge,
   cloudAi,
+  connect,
   deleteAccountData,
   isDatabaseReady = () => true,
 }) {
@@ -79,6 +86,11 @@ export function createApp({
     moneyStore && moneyRecords
       ? createSwitchStore({ base: moneyStore, records: moneyRecords })
       : moneyStore;
+  // The website's routes and AI apps share these two, so their saves never mix.
+  const moneyAccess = money
+    ? createMoneyAccess({ store: money, workspaces })
+    : null;
+  const gymSerial = createSerial();
   const auth = createAuthService({
     users,
     sessions,
@@ -103,6 +115,26 @@ export function createApp({
   if (config.trustProxyHops) app.set('trust proxy', config.trustProxyHops);
   app.disable('x-powered-by');
   app.use(helmet());
+  // AI apps connect here with their own key (docs/CONNECT_AI.md). It comes before the website's
+  // rules below: no cookies, no website origin, and its own limits.
+  const aiKeys = connect ? createKeyService({ store: connect, users }) : null;
+  app.use(
+    '/api/mcp',
+    createMcpEndpoint({
+      keys: aiKeys,
+      toolbox:
+        connect && workspaces
+          ? createToolbox({
+              workspaces,
+              money: moneyAccess,
+              gym,
+              gymSerial,
+              changes: connect,
+            })
+          : null,
+      webOrigins: config.webOrigins,
+    }),
+  );
   app.use(
     cors({
       origin: (origin, callback) =>
@@ -284,6 +316,7 @@ export function createApp({
     createMoneyApiRouter({
       store: money,
       workspaces,
+      access: moneyAccess,
       currentUser: (request) => auth.current(tokenFrom(request)),
     }),
   );
@@ -291,6 +324,16 @@ export function createApp({
     '/api/gym',
     createGymRouter({
       store: gym,
+      serial: gymSerial,
+      currentUser: (request) => auth.current(tokenFrom(request)),
+    }),
+  );
+  app.use(
+    '/api/connect',
+    createConnectRouter({
+      keys: aiKeys,
+      changes: connect,
+      address: `${config.publicUrl ?? 'http://localhost:4000'}/api/mcp`,
       currentUser: (request) => auth.current(tokenFrom(request)),
     }),
   );

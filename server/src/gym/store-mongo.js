@@ -152,6 +152,24 @@ export const mongoGym = {
     }
     return { saved: winners.length, kept: changes.length - winners.length };
   },
+  /** Live records of one kind; `from`/`to` filter on `data.date`. */
+  async list(userId, col, { from, to } = {}) {
+    const date = {
+      ...(from ? { $gte: from } : {}),
+      ...(to ? { $lte: to } : {}),
+    };
+    return gymModels.records
+      .find(
+        {
+          userId,
+          col,
+          deleted: { $ne: true },
+          ...(from || to ? { 'data.date': date } : {}),
+        },
+        { _id: 0, id: 1, updatedAt: 1, data: 1 },
+      )
+      .lean();
+  },
   async since(userId, cursor, limit) {
     const rows = await gymModels.records
       .find({ userId, seq: { $gt: cursor } })

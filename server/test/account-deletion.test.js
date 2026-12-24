@@ -10,11 +10,15 @@ import { workspaceModels } from '../src/workspace-models.js';
 import { moneyModels } from '../src/money/store-mongo.js';
 import { gymModels } from '../src/gym/store-mongo.js';
 import { moneyRecordModels } from '../src/money/records-mongo.js';
+import { connectModels } from '../src/mcp/models.js';
 
 const moneyNames = Object.keys(moneyModels).map((name) => `money.${name}`);
 const gymNames = Object.keys(gymModels).map((name) => `gym.${name}`);
 const moneyRecordNames = Object.keys(moneyRecordModels).map(
   (name) => `moneyRecords.${name}`,
+);
+const connectNames = Object.keys(connectModels).map(
+  (name) => `connect.${name}`,
 );
 
 let passwordHash;
@@ -36,6 +40,7 @@ function fixture({
     ...moneyNames,
     ...moneyRecordNames,
     ...gymNames,
+    ...connectNames,
     'aiKnowledge',
     'aiUsage',
   ];
@@ -115,6 +120,12 @@ function fixture({
     ),
     gym: Object.fromEntries(
       Object.keys(gymModels).map((name) => [name, models[`gym.${name}`]]),
+    ),
+    connect: Object.fromEntries(
+      Object.keys(connectModels).map((name) => [
+        name,
+        models[`connect.${name}`],
+      ]),
     ),
     transaction: async (action) => {
       const snapshot = structuredClone(records);

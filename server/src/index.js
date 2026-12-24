@@ -14,6 +14,7 @@ import { createCloudAi } from './ai-cloud.js';
 import { createAccountDeletion } from './account-deletion.js';
 import { moneyModels, mongoMoney } from './money/store-mongo.js';
 import { gymModels, mongoGym } from './gym/store-mongo.js';
+import { connectModels, mongoConnect } from './mcp/models.js';
 import { gymLimits } from './gym/schemas.js';
 import { moneyRecordModels, mongoMoneyRecords } from './money/records-mongo.js';
 import { moneySyncLimits } from './money/sync-schemas.js';
@@ -30,6 +31,7 @@ await Promise.all(
     ...Object.values(moneyModels),
     ...Object.values(moneyRecordModels),
     ...Object.values(gymModels),
+    ...Object.values(connectModels),
   ].map((model) => model.createIndexes()),
 );
 const deleteAccountData = createAccountDeletion();
@@ -43,6 +45,7 @@ const app = createApp({
   gym: mongoGym,
   aiKnowledge: mongoAiKnowledge,
   cloudAi: createCloudAi({ ...config.cloudAi, usage: mongoAiUsage }),
+  connect: mongoConnect,
   deleteAccountData,
   verifyGoogle: createGoogleVerifier(config.googleClientIds),
   isDatabaseReady: async () => {

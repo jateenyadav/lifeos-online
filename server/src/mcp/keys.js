@@ -1,0 +1,73 @@
+/**
+ * Keys for AI apps (docs/CONNECT_AI.md). A key opens only /api/mcp, never the normal API, and a
+ * normal sign-in never opens /api/mcp. Only a SHA-256 fingerprint is stored, so a key can be
+ * shown once. It stops by itself after 90 days without use; its owner can switch it off any time.
+ */
+import { randomBytes } from 'node:crypto';
+import { ApiError, hashToken } from '../auth.js';
+import { DEFAULT_TZ, validTimeZone } from '../money/tz.js';
+
+/** Each level can do everything the one before it can. */
+export const accessLevels = ['read', 'add', 'edit'];
+export const allows = (key, access) =>
+  accessLevels.indexOf(key.access) >= accessLevels.indexOf(access);
+
+export const keyLimits = { perUser: 10, idleDays: 90 };
+const keyPattern = /^lifeos_[A-Za-z0-9_-]{43}$/;
+const MINUTE = 60000;
+
+/** What the website may see: never the hash. */
+export const keyOut = (row) => ({
+  id: row.id,
+  name: row.name,
+  access: row.access,
+  hint: row.hint,
+  createdAt: row.createdAt,
+  lastUsedAt: row.lastUsedAt ?? null,
+  expiresAt: row.expiresAt,
+});
+
+export function createKeyService({ store, users, now = () => new Date() }) {
+  const idleEnd = (at) =>
+    new Date(at.getTime() + keyLimits.idleDays * 86400000);
+  return {
+    list: async (userId) => (await store.listKeys(userId, now())).map(keyOut),
+    async create(userId, { name, access, timeZone }) {
+      const at = now();
+      if ((await store.listKeys(userId, at)).length >= keyLimits.perUser)
+        throw new ApiError(
+          409,
+          `You already have ${keyLimits.perUser} keys. Switch one off first.`,
+        );
+      const key = `lifeos_${randomBytes(32).toString('base64url')}`;
+      const row = await store.createKey({
+        userId,
+        keyHash: hashToken(key),
+        hint: key.slice(-4),
+        name,
+        access,
+        timeZone: validTimeZone(timeZone) ? timeZone : DEFAULT_TZ,
+        expiresAt: idleEnd(at),
+      });
+      return { key, item: keyOut(row) };
+    },
+    async remove(userId, id) {
+      if (!(await store.removeKey(userId, id)))
+        throw new ApiError(404, 'This key was not found.');
+    },
+    /** The key's row, or null when it is wrong, switched off, too old or its account is gone. */
+    async authenticate(key) {
+      if (!keyPattern.test(key ?? '')) return null;
+      const at = now();
+      const row = await store.findKey(hashToken(key), at);
+      if (!row || !(await users.findById(row.userId))) return null;
+      // Being used keeps it alive. Once a minute is enough to write that down.
+      if (!row.lastUsedAt || at - row.lastUsedAt > MINUTE)
+        await store.touchKey(row.id, {
+          lastUsedAt: at,
+          expiresAt: idleEnd(at),
+        });
+      return row;
+    },
+  };
+}

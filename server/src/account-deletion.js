@@ -6,6 +6,7 @@ import { AiKnowledge, AiUsage } from './ai-models.js';
 import { moneyModels } from './money/store-mongo.js';
 import { moneyRecordModels } from './money/records-mongo.js';
 import { gymModels } from './gym/store-mongo.js';
+import { connectModels } from './mcp/models.js';
 
 export function createAccountDeletion({
   users = User,
@@ -14,6 +15,7 @@ export function createAccountDeletion({
   money = moneyModels,
   moneyRecords = moneyRecordModels,
   gym = gymModels,
+  connect = connectModels,
   aiKnowledge = AiKnowledge,
   aiUsage = AiUsage,
   transaction = (action) => mongoose.connection.transaction(action),
@@ -25,6 +27,7 @@ export function createAccountDeletion({
         ...Object.values(money),
         ...Object.values(moneyRecords),
         ...Object.values(gym),
+        ...Object.values(connect),
       ]) {
         await model.deleteMany({ userId }, { session });
       }

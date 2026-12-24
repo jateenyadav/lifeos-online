@@ -4,6 +4,10 @@ import { test } from 'node:test';
 import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
 import request from 'supertest';
+import {
+  Client,
+  StreamableHTTPClientTransport,
+} from '@modelcontextprotocol/client';
 import { createApp } from '../src/app.js';
 import { hashToken } from '../src/auth.js';
 import { User, Session, mongoUsers, mongoSessions } from '../src/models.js';
@@ -16,6 +20,7 @@ import {
   moneyRecordModels,
   mongoMoneyRecords,
 } from '../src/money/records-mongo.js';
+import { connectModels, mongoConnect } from '../src/mcp/models.js';
 
 test('password login, shared sessions, expiry and logout against real MongoDB', async () => {
   const uri =
@@ -1130,6 +1135,181 @@ test('Money sync against real MongoDB: link, records, ext, blobs, stop syncing',
     if (owner) {
       await mongoMoneyRecords.deleteUser(owner._id);
       for (const model of Object.values(moneyModels))
+        await model.deleteMany({ userId: owner._id });
+      await Session.deleteMany({ userId: owner._id });
+      await User.deleteOne({ _id: owner._id });
+    }
+    await mongoose.disconnect();
+  }
+});
+
+test('AI apps against real MongoDB: key, saves in every space, take back, switch off, account deletion', async () => {
+  const uri =
+    process.env.TEST_MONGODB_URI || 'mongodb://127.0.0.1:27017/lifeos_test';
+  if (!new URL(uri).pathname.slice(1).endsWith('_test'))
+    throw new Error(
+      'Integration tests require a database name ending in _test.',
+    );
+  const everything = [
+    ...Object.values(workspaceModels),
+    ...Object.values(moneyModels),
+    ...Object.values(gymModels),
+    ...Object.values(connectModels),
+  ];
+  let owner;
+  let server;
+  let client;
+  try {
+    await mongoose.connect(uri, { serverSelectionTimeoutMS: 10000 });
+    await Promise.all(
+      [User, Session, ...everything].map((model) => model.createIndexes()),
+    );
+    owner = await User.create({
+      name: 'AI learner',
+      email: `${randomUUID()}@example.com`,
+    });
+    const token = randomBytes(32).toString('base64url');
+    await Session.create({
+      userId: owner._id,
+      tokenHash: hashToken(token),
+      expiresAt: new Date(Date.now() + 60000),
+    });
+    const app = createApp({
+      config: {
+        webOrigins: ['http://localhost:5173'],
+        sessionDays: 7,
+        cookieSameSite: 'lax',
+        production: false,
+        trustProxyHops: 0,
+      },
+      users: mongoUsers,
+      sessions: mongoSessions,
+      workspaces: mongoWorkspaces,
+      money: mongoMoney,
+      moneyRecords: mongoMoneyRecords,
+      gym: mongoGym,
+      connect: mongoConnect,
+      verifyGoogle: async () => {},
+    });
+    server = app.listen(0, '127.0.0.1');
+    await new Promise((resolve) => server.once('listening', resolve));
+    const site = (method, path, body) => {
+      const agent = request(server);
+      const call = agent[method](`/api${path}`)
+        .set('X-Client-Type', 'mobile')
+        .set('Authorization', `Bearer ${token}`);
+      return body === undefined ? call : call.send(body);
+    };
+    const { key, item } = (
+      await site('post', '/connect/keys', {
+        name: 'Claude',
+        access: 'edit',
+      }).expect(201)
+    ).body;
+    const stored = await connectModels.keys.findById(item.id).lean();
+    assert.equal(stored.keyHash, hashToken(key));
+    assert.ok(!JSON.stringify(stored).includes(key));
+
+    client = new Client(
+      { name: 'integration', version: '1.0.0' },
+      { versionNegotiation: { mode: 'auto' } },
+    );
+    await client.connect(
+      new StreamableHTTPClientTransport(
+        new URL(`http://127.0.0.1:${server.address().port}/api/mcp`),
+        { requestInit: { headers: { Authorization: `Bearer ${key}` } } },
+      ),
+    );
+    const ai = async (name, args = {}) => {
+      const result = await client.callTool({ name, arguments: args });
+      assert.ok(!result.isError, `${name}: ${result.content[0].text}`);
+      return JSON.parse(result.content[0].text);
+    };
+    const note = (await ai('add_note', { title: 'List', text: 'eggs' })).saved;
+    await ai('append_to_note', { id: note.id, text: 'milk' });
+    const routine = (await ai('add_routine', { title: 'Water' })).saved;
+    await ai('tick_routine', { id: routine.id });
+    await ai('log_workout', { title: 'Run', type: 'Cardio', minutes: 20 });
+    await ai('log_gym_session', {
+      minutes: 30,
+      exercises: [
+        { name: 'squat', sets: [{ times: 3, reps: 5, weightKg: 80 }] },
+      ],
+    });
+    await ai('log_meal', { meal: 'lunch', foods: [{ name: 'dal' }] });
+    await ai('log_body_weight', { weightKg: 70 });
+    const paid = (
+      await ai('add_transaction', {
+        title: 'Lunch',
+        amount: 120.5,
+        category: 'Food',
+      })
+    ).saved;
+    await ai('update_transaction', { id: paid.id, amount: 130 });
+    await ai('set_budget', { amount: 1000 });
+    await ai('add_khata_entry', {
+      person: 'Asha',
+      direction: 'i_gave',
+      amount: 50,
+    });
+    const day = await ai('get_today');
+    assert.deepEqual(
+      [
+        day.routines.done,
+        day.workoutsLast7Days,
+        day.eatenToday.kcal,
+        day.money.spent,
+        day.money.budget.left,
+      ],
+      [1, 2, 140, 130, 870],
+    );
+    assert.equal((await ai('get_note', { id: note.id })).text, 'eggs\nmilk');
+    assert.equal((await ai('list_khata')).owedToUser, 50);
+
+    // A second identical call is not a second entry, and a wrong entry can go again.
+    const again = await ai('add_note', { title: 'List', text: 'eggs' });
+    assert.deepEqual(again.ids, [note.id]);
+    await ai('undo_add', { id: paid.id });
+    assert.deepEqual((await ai('list_transactions')).payments, []);
+    const meal = (await ai('get_food_and_weight')).days[0].meals[0];
+    await ai('undo_add', { id: meal.id });
+    assert.deepEqual((await ai('get_food_and_weight')).days, []);
+
+    const view = (await site('get', '/connect').expect(200)).body;
+    assert.ok(view.keys[0].lastUsedAt);
+    assert.match(view.changes[0].summary, /^Took back: Added lunch: Plain dal/);
+    assert.equal(
+      view.changes.find((row) => /^Added expense/.test(row.summary)).takenBack,
+      true,
+    );
+
+    await site('delete', `/connect/keys/${item.id}`).expect(204);
+    await assert.rejects(client.callTool({ name: 'get_today', arguments: {} }));
+
+    // Transactions need a replica set; the CI database is a single server.
+    const { setName } = await mongoose.connection.db
+      .admin()
+      .command({ hello: 1 });
+    if (setName) {
+      await site('post', '/connect/keys', {
+        name: 'Left on',
+        access: 'read',
+      }).expect(201);
+      await createAccountDeletion()(owner._id);
+      for (const model of everything)
+        assert.equal(
+          await model.countDocuments({ userId: owner._id }),
+          0,
+          model.modelName,
+        );
+      owner = null;
+    }
+  } finally {
+    await client?.close().catch(() => {});
+    server?.closeAllConnections();
+    server?.close();
+    if (owner) {
+      for (const model of everything)
         await model.deleteMany({ userId: owner._id });
       await Session.deleteMany({ userId: owner._id });
       await User.deleteOne({ _id: owner._id });

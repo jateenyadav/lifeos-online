@@ -12,6 +12,9 @@ const environmentSchema = z.object({
   SESSION_DAYS: z.coerce.number().int().min(1).max(30).default(7),
   COOKIE_SAME_SITE: z.enum(['lax', 'strict', 'none']).default('lax'),
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
+  // The API's own public address, shown in "Connect your AI". Render sets RENDER_EXTERNAL_URL.
+  PUBLIC_API_URL: z.url({ protocol: /^https?$/ }).optional(),
+  RENDER_EXTERNAL_URL: z.url({ protocol: /^https?$/ }).optional(),
   // "LifeOS AI": free cloud models with server-held keys (any subset works).
   GROQ_API_KEY: z.string().optional(),
   GROQ_MODEL: z.string().optional(),
@@ -62,6 +65,11 @@ export function readConfig(environment = process.env) {
     production: values.NODE_ENV === 'production',
     cookieSameSite: values.COOKIE_SAME_SITE,
     trustProxyHops: values.TRUST_PROXY_HOPS,
+    publicUrl: new URL(
+      values.PUBLIC_API_URL ??
+        values.RENDER_EXTERNAL_URL ??
+        `http://localhost:${values.PORT}`,
+    ).origin,
     cloudAi: {
       env: {
         GROQ_API_KEY: values.GROQ_API_KEY,

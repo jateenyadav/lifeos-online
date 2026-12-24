@@ -16,8 +16,8 @@ import {
 import { adjustmentTypes } from './khata.js';
 import { peerTags } from './peer.js';
 import { bulkChoices } from './bulk-import.js';
-import { createMoneyService, txnOut } from './service.js';
-import { createMigrator } from './migrate.js';
+import { txnOut } from './service.js';
+import { createMoneyAccess } from './access.js';
 import { addMoneySyncRoutes } from './sync-router.js';
 
 const id = z.string().regex(/^[a-f\d]{24}$/i, 'Invalid ID.');
@@ -285,13 +285,15 @@ const claimIds = z.object({ claimIds: z.array(id).min(1).max(100) }).strict();
 const empty = z.object({}).strict();
 const body = (request) => request.body ?? {};
 
-export function createMoneyApiRouter({ store, workspaces, currentUser, now }) {
+export function createMoneyApiRouter({
+  store,
+  workspaces,
+  currentUser,
+  now,
+  access = store ? createMoneyAccess({ store, workspaces, now }) : null,
+}) {
   const router = Router();
-  const service = store ? createMoneyService({ store, now }) : null;
-  const ensureMigrated = store
-    ? createMigrator({ store, workspaces, service })
-    : null;
-  const migrated = new Set();
+  const service = access?.service ?? null;
   const user = (request) => request.moneyUser.id;
   const param = (request, key = 'id') => id.parse(request.params[key]);
   const txn = (row) => ({ txn: txnOut(row) });
@@ -318,11 +320,7 @@ export function createMoneyApiRouter({ store, workspaces, currentUser, now }) {
         503,
         'Money is not available yet. Please restart the updated server.',
       );
-    const userId = request.moneyUser.id;
-    if (!migrated.has(userId)) {
-      await ensureMigrated(userId);
-      migrated.add(userId);
-    }
+    await access.prepare(request.moneyUser.id);
     next();
   });
   // A linked user's requests run one at a time, together with phone syncs (store-switch.js), so
