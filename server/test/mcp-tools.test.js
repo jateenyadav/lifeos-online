@@ -250,6 +250,17 @@ describe('workouts, gym and food', () => {
     assert.equal((await paris('get_today')).timeZone, 'Europe/Paris');
   });
 
+  test('LifeOS counts the minutes itself when the user did not say them', async () => {
+    const squats = await ai('log_gym_session', {
+      date: dayBack(5),
+      exercises: [
+        { name: 'Squat', sets: [{ times: 4, reps: 5, weightKg: 80 }] },
+      ],
+    });
+    assert.equal(squats.saved.minutes, 12);
+    assert.equal(squats.minutesAreAGuess, true);
+  });
+
   test('unknown exercises are asked about, or added when the user says so', async () => {
     const send = (exercise) => ({
       minutes: 10,

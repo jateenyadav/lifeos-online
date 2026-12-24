@@ -244,6 +244,7 @@ test('too many wrong keys from one network are slowed down, a working key is not
       [wrong.slice(0, 30).every((status) => status === 401), wrong.at(-1)],
       [true, 429],
     );
+    assert.equal(await send(key), 200);
   } finally {
     await app.close();
   }

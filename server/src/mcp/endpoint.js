@@ -6,7 +6,6 @@ import { Router } from 'express';
 import { ipKeyGenerator, rateLimit } from 'express-rate-limit';
 import { toNodeHandler } from '@modelcontextprotocol/node';
 import { createMcpHandler } from '@modelcontextprotocol/server';
-import { hashToken } from '../auth.js';
 
 const MAX_BODY = 256 * 1024;
 /** Claude's own web pages. Other websites are refused; apps send no Origin at all. */
@@ -44,35 +43,33 @@ export function createMcpEndpoint({ keys, toolbox, webOrigins }) {
       );
     next();
   });
-  // Wrong keys: a few tries a minute from one network. Working keys: plenty for a busy chat.
-  router.use(
-    rateLimit({
-      windowMs: 60000,
-      limit: 30,
-      skipSuccessfulRequests: true,
-      requestWasSuccessful: (_request, response) => response.statusCode !== 401,
-      standardHeaders: 'draft-8',
-      legacyHeaders: false,
-      keyGenerator: (request) => ipKeyGenerator(request.ip ?? ''),
-      message: {
-        error: 'too_many_tries',
-        message: 'Too many wrong keys. Wait a minute and try again.',
-      },
-    }),
-    rateLimit({
-      windowMs: 60000,
-      limit: 120,
-      standardHeaders: 'draft-8',
-      legacyHeaders: false,
-      keyGenerator: (request) =>
-        `k:${hashToken(bearer(request) ?? '').slice(0, 32)}`,
-      message: {
-        error: 'too_many_requests',
-        message: 'Too many requests from this AI app. Wait a minute.',
-      },
-    }),
-  );
-  router.all('/', async (request, response) => {
+  // Wrong keys: a few tries a minute from one network. This never holds up a working key:
+  // everyone who uses Claude on the web reaches us from the same few addresses.
+  const slowDownWrongKeys = rateLimit({
+    windowMs: 60000,
+    limit: 30,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    keyGenerator: (request) => ipKeyGenerator(request.ip ?? ''),
+    message: {
+      error: 'too_many_tries',
+      message: 'Too many wrong keys. Wait a minute and try again.',
+    },
+  });
+  // A working key: plenty for a busy chat.
+  const slowDownKey = rateLimit({
+    windowMs: 60000,
+    limit: 120,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    keyGenerator: (request) => request.auth.clientId,
+    message: {
+      error: 'too_many_requests',
+      message: 'Too many requests from this AI app. Wait a minute.',
+    },
+  });
+
+  async function checkKey(request, response, next) {
     if (!serve)
       return refuse(
         response,
@@ -82,22 +79,26 @@ export function createMcpEndpoint({ keys, toolbox, webOrigins }) {
       );
     const sent = bearer(request);
     const key = await keys.authenticate(sent);
-    if (!key) {
-      response.set('WWW-Authenticate', 'Bearer realm="LifeOS"');
-      return refuse(
-        response,
-        401,
-        'invalid_key',
-        `${sent ? 'This key does not work. It may be switched off or too old.' : 'A LifeOS key is missing.'} Make one in LifeOS: Settings, Connect your AI.`,
-      );
-    }
+    if (!key)
+      return slowDownWrongKeys(request, response, () => {
+        response.set('WWW-Authenticate', 'Bearer realm="LifeOS"');
+        refuse(
+          response,
+          401,
+          'invalid_key',
+          `${sent ? 'This key does not work. It may be switched off or too old.' : 'A LifeOS key is missing.'} Make one in LifeOS: Settings, Connect your AI.`,
+        );
+      });
     request.auth = {
       token: 'checked',
       clientId: key.id,
       scopes: [key.access],
       extra: { key },
     };
-    await serve(request, response);
-  });
+    next();
+  }
+  router.all('/', checkKey, slowDownKey, (request, response) =>
+    serve(request, response),
+  );
   return router;
 }

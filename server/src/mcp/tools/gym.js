@@ -11,6 +11,8 @@ import { compact, date, range, time, ToolError } from '../input.js';
 
 const round1 = (value) => Math.round(value * 10) / 10;
 const MINUTE = 60000;
+/** Used when the user does not say how long the session took. */
+const SET_MINUTES = 3;
 
 const needGym = (gym) => {
   if (!gym) throw new ToolError('Gym is not available on this server yet.');
@@ -155,8 +157,9 @@ export const gymTools = [
         .int()
         .min(1)
         .max(600)
+        .optional()
         .describe(
-          'How long the whole session took. When the user does not know, use 3 minutes for each set.',
+          'How long the whole session took. Leave it out when the user did not say: LifeOS then counts 3 minutes for each set.',
         ),
       exercises: z
         .array(
@@ -183,15 +186,6 @@ export const gymTools = [
       needGym(context.gym);
       const { today, now, timeZone } = context;
       const day = pastDay(args.date, today);
-      const length = args.minutes * MINUTE;
-      const start = args.startTime
-        ? localToMs(day, timeMs(args.startTime), timeZone)
-        : day === today
-          ? now.getTime() - length
-          : localToMs(day, timeMs('18:00'), timeZone);
-      if (start > now.getTime())
-        throw new ToolError('This time has not come yet.');
-
       const own = await ownRecords(context, 'exercise');
       const records = [];
       const entries = [];
@@ -229,6 +223,17 @@ export const gymTools = [
           sets,
         });
       }
+      const setCount = entries.reduce((sum, one) => sum + one.sets.length, 0);
+      const minutes = args.minutes ?? Math.min(setCount * SET_MINUTES, 600);
+      const length = minutes * MINUTE;
+      const start = args.startTime
+        ? localToMs(day, timeMs(args.startTime), timeZone)
+        : day === today
+          ? now.getTime() - length
+          : localToMs(day, timeMs('18:00'), timeZone);
+      if (start > now.getTime())
+        throw new ToolError('This time has not come yet.');
+
       const id = randomUUID();
       const session = {
         date: day,
@@ -243,11 +248,15 @@ export const gymTools = [
       await saveGym(context, records);
       const nameOf = await exerciseNames(own);
       return {
-        result: { saved: sessionOut(id, session, nameOf), exercises: used },
+        result: {
+          saved: sessionOut(id, session, nameOf),
+          exercises: used,
+          ...(args.minutes ? {} : { minutesAreAGuess: true }),
+        },
         change: {
           place: 'gym.session',
           entryIds: [id],
-          summary: `Added gym session: ${args.title}, ${args.minutes} min (${day})`,
+          summary: `Added gym session: ${args.title}, ${minutes} min (${day})`,
         },
       };
     },
