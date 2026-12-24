@@ -749,7 +749,9 @@ test('e: self-transfer auto-link by UTR, suggestion by amount and time only, man
 
 test('f: subscriptions from 4 monthly Netflix debits; refunds reduce spending; split with 3 people', async () => {
   const { me } = moneyFixture();
-  for (const days of [90, 60, 30, 0])
+  // The last one was yesterday: "coming up" looks 30 days ahead, and a payment made today is due
+  // again in 31 days when the month has 31.
+  for (const days of [91, 61, 31, 1])
     await me(
       'post',
       '/txns',
