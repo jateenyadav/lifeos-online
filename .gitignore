@@ -5,6 +5,8 @@ coverage/
 .env.*
 !.env.example
 !.env.*.example
+# Public website settings for live builds. No secrets in it.
+!apps/web/.env.production
 .DS_Store
 *.log
 .idea/
