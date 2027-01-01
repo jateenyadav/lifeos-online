@@ -118,8 +118,7 @@ void main() {
     final credit = await svc.ingestSms(
       sender: 'JD-SBIINB',
       receivedAt: t0.add(const Duration(minutes: 2)),
-      body:
-          'Dear SBI User, your A/c X5678-credited by Rs.5000 on 15Nov26 transfer from AARAV Ref No 556677889900 -SBI',
+      body: 'Dear SBI User, your A/c X5678-credited by Rs.5000 on 15Nov26 transfer from AARAV Ref No 556677889900 -SBI',
     );
     expect(credit.status, IngestStatus.imported);
     final rows = await db.select(db.transactions).get();

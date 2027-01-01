@@ -127,6 +127,63 @@
             android:name="flutterEmbedding"
             android:value="2" />
 
+        <!-- Home-screen widgets (widgets/LifeWidgets.kt). -->
+        <receiver
+            android:name=".widgets.TodayWidget"
+            android:exported="false"
+            android:label="@string/widget_today_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_today_info" />
+        </receiver>
+        <receiver
+            android:name=".widgets.MoneyWidget"
+            android:exported="false"
+            android:label="@string/widget_money_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_money_info" />
+        </receiver>
+        <receiver
+            android:name=".widgets.UsualsWidget"
+            android:exported="false"
+            android:label="@string/widget_usuals_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_usuals_info" />
+        </receiver>
+        <receiver
+            android:name=".widgets.GymWidget"
+            android:exported="false"
+            android:label="@string/widget_gym_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_gym_info" />
+        </receiver>
+        <receiver
+            android:name=".widgets.QuickAddWidget"
+            android:exported="false"
+            android:label="@string/widget_quick_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_quick_info" />
+        </receiver>
+
         <!-- Incoming bank SMS (works while the app is closed). -->
         <receiver
             android:name=".spendsense.SmsReceiver"

@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../auth/auth_controller.dart';
 import '../gym/gym_controller.dart';
 import '../gym/ui/gym_space.dart';
+import '../home_widgets/home_widgets.dart';
 import '../money/money_space.dart';
+import '../money/money_tabs.dart';
 import '../money/sync/money_photos.dart';
 import '../money/sync/money_sync.dart';
 import '../money/sync/money_sync_api.dart';
@@ -92,7 +94,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   /// The LifeOS tab to go back to from Money.
   int _lastLife = 0;
   bool _moneyStarted = false;
-  int _habitsTab = 0;
   bool _aiAvailable = false;
   late final GymController _gym;
   MoneySyncController? _moneySync;
@@ -108,6 +109,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _gym.start();
     _gym.openRequest.addListener(_gymOpen);
     _gym.moneyShare.addListener(_moneyShared);
+    _gym.widgetOpen.addListener(_widgetOpen);
     _moneySync = _makeMoneySync();
     _moneySync?.start();
     WidgetsBinding.instance.addObserver(this);
@@ -174,6 +176,45 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (mounted && _selected != moneyTab) _select(moneyTab);
   }
 
+  /// A home-screen widget was tapped: open what it asked for.
+  void _widgetOpen() {
+    final action = WidgetAction.parse(_gym.widgetOpen.value);
+    if (action == null || !mounted) return;
+    _gym.widgetOpen.value = null;
+    // Close anything pushed on top (an editor, the AI screen) first.
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    switch (action) {
+      case WidgetAction.today:
+        _select(0);
+      case WidgetAction.habits:
+        _select(3);
+      case WidgetAction.money:
+        _openMoney();
+      case WidgetAction.payment:
+        _openMoney('/txn/new');
+      case WidgetAction.scan:
+        _openMoney('/import/screenshot');
+      case WidgetAction.gym:
+      case WidgetAction.gymStart:
+        _select(gymTab);
+      case WidgetAction.note:
+        _select(0);
+        openEditor(context, _store, 'notes');
+      case WidgetAction.usual:
+        _select(0);
+        openEditor(context, _store, 'routines');
+      case WidgetAction.workout:
+        _openWorkout();
+    }
+  }
+
+  /// Gym → Workout: start a workout, pick exercises, or add one from the
+  /// watch.
+  void _openWorkout() {
+    _gym.openRequest.value = GymSpace.workoutOpen;
+    _select(gymTab);
+  }
+
   /// Home always handles Android back itself ([_back]). Flutter skips this
   /// signal when Home appears before the app is fully started (and the Money
   /// space must not turn it off), so say it explicitly.
@@ -197,6 +238,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   void _select(int index) {
     _claimBack();
+    // Tapping Money again goes back to Money's first screen.
+    if (index == moneyTab && _selected == moneyTab) {
+      for (var i = 0; i < 20 && _moneyNav.canPop; i++) {
+        _moneyNav.pop();
+      }
+      _moneyNav.go(0, first: true);
+      return;
+    }
     if (index == _selected) return;
     HapticFeedback.selectionClick();
     setState(() {
@@ -252,6 +301,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _store.dispose();
     _gym.openRequest.removeListener(_gymOpen);
     _gym.moneyShare.removeListener(_moneyShared);
+    _gym.widgetOpen.removeListener(_widgetOpen);
     _gym.dispose();
     _moneySync?.dispose();
     _moneyNav.dispose();
@@ -283,7 +333,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       case TodayAction.routine:
         openEditor(context, _store, 'routines');
       case TodayAction.workout:
-        openEditor(context, _store, 'workouts');
+        _openWorkout();
       case TodayAction.payment:
         _openMoney('/txn/new');
       case TodayAction.ai:
@@ -326,13 +376,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     ),
     3 => FloatingActionButton.extended(
       key: const Key('fab_habit'),
-      onPressed: () => openEditor(
-        context,
-        _store,
-        _habitsTab == 0 ? 'routines' : 'workouts',
-      ),
+      onPressed: () => openEditor(context, _store, 'routines'),
       icon: const Icon(Icons.add),
-      label: Text(_habitsTab == 0 ? 'Routine' : 'Workout'),
+      label: const Text('Routine'),
     ),
     _ => null,
   };
@@ -387,11 +433,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               ),
             ),
             2 => NotesSpace(store: _store),
-            _ => HabitsSpace(
-              store: _store,
-              tab: _habitsTab,
-              onTab: (tab) => setState(() => _habitsTab = tab),
-            ),
+            _ => HabitsSpace(store: _store),
           };
     return SingleChildScrollView(
       key: ValueKey('page-$_selected'),
@@ -436,62 +478,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  Widget _nav() => AnimatedBuilder(
-    animation: _moneyNav,
-    builder: (context, _) {
-      final inMoney = _selected == moneyTab && _moneyNav.ready;
-      final reduce = context.reduceMotion;
-      return AnimatedSwitcher(
-        duration: reduce ? Duration.zero : Motion.enter,
-        reverseDuration: reduce ? Duration.zero : Motion.exit,
-        switchInCurve: Curves.easeOutBack,
-        transitionBuilder: (child, a) => FadeTransition(
-          opacity: a,
-          child: ScaleTransition(
-            scale: Tween(begin: .92, end: 1.0).animate(a),
-            child: child,
-          ),
-        ),
-        child: inMoney
-            ? GlassNavBar(
-                key: const Key('money_nav'),
-                keyPrefix: 'money_nav',
-                items: [
-                  for (final s in MoneyNav.sections)
-                    NavItem(s.$1, s.$2, s.$3, LifeColors.money),
-                ],
-                selected: _moneyNav.index,
-                onTap: (i) {
-                  HapticFeedback.selectionClick();
-                  _moneyNav.go(i);
-                },
-                leading: Tooltip(
-                  message: 'Back to LifeOS',
-                  child: Semantics(
-                    button: true,
-                    label: 'Back to LifeOS',
-                    excludeSemantics: true,
-                    child: Pressable(
-                      child: IconButton(
-                        key: const Key('money_exit'),
-                        onPressed: () => _select(_lastLife),
-                        icon: Icon(
-                          Icons.arrow_back_rounded,
-                          color: context.lc.text,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              )
-            : GlassNavBar(
-                key: const Key('main_nav'),
-                items: _lifeItems,
-                selected: _selected,
-                onTap: auth.busy ? null : _select,
-              ),
-      );
-    },
+  /// One bottom bar everywhere, Money included (Money's own sections are
+  /// tabs at the top of the Money space, [MoneyTabs]).
+  Widget _nav() => GlassNavBar(
+    key: const Key('main_nav'),
+    items: _lifeItems,
+    selected: _selected,
+    onTap: auth.busy ? null : _select,
   );
 
   @override
@@ -539,6 +532,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           child: Stack(
             fit: StackFit.expand,
             children: [
+              // Keeps the phone's home-screen widgets up to date.
+              HomeWidgetsPublisher(store: _store, gym: _gym),
               // LifeOS spaces.
               Offstage(
                 offstage: _selected == moneyTab,
@@ -593,9 +588,45 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       // SpendSense's screens would subtract it a second time
                       // (forms went blank under their first fields).
                       child: Builder(
-                        builder: (body) => MediaQuery.removePadding(
-                          context: body,
-                          removeBottom: true,
+                        builder: (body) => AnimatedBuilder(
+                          animation: _moneyNav,
+                          builder: (context, money) {
+                            // The tabs show on Money's five main screens, not
+                            // over a form or detail screen.
+                            final tabs = _moneyNav.ready && !_moneyNav.canPop;
+                            final screen = MediaQuery.of(body);
+                            // Money keeps its full backdrop; its screens start
+                            // below the tabs, which float over the top.
+                            return Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                MediaQuery(
+                                  data: screen.copyWith(
+                                    padding: screen.padding.copyWith(
+                                      bottom: 0,
+                                      top:
+                                          screen.padding.top +
+                                          (tabs ? MoneyTabs.height : 0),
+                                    ),
+                                    viewPadding: screen.viewPadding.copyWith(
+                                      bottom: 0,
+                                    ),
+                                  ),
+                                  child: money!,
+                                ),
+                                if (tabs)
+                                  Positioned(
+                                    top: 0,
+                                    left: 0,
+                                    right: 0,
+                                    child: SafeArea(
+                                      bottom: false,
+                                      child: MoneyTabs(nav: _moneyNav),
+                                    ),
+                                  ),
+                              ],
+                            );
+                          },
                           child: AnimatedBuilder(
                             animation: _theme,
                             builder: (context, _) => MoneySpace(

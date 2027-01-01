@@ -216,7 +216,7 @@ void main() {
     await tester.ensureVisible(find.text('Sign in'));
     await tester.tap(find.text('Sign in'));
     await tester.pumpAndSettle();
-    expect(find.byKey(const Key('today_hero')), findsOneWidget);
+    expect(find.byKey(const Key('today_summary')), findsOneWidget);
     expect(find.byKey(const Key('main_nav')), findsOneWidget);
   });
 

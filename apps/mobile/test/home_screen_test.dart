@@ -57,7 +57,7 @@ void main() {
       expect(find.byKey(Key('nav_${label.toLowerCase()}')), findsOneWidget);
       expect(find.bySemanticsLabel(label), findsWidgets);
     }
-    expect(find.byKey(const Key('today_hero')), findsOneWidget);
+    expect(find.byKey(const Key('today_summary')), findsOneWidget);
     for (final entry in {
       1: 'SpendSense',
       2: 'Notes & reminders',
@@ -69,8 +69,16 @@ void main() {
       expect(find.text(entry.value), findsWidgets);
       expect(tester.takeException(), isNull);
     }
-    await openWorkouts(tester);
-    expect(find.text('Old workout journal'), findsWidgets);
+    // Habits is routines only; the old journal hides while it is empty.
+    await openSpace(tester, 3);
+    expect(find.byKey(const Key('habits_workouts')), findsNothing);
+    // Today's + Workout opens Gym → Workout (exercise picker, watch import).
+    await openSpace(tester, 0);
+    await tester.ensureVisible(find.byKey(const Key('today_add_workout')));
+    await tester.tap(find.byKey(const Key('today_add_workout')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('workout_start')), findsOneWidget);
+    expect(find.byKey(const Key('workout_watch')), findsOneWidget);
   });
 
   lifeTest('sharing a payment screenshot to LifeOS opens Money', (
@@ -90,7 +98,7 @@ void main() {
     await settle(tester, rounds: 10);
     // Money (SpendSense, whose reader takes the shared images) is open,
     // without tapping the Money tab.
-    expect(find.byKey(const Key('today_hero')), findsNothing);
+    expect(find.byKey(const Key('today_summary')), findsNothing);
     await skipMoneyWelcome(tester);
     expect(find.text('SpendSense'), findsWidgets);
     expect(tester.takeException(), isNull);
@@ -206,10 +214,18 @@ void main() {
     expect(fixture.data['routines']!.first['completedDates'], isEmpty);
   });
 
-  lifeTest('logs a workout; Today\'s Payment opens Money and saves there', (
-    tester,
-  ) async {
+  lifeTest('the old workout journal stays readable; Today\'s Payment opens '
+      'Money and saves there', (tester) async {
     final fixture = WorkspaceFixture();
+    fixture.data['workouts']!.add({
+      'id': 'w1',
+      'title': 'Morning walk',
+      'date': '2026-01-05',
+      'type': 'Cardio',
+      'duration': 20,
+      'exercises': '',
+      'effort': 'Easy',
+    });
     final controller = makeController(
       store: MemoryTokenStore()..token = 'saved-session',
       respond: (_) async => jsonResponse({'user': testAccount}),
@@ -223,15 +239,13 @@ void main() {
     await tester.pumpWidget(withMoney(LifeOsApp(controller: controller)));
     await tester.pumpAndSettle();
     await openWorkouts(tester);
-    await tester.tap(find.text('Log workout'));
+    expect(find.text('Morning walk'), findsWidgets);
+    await tester.pageBack();
     await tester.pumpAndSettle();
-    await tester.tap(find.text('A walk'));
-    await save(tester);
-    expect(fixture.data['workouts']!.first['duration'], 20);
 
     await openSpace(tester, 0);
-    await tester.ensureVisible(find.text('Payment'));
-    await tester.tap(find.text('Payment'));
+    await tester.ensureVisible(find.byKey(const Key('today_add_payment')));
+    await tester.tap(find.byKey(const Key('today_add_payment')));
     await settle(tester, rounds: 14);
     expect(find.byKey(const Key('money_nav')), findsOneWidget);
     await tester.enterText(
@@ -362,16 +376,8 @@ void main() {
     await controller.restoreSession();
     await tester.pumpWidget(withMoney(LifeOsApp(controller: controller)));
     await tester.pumpAndSettle();
-    for (final entry in [
-      (2, 'New note'),
-      (3, 'Add routine'),
-      (5, 'Log workout'),
-    ]) {
-      if (entry.$1 == 5) {
-        await openWorkouts(tester);
-      } else {
-        await openSpace(tester, entry.$1);
-      }
+    for (final entry in [(2, 'New note'), (3, 'Add routine')]) {
+      await openSpace(tester, entry.$1);
       await tester.ensureVisible(find.text(entry.$2));
       await tester.tap(find.text(entry.$2));
       await tester.pumpAndSettle();

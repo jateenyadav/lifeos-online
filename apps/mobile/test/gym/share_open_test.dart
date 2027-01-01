@@ -32,4 +32,12 @@ void main() {
     expect(gym.moneyShare.value, 0);
     gym.dispose();
   });
+
+  test('a home-screen widget tap goes to Home, not the Gym space', () async {
+    final gym = await start('widget:payment');
+    expect(gym.widgetOpen.value, 'widget:payment');
+    expect(gym.openRequest.value, isNull);
+    expect(gym.moneyShare.value, 0);
+    gym.dispose();
+  });
 }

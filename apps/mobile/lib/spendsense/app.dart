@@ -13,6 +13,7 @@ import 'features/accounts/account_detail_screen.dart';
 import 'features/accounts/account_form_screen.dart';
 import 'features/accounts/accounts_screen.dart';
 import 'features/analytics/analytics_screen.dart';
+import 'features/analytics/spending_screen.dart';
 import 'features/home/home_screen.dart';
 import 'features/import/screenshot_import_screen.dart';
 import 'features/khata/contact_screen.dart';
@@ -118,6 +119,11 @@ GoRouter buildRouter({String initialLocation = '/home', ShellBuilder? shellBuild
       GoRoute(path: '/settings/drive', builder: (_, _) => const DriveBackupScreen()),
       GoRoute(path: '/review', builder: (_, _) => const ReviewScreen()),
       GoRoute(path: '/welcome', builder: (_, _) => const WelcomeScreen()),
+      GoRoute(path: '/spending', builder: (_, _) => const SpendingScreen()),
+      GoRoute(
+        path: '/spending/category/:id',
+        builder: (_, s) => CategorySpendScreen(categoryId: categoryFromRouteId(s.pathParameters['id'])),
+      ),
       GoRoute(path: '/subscriptions', builder: (_, _) => const SubscriptionsScreen()),
     ],
   );

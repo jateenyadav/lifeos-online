@@ -94,10 +94,10 @@ class MoneyNav extends ChangeNotifier {
   }
 
   /// Tapping the current section again goes back to its first screen.
-  void go(int i) {
+  void go(int i, {bool first = false}) {
     final shell = _shell;
     if (shell == null) return;
-    shell.goBranch(i, initialLocation: i == shell.currentIndex);
+    shell.goBranch(i, initialLocation: first || i == shell.currentIndex);
   }
 
   /// A screen (or sheet) is open above the five sections.

@@ -10,6 +10,7 @@ import '../../data/repos/settings_repo.dart';
 import '../../domain/ledger/ledger.dart';
 import '../../domain/models.dart' show AccountTypeLabel;
 import '../../providers.dart';
+import '../analytics/spending_screen.dart';
 import '../../data/repos/mappers.dart';
 import '../../widgets/buddy.dart';
 import '../../widgets/common.dart';
@@ -190,11 +191,15 @@ class _BalanceHero extends ConsumerWidget {
           children: [
             Row(
               children: [
-                Text(
-                  'Total balance',
-                  style: TextStyle(color: onHero.withValues(alpha: 0.85), fontWeight: FontWeight.w600),
+                Expanded(
+                  child: Text(
+                    'Total balance',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: onHero.withValues(alpha: 0.85), fontWeight: FontWeight.w600),
+                  ),
                 ),
-                const Spacer(),
+                const SizedBox(width: 8),
                 GlassPill(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   child: Text(
@@ -417,6 +422,11 @@ class _CategoryCard extends ConsumerWidget {
     final total = entries.fold<int>(0, (a, e) => a + e.value);
     return SectionCard(
       title: 'Spending by category · ${Fmt.monthShort(month)}',
+      action: TextButton(
+        key: const Key('home_spending_all'),
+        onPressed: () => openSpending(context, ref, month),
+        child: const Text('See all'),
+      ),
       child: entries.isEmpty
           ? const Text('No spending recorded this month yet.')
           : Row(

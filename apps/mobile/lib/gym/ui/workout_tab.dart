@@ -8,6 +8,7 @@ import '../gym_controller.dart';
 import '../logic.dart';
 import 'exercise_library.dart';
 import 'today_tab.dart' show openSession;
+import 'watch_import_screen.dart';
 import 'widgets.dart';
 
 /// Gym → Workout: start (empty, quick, routine), routines, past sessions,
@@ -97,6 +98,18 @@ class GymWorkoutTab extends StatelessWidget {
             ),
             icon: const Icon(Icons.bolt_rounded),
             label: const Text('Quick session (10 min)'),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            key: const Key('workout_watch'),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => WatchImportScreen(gym: gym)),
+            ),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(50),
+            ),
+            icon: const Icon(Icons.watch_rounded),
+            label: const Text('From my watch'),
           ),
         ],
         SectionHeader(

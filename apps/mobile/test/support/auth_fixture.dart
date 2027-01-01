@@ -35,6 +35,16 @@ class MemoryTokenStore implements TokenStore {
   @override
   Future<void> delete() async {
     token = null;
+    accountJson = null;
+  }
+
+  String? accountJson;
+  @override
+  Future<String?> readAccount() async => accountJson;
+  @override
+  Future<void> writeAccount(String value) async {
+    if (failWrites) throw StateError('Unavailable');
+    accountJson = value;
   }
 }
 

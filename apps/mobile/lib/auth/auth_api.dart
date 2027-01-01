@@ -30,6 +30,12 @@ class Account {
     email: json['email'] as String,
     provider: json['provider'] as String? ?? 'password',
   );
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'name': name,
+    'email': email,
+    'provider': provider,
+  };
 }
 
 class AuthSession {

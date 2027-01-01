@@ -185,6 +185,71 @@ String stepSourceName(String pkg) {
   return pkg;
 }
 
+/// One exercise session the watch app wrote to Health Connect.
+class WatchWorkout {
+  const WatchWorkout({
+    required this.activity,
+    required this.start,
+    required this.end,
+    this.kcal,
+    this.distanceM,
+    this.source = '',
+  });
+
+  /// Health Connect activity name, for example `RUNNING`.
+  final String activity;
+  final DateTime start;
+  final DateTime end;
+  final int? kcal;
+  final int? distanceM;
+
+  /// The app that wrote it (package name).
+  final String source;
+
+  int get minutes => end.difference(start).inMinutes;
+
+  /// "Strength training" from `STRENGTH_TRAINING`.
+  String get name {
+    final words = activity.toLowerCase().replaceAll('_', ' ').trim();
+    if (words.isEmpty || words == 'other') return 'Watch workout';
+    return words[0].toUpperCase() + words.substring(1);
+  }
+
+  /// The Gym session type it belongs to.
+  String get type {
+    final a = activity.toUpperCase();
+    const strength = ['STRENGTH', 'WEIGHT', 'CALISTHENICS', 'CROSS', 'BOXING'];
+    const mobility = ['YOGA', 'PILATES', 'STRETCH', 'FLEXIBILITY', 'TAI_CHI'];
+    const cardio = [
+      'WALK',
+      'RUN',
+      'BIK',
+      'CYCL',
+      'SWIM',
+      'HIK',
+      'ELLIPTICAL',
+      'ROW',
+      'STAIR',
+      'JUMP',
+      'DANC',
+      'CARDIO',
+      'HIGH_INTENSITY',
+      'SKAT',
+      'SKI',
+      'TENNIS',
+      'BADMINTON',
+      'FOOTBALL',
+      'SOCCER',
+      'BASKETBALL',
+      'CRICKET',
+    ];
+    if (strength.any(a.contains)) return 'Strength';
+    if (mobility.any(a.contains)) return 'Mobility';
+    if (cardio.any(a.contains)) return 'Cardio';
+    return 'Other';
+  }
+}
+
 class HeartStats {
   const HeartStats(this.avg, this.max);
   final int avg;
@@ -206,6 +271,9 @@ abstract class HealthSource {
 
   /// Calories of a watch exercise session that overlaps [from]..[to].
   Future<double?> workoutKcal(DateTime from, DateTime to);
+
+  /// Exercise sessions the watch recorded between [from] and [to].
+  Future<List<WatchWorkout>> workouts(DateTime from, DateTime to);
 }
 
 class HealthConnectSource implements HealthSource {
@@ -402,6 +470,41 @@ class HealthConnectSource implements HealthSource {
       return null;
     }
   }
+
+  @override
+  Future<List<WatchWorkout>> workouts(DateTime from, DateTime to) async {
+    try {
+      final pts = await _h.getHealthDataFromTypes(
+        types: const [HealthDataType.WORKOUT],
+        startTime: from,
+        endTime: to,
+      );
+      final seen = <String>{};
+      final out = <WatchWorkout>[];
+      for (final p in pts) {
+        final v = p.value;
+        if (v is! WorkoutHealthValue) continue;
+        if (!p.dateTo.isAfter(p.dateFrom)) continue;
+        if (!seen.add('${p.dateFrom.millisecondsSinceEpoch}')) continue;
+        final kcal = v.totalEnergyBurned;
+        final dist = v.totalDistance;
+        out.add(
+          WatchWorkout(
+            activity: v.workoutActivityType.name,
+            start: p.dateFrom.toLocal(),
+            end: p.dateTo.toLocal(),
+            kcal: kcal != null && kcal > 0 ? kcal : null,
+            distanceM: dist != null && dist > 0 ? dist : null,
+            source: p.sourceId,
+          ),
+        );
+      }
+      out.sort((a, b) => b.start.compareTo(a.start));
+      return out;
+    } catch (_) {
+      return const [];
+    }
+  }
 }
 
 /// For tests and phones without Health Connect.
@@ -435,6 +538,13 @@ class FakeHealthSource implements HealthSource {
   Future<HeartStats?> heartRate(DateTime from, DateTime to) async => heart;
   @override
   Future<double?> workoutKcal(DateTime from, DateTime to) async => watchKcal;
+
+  final List<WatchWorkout> watchWorkouts = [];
+  @override
+  Future<List<WatchWorkout>> workouts(DateTime from, DateTime to) async => [
+    for (final w in watchWorkouts)
+      if (!w.start.isBefore(from) && !w.start.isAfter(to)) w,
+  ];
 }
 
 /// Writes daily `health` records (last 7 days) and fills session heart

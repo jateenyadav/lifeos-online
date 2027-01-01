@@ -4,4 +4,14 @@
     <string name="payment_review_question">Amount correct? Spending, self transfer or money with someone?</string>
     <string name="payment_review_open">Review in LifeOS</string>
     <string name="payment_review_later">Later</string>
+    <string name="widget_today_name">LifeOS · Today</string>
+    <string name="widget_today_desc">Your day at a glance: usuals, spending and gym</string>
+    <string name="widget_money_name">LifeOS · Money</string>
+    <string name="widget_money_desc">Spent today and this month, with Add payment and Scan</string>
+    <string name="widget_usuals_name">LifeOS · Daily usuals</string>
+    <string name="widget_usuals_desc">Today\'s usuals and reminders</string>
+    <string name="widget_gym_name">LifeOS · Gym</string>
+    <string name="widget_gym_desc">Gym done today, streak and steps</string>
+    <string name="widget_quick_name">LifeOS · Quick add</string>
+    <string name="widget_quick_desc">One tap to add a payment, note, usual or workout</string>
 </resources>

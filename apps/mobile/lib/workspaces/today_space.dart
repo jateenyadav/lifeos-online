@@ -1,16 +1,12 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import '../gym/gym_controller.dart';
-import '../gym/logic.dart' as gym_logic;
-import '../gym/ui/widgets.dart' show GymBar, fmtInt;
+import '../gym/ui/widgets.dart' show GymBar;
 import '../gym/xp.dart';
 import '../widgets/look_fx.dart';
 import '../widgets/money_format.dart';
 import '../widgets/motion.dart';
 import '../theme/tokens.dart';
 import '../widgets/avatar.dart';
-import '../widgets/lumi.dart';
 import '../widgets/ui.dart';
 import 'workspace_controller.dart';
 import 'utils.dart';
@@ -119,34 +115,47 @@ class _TodaySpaceState extends State<TodaySpace> {
             (a, b) =>
                 (a['dueDate'] as String).compareTo(b['dueDate'] as String),
           );
-    final workouts = store.data['workouts']!
-        .where((entry) => recentDays().contains(entry['date']))
-        .length;
+    final gym = widget.gym;
+    final week = recentDays();
+    final sessions = gym == null
+        ? store.data['workouts']!
+              .where((entry) => week.contains(entry['date']))
+              .length
+        : gym.repos
+              .sessionList()
+              .where((s) => week.contains(s.value.date))
+              .length;
     final spent = widget.money?.spentPaise ?? 0;
-    final overBudget = widget.money?.overBudget ?? false;
-    final review = widget.money?.reviewCount ?? 0;
-    final mood = lumiMoodFor(
-      now: now,
-      overBudget: overBudget,
-      overdue: reminders.any(
-        (r) => (r['dueDate'] as String).compareTo(today) < 0,
-      ),
-      streakOrBudgetOk: routines.isNotEmpty && done == routines.length,
-      loading: store.loading,
-    );
     final greeting = now.hour < 12
         ? 'Good morning'
         : now.hour < 17
         ? 'Good afternoon'
         : 'Good evening';
     final look = !c.classic;
-    final tip = lumiTip(
-      now: now,
-      routinesLeft: routines.length - done,
-      reminders: reminders.length,
-      reviewCount: review,
-      overBudget: overBudget,
-    );
+    final bigText = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final quick = [
+      _Quick(
+        key: const Key('today_add_note'),
+        icon: Icons.edit_note_outlined,
+        color: LifeColors.notes,
+        title: 'Note',
+        onTap: () => widget.onAction(TodayAction.note),
+      ),
+      _Quick(
+        key: const Key('today_add_payment'),
+        icon: Icons.account_balance_wallet_outlined,
+        color: LifeColors.money,
+        title: 'Payment',
+        onTap: () => widget.onAction(TodayAction.payment),
+      ),
+      _Quick(
+        key: const Key('today_add_workout'),
+        icon: Icons.fitness_center_outlined,
+        color: LifeColors.workouts,
+        title: 'Workout',
+        onTap: () => widget.onAction(TodayAction.workout),
+      ),
+    ];
     return StaggerIn(
       children: [
         if (look)
@@ -195,120 +204,58 @@ class _TodaySpaceState extends State<TodaySpace> {
             ],
           ),
         const SizedBox(height: 16),
-        if (c.beast)
-          _BeastHero(
-            lumi: widget.lumiEnabled ? Lumi(mood: mood, size: 64) : null,
-            tip: tip,
-          )
-        else
-          LCard(
-            key: const Key('today_hero'),
-            hero: true,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                if (widget.lumiEnabled) ...[
-                  Lumi(mood: mood, size: 72),
-                  const SizedBox(width: 14),
-                ],
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        c.caps(widget.lumiEnabled ? 'Lumi says' : 'Today'),
-                        style: t.labelMedium?.copyWith(
-                          color: c.ink(
-                            c.arcade ? LifeColors.pixelYellow : c.primary,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        lumiTip(
-                          now: now,
-                          routinesLeft: routines.length - done,
-                          reminders: reminders.length,
-                          reviewCount: review,
-                          overBudget: overBudget,
-                        ),
-                        key: const Key('lumi_tip'),
-                        style: t.titleMedium,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
         StatGrid(
+          key: const Key('today_summary'),
           minWidth: 110,
           children: [
-            StatTile(
-              label: 'Daily usuals',
-              value: '$done / ${routines.length}',
-              icon: Icons.favorite_border,
-              color: LifeColors.routines,
+            _Tap(
+              onTap: () => widget.onAction(TodayAction.habits),
+              child: StatTile(
+                label: 'Daily usuals',
+                value: '$done / ${routines.length}',
+                icon: Icons.favorite_border,
+                color: LifeColors.routines,
+              ),
             ),
-            StatTile(
-              label: 'Sessions · 7 days',
-              value: '$workouts',
-              icon: Icons.fitness_center_outlined,
-              color: LifeColors.workouts,
+            _Tap(
+              onTap: () => widget.onAction(TodayAction.gym),
+              child: StatTile(
+                key: const Key('today_sessions'),
+                label: 'Workouts · 7 days',
+                value: '$sessions',
+                icon: Icons.fitness_center_outlined,
+                color: LifeColors.workouts,
+              ),
             ),
-            StatTile(
-              key: const Key('today_spent'),
-              label: 'Spent this month',
-              value: widget.money == null ? '—' : Money.format(spent),
-              icon: Icons.account_balance_wallet_outlined,
-              color: LifeColors.money,
+            _Tap(
+              onTap: () => widget.onAction(TodayAction.money),
+              child: StatTile(
+                key: const Key('today_spent'),
+                label: 'Spent this month',
+                value: widget.money == null ? '—' : Money.format(spent),
+                icon: Icons.account_balance_wallet_outlined,
+                color: LifeColors.money,
+              ),
             ),
           ],
         ),
-        if (widget.gym != null)
-          _GymCard(
-            gym: widget.gym!,
-            onTap: () => widget.onAction(TodayAction.gym),
-          ),
         const SectionTitle('Quick add'),
-        GridView.count(
-          crossAxisCount: MediaQuery.textScalerOf(context).scale(1) > 1.3
-              ? 1
-              : 2,
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          mainAxisSpacing: 10,
-          crossAxisSpacing: 10,
-          childAspectRatio: MediaQuery.textScalerOf(context).scale(1) > 1.3
-              ? 4.2
-              : 2.3,
-          children: [
-            _Quick(
-              icon: Icons.edit_note_outlined,
-              color: LifeColors.notes,
-              title: 'Note',
-              onTap: () => widget.onAction(TodayAction.note),
-            ),
-            _Quick(
-              icon: Icons.account_balance_wallet_outlined,
-              color: LifeColors.money,
-              title: 'Payment',
-              onTap: () => widget.onAction(TodayAction.payment),
-            ),
-            _Quick(
-              icon: Icons.favorite_border,
-              color: LifeColors.routines,
-              title: 'Routine',
-              onTap: () => widget.onAction(TodayAction.routine),
-            ),
-            _Quick(
-              icon: Icons.fitness_center_outlined,
-              color: LifeColors.workouts,
-              title: 'Workout',
-              onTap: () => widget.onAction(TodayAction.workout),
-            ),
-          ],
-        ),
+        if (bigText)
+          Column(
+            children: [
+              for (final q in quick)
+                Padding(padding: const EdgeInsets.only(bottom: 8), child: q),
+            ],
+          )
+        else
+          Row(
+            children: [
+              for (var i = 0; i < quick.length; i++) ...[
+                if (i > 0) const SizedBox(width: 10),
+                Expanded(child: quick[i]),
+              ],
+            ],
+          ),
         if (widget.aiAvailable) ...[
           const SizedBox(height: 12),
           LCard(
@@ -326,9 +273,21 @@ class _TodaySpaceState extends State<TodaySpace> {
         ],
         const SectionTitle('Your daily usuals'),
         if (routines.isEmpty)
-          const EmptyState(
-            title: 'A routine you can return to.',
-            detail: 'Add medicine, skin care, or any everyday habit.',
+          LCard(
+            key: const Key('today_usuals_empty'),
+            onTap: () => widget.onAction(TodayAction.routine),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Nothing for today. Add medicine, skin care or any daily habit.',
+                    style: t.bodyMedium,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(Icons.add, color: c.muted),
+              ],
+            ),
           ),
         for (final entry in routines)
           LCard(
@@ -364,12 +323,7 @@ class _TodaySpaceState extends State<TodaySpace> {
               ],
             ),
           ),
-        const SectionTitle('On your mind'),
-        if (reminders.isEmpty)
-          const EmptyState(
-            title: 'A little less to carry.',
-            detail: 'No reminders are due. Capture an idea while it is fresh.',
-          ),
+        if (reminders.isNotEmpty) const SectionTitle('Reminders due'),
         for (final entry in reminders.take(5))
           LCard(
             padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
@@ -407,15 +361,25 @@ class _TodaySpaceState extends State<TodaySpace> {
             onPressed: () => widget.onAction(TodayAction.notes),
             child: Text('See all ${reminders.length} reminders'),
           ),
-        const SizedBox(height: 16),
-        Text(
-          'You do not need a perfect day to make a little progress.',
-          textAlign: TextAlign.center,
-          style: t.bodySmall,
-        ),
       ],
     );
   }
+}
+
+/// Makes a summary tile open its space.
+class _Tap extends StatelessWidget {
+  const _Tap({required this.onTap, required this.child});
+  final VoidCallback onTap;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: child,
+    ),
+  );
 }
 
 class SectionTitle extends StatelessWidget {
@@ -425,59 +389,9 @@ class SectionTitle extends StatelessWidget {
   Widget build(BuildContext context) => SectionHeader(title);
 }
 
-/// Small Gym card linking to the Gym space (docs/GYM.md §9).
-class _GymCard extends StatelessWidget {
-  const _GymCard({required this.gym, required this.onTap});
-  final GymController gym;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-    animation: gym,
-    builder: (context, _) {
-      final t = Theme.of(context).textTheme;
-      final today = gym.today;
-      final done = gym.repos.gymDone(today);
-      final steps = gym_logic.stepsOn(gym.repos, today);
-      return LCard(
-        key: const Key('today_gym'),
-        onTap: onTap,
-        child: Row(
-          children: [
-            IconTile(
-              done ? Icons.check_circle_rounded : Icons.fitness_center_rounded,
-              color: LifeColors.gym,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(done ? 'Gym done today' : 'Gym', style: t.titleSmall),
-                  Text(
-                    done
-                        ? '${fmtInt(steps)} steps so far'
-                        : gym_logic.nudgeLine(
-                            gym.profile.nudge,
-                            gym.clock(),
-                            doneToday: false,
-                          ),
-                    style: t.bodySmall,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
-            ),
-            const Icon(Icons.chevron_right),
-          ],
-        ),
-      );
-    },
-  );
-}
-
 class _Quick extends StatelessWidget {
   const _Quick({
+    super.key,
     required this.icon,
     required this.color,
     required this.title,
@@ -490,21 +404,19 @@ class _Quick extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LCard(
     margin: EdgeInsets.zero,
-    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
     onTap: onTap,
-    child: Row(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        IconTile(icon, color: color, size: 38),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            title,
-            style: Theme.of(context).textTheme.titleSmall,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
+        IconTile(icon, color: color, size: 40),
+        const SizedBox(height: 8),
+        Text(
+          '+ $title',
+          style: Theme.of(context).textTheme.titleSmall,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
         ),
-        Icon(Icons.add, size: 18, color: context.lc.muted),
       ],
     ),
   );
@@ -621,66 +533,6 @@ class _LookHeader extends StatelessWidget {
         const Positioned.fill(child: BeastMarquee(size: 84)),
         row,
       ],
-    );
-  }
-}
-
-/// Beast Mode Today hero: the skewed lime card with Lumi's tip.
-class _BeastHero extends StatelessWidget {
-  const _BeastHero({required this.lumi, required this.tip});
-  final Widget? lumi;
-  final String tip;
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    const ink = Color(0xFF0B0B0B);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 0, 4, 14),
-      child: Transform(
-        alignment: Alignment.center,
-        transform: Matrix4.skewX(-4 * math.pi / 180),
-        child: Container(
-          key: const Key('today_hero'),
-          padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-          decoration: BoxDecoration(
-            color: LifeColors.lime,
-            borderRadius: BorderRadius.circular(6),
-            border: Border.fromBorderSide(context.lc.fillEdge),
-          ),
-          child: onAccent(
-            context,
-            ink,
-            Row(
-              children: [
-                if (lumi != null) ...[lumi!, const SizedBox(width: 12)],
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        lumi == null ? 'TODAY' : 'LUMI SAYS',
-                        style: t.labelMedium?.copyWith(
-                          color: ink,
-                          letterSpacing: 1.2,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        tip,
-                        key: const Key('lumi_tip'),
-                        style: t.titleMedium?.copyWith(
-                          color: ink,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

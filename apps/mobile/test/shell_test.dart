@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lifeos_mobile/main.dart';
+import 'package:lifeos_mobile/spendsense/features/khata/khata_screen.dart';
 import 'package:lifeos_mobile/theme/theme_controller.dart';
 import 'package:lifeos_mobile/theme/tokens.dart';
 import 'spendsense/widget/helpers.dart' show settle;
@@ -29,12 +30,16 @@ void main() {
     );
     await tester.pumpAndSettle();
     await openMore(tester);
+    await tester.ensureVisible(find.text('Dark'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Dark'));
     await tester.pumpAndSettle();
     expect(prefs.values['theme'], 'dark');
     final ctx = tester.element(find.byKey(const Key('theme_toggle')));
     expect(Theme.of(ctx).brightness, Brightness.dark);
     expect(ctx.lc.bg, LifeColors.darkTokens.bg);
+    await tester.ensureVisible(find.text('Light'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Light'));
     await tester.pumpAndSettle();
     expect(prefs.values['theme'], 'light');
@@ -104,19 +109,44 @@ void main() {
     // First visit: SpendSense's own Google sign-in that restores its backup.
     expect(find.text('Welcome to SpendSense'), findsOneWidget);
     await skipMoneyWelcome(tester);
-    // The nav bar turns into SpendSense's five sections.
+    // The bottom bar stays the same; Money's five sections are tabs on top.
     expect(find.byKey(const Key('money_nav')), findsOneWidget);
-    expect(find.byKey(const Key('main_nav')), findsNothing);
+    expect(find.byKey(const Key('main_nav')), findsOneWidget);
+    expect(find.byKey(const Key('money_exit')), findsNothing);
     expect(find.text('SpendSense'), findsWidgets);
 
     await tester.tap(find.byKey(const Key('money_nav_khata')));
     await settle(tester, rounds: 10);
     expect(find.text('Khata'), findsWidgets);
 
-    // Back to LifeOS.
-    await tester.tap(find.byKey(const Key('money_exit')));
+    // A form hides the tabs; closing it brings them back.
+    await tester.tap(find.byKey(const Key('money_nav_home')));
     await settle(tester, rounds: 10);
+    final expense = find.byIcon(Icons.remove_circle_outline);
+    await tester.ensureVisible(expense);
+    await settle(tester);
+    await tester.tap(expense);
+    await settle(tester, rounds: 10);
+    expect(find.text('Add transaction'), findsOneWidget);
+    expect(find.byKey(const Key('money_nav')), findsNothing);
     expect(find.byKey(const Key('main_nav')), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await settle(tester, rounds: 10);
+    expect(find.byKey(const Key('money_nav')), findsOneWidget);
+
+    // Tapping Money again goes back to Money's first screen.
+    await tester.tap(find.byKey(const Key('money_nav_khata')));
+    await settle(tester, rounds: 10);
+    expect(find.byType(KhataScreen), findsOneWidget);
+    await tester.tap(find.byKey(const Key('nav_money')));
+    await settle(tester, rounds: 10);
+    expect(find.byType(KhataScreen), findsNothing);
+    expect(find.byKey(const Key('money_nav')), findsOneWidget);
+
+    // Any other space is one tap away.
+    await tester.tap(find.byKey(const Key('nav_today')));
+    await settle(tester, rounds: 10);
+    expect(find.byKey(const Key('money_nav')), findsNothing);
   });
 
   lifeTest('More opens Drive backup with "Change" Google account and sync', (

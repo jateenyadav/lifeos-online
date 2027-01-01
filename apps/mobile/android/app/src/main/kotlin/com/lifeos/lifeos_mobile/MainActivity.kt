@@ -6,6 +6,7 @@ import com.lifeos.lifeos_mobile.gym.GymNative
 import com.lifeos.lifeos_mobile.spendsense.NativeChannels
 import com.lifeos.lifeos_mobile.spendsense.PaymentNotificationListener
 import com.lifeos.lifeos_mobile.spendsense.ShareReceiverActivity
+import com.lifeos.lifeos_mobile.widgets.LifeWidgets
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 
@@ -21,6 +22,8 @@ class MainActivity : FlutterFragmentActivity() {
         NativeChannels.register(this, flutterEngine)
         // Gym: phone step counter, evening reminder, rest-timer buzz.
         GymNative.register(this, flutterEngine)
+        // Home-screen widgets: the app sends a snapshot, the widgets draw it.
+        LifeWidgets.register(this, flutterEngine)
         // Re-bind the payment notification listener if Android dropped it (e.g. after an update).
         PaymentNotificationListener.requestRebind(this)
     }

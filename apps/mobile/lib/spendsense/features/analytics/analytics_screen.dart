@@ -12,6 +12,7 @@ import '../../domain/ledger/ledger.dart';
 import '../../domain/models.dart';
 import '../../providers.dart';
 import '../../widgets/common.dart';
+import 'spending_screen.dart';
 
 /// Month-end net worth for the last 12 months: opening balances plus all
 /// cleared transactions up to each month end (transfers net to zero).
@@ -55,6 +56,8 @@ class AnalyticsScreen extends ConsumerWidget {
             if (!roomy) const Center(child: MonthSwitcher()),
             _Summary(d: d),
             const SizedBox(height: 12),
+            _SpendingEntry(month: month),
+            const SizedBox(height: 12),
             _DailyChart(d: d),
             const SizedBox(height: 12),
             _CategoryBudget(d: d),
@@ -73,6 +76,25 @@ class AnalyticsScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Opens the Spending screen: by category, for any month, year or all time.
+class _SpendingEntry extends ConsumerWidget {
+  final DateTime month;
+  const _SpendingEntry({required this.month});
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => SectionCard(
+    padding: EdgeInsets.zero,
+    child: ListTile(
+      key: const Key('open_spending'),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      leading: Icon(Icons.donut_large_rounded, color: Theme.of(context).colorScheme.primary),
+      title: const Text('Spending by category', style: TextStyle(fontWeight: FontWeight.w700)),
+      subtitle: const Text('Any month, any year or all time'),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => openSpending(context, ref, month),
+    ),
+  );
 }
 
 class _Summary extends StatelessWidget {

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../auth/auth_api.dart';
+import '../home_widgets/widgets_card.dart';
 import '../theme/theme_controller.dart';
 import '../theme/tokens.dart';
 import '../theme/look_shapes.dart';
@@ -122,6 +123,8 @@ class MoreSpace extends StatelessWidget {
             const SectionHeader('Money sync'),
             moneySync!,
           ],
+          const SectionHeader('Home-screen widgets'),
+          const HomeWidgetsCard(),
           const SectionHeader('Appearance'),
           LCard(
             child: Column(
@@ -246,7 +249,7 @@ class MoreSpace extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            'LifeOS 0.3.0 · Money by SpendSense 1.9.0 · Plus Jakarta Sans, Manrope, Anton, Archivo, Press Start 2P and VT323 fonts (SIL Open Font License)',
+            'LifeOS 0.6.1 · Money by SpendSense 1.11.0 · Plus Jakarta Sans, Manrope, Anton, Archivo, Press Start 2P and VT323 fonts (SIL Open Font License)',
             textAlign: TextAlign.center,
             style: t.bodySmall,
           ),

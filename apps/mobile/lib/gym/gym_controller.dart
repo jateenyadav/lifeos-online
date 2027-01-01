@@ -177,6 +177,10 @@ class GymController extends ChangeNotifier with WidgetsBindingObserver {
   /// Money, whose screenshot reader takes the shared images.
   final ValueNotifier<int> moneyShare = ValueNotifier(0);
 
+  /// A home-screen widget tap (`widget:ACTION`), handled by HomeScreen,
+  /// which sets it back to null.
+  final ValueNotifier<String?> widgetOpen = ValueNotifier(null);
+
   static const _accountKey = 'account_id';
 
   /// MainActivity's open request for "Share → LifeOS" with a payment.
@@ -265,6 +269,8 @@ class GymController extends ChangeNotifier with WidgetsBindingObserver {
     final o = await native.takeOpen();
     if (o == moneyShareOpen) {
       moneyShare.value++;
+    } else if (o != null && o.startsWith('widget:')) {
+      widgetOpen.value = o;
     } else if (o != null) {
       openRequest.value = o;
     }
@@ -366,6 +372,55 @@ class GymController extends ChangeNotifier with WidgetsBindingObserver {
     await repos.sessions.save(s, id: id);
     rest.stop();
     return s;
+  }
+
+  // ---------------------------------------------------------------- watch
+
+  /// Workouts the watch recorded in the last [days] days, newest first.
+  Future<List<WatchWorkout>> watchWorkouts({int days = 14}) async {
+    final now = clock();
+    final from = DateTime(now.year, now.month, now.day - (days - 1));
+    return healthSource.workouts(from, now);
+  }
+
+  /// The Gym session already made from [w], if any (same start time).
+  Entry<GymSession>? sessionFor(WatchWorkout w) {
+    for (final s in repos.sessions.all()) {
+      final start = s.value.start;
+      if (start != null && start.difference(w.start).inSeconds.abs() < 60) {
+        return s;
+      }
+    }
+    return null;
+  }
+
+  /// Saves a watch workout as a finished Gym session (calories, heart rate).
+  Future<String> addWatchWorkout(WatchWorkout w) async {
+    final old = sessionFor(w);
+    if (old != null) return old.id;
+    var s = GymSession(
+      date: dateKey(w.start),
+      title: w.name,
+      type: w.type,
+      startedAt: w.start.toUtc().toIso8601String(),
+      endedAt: w.end.toUtc().toIso8601String(),
+      note: [
+        'From your watch',
+        if (w.distanceM != null)
+          '${(w.distanceM! / 1000).toStringAsFixed(2)} km',
+      ].join(' · '),
+      kcal: w.kcal,
+      kcalSource: w.kcal == null ? null : 'watch',
+    );
+    final hr = await healthSource.heartRate(w.start, w.end);
+    if (hr != null) {
+      s = s.copyWith(
+        avgHr: hr.avg.clamp(30, 230),
+        maxHr: hr.max.clamp(30, 230),
+      );
+    }
+    s = withCalories(s, profile, now: clock());
+    return repos.sessions.save(s);
   }
 
   // ---------------------------------------------------------------- food
@@ -472,6 +527,7 @@ class GymController extends ChangeNotifier with WidgetsBindingObserver {
     rest.dispose();
     sync?.dispose();
     openRequest.dispose();
+    widgetOpen.dispose();
     moneyShare.dispose();
     store.dispose();
     unawaited(store.flush().then((_) => store.storage.close()));

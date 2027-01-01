@@ -30,6 +30,9 @@ class GymSpace extends StatefulWidget {
     (Icons.calendar_month_rounded, 'Calendar'),
   ];
 
+  /// Open request that shows the Workout tab (exercise picker, watch import).
+  static const workoutOpen = 'gym_workout';
+
   @override
   State<GymSpace> createState() => _GymSpaceState();
 }
@@ -72,6 +75,8 @@ class _GymSpaceState extends State<GymSpace> {
       Navigator.of(
         context,
       ).push(MaterialPageRoute(builder: (_) => ConnectWatchScreen(gym: gym)));
+    } else if (o == GymSpace.workoutOpen) {
+      setState(() => _tab = 1);
     } else {
       setState(() => _tab = 0);
     }

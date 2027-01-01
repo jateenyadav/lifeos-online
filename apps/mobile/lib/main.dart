@@ -8,6 +8,7 @@ import 'auth/auth_controller.dart';
 import 'auth/google_identity.dart';
 import 'auth/token_store.dart';
 import 'gym/gym_controller.dart';
+import 'home_widgets/home_widgets.dart';
 import 'config.dart';
 import 'screens/login_screen.dart';
 import 'screens/home_screen.dart';
@@ -61,6 +62,13 @@ Future<void> main() async {
     google: NativeGoogleIdentity(),
   );
   controller.restoreSession();
+  // Signed out: the home-screen widgets stop showing this account's data.
+  var signedIn = false;
+  controller.addListener(() {
+    final now = controller.account != null;
+    if (signedIn && !now) homeWidgetsChannel.clear();
+    signedIn = now;
+  });
   runApp(
     ProviderScope(
       overrides: [
