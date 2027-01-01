@@ -37,6 +37,7 @@ export function createMemoryMoneyStore() {
   const tables = new Map();
   const migrated = new Map();
   const modes = new Map();
+  const archive = [];
   let counter = 0;
   const table = (collection) => {
     if (!tables.has(collection)) tables.set(collection, new Map());
@@ -137,6 +138,22 @@ export function createMemoryMoneyStore() {
     },
     async setStoreMode(userId, mode) {
       modes.set(String(userId), mode);
+    },
+    /** For tests: what was set aside when a phone linked. */
+    _archive: archive,
+    async archiveAllFor(userId) {
+      let kept = 0;
+      for (const [collectionName, rows] of tables)
+        for (const row of rows.values())
+          if (row.userId === String(userId)) {
+            archive.push({
+              userId: String(userId),
+              collectionName,
+              row: structuredClone(row),
+            });
+            kept += 1;
+          }
+      return kept;
     },
     async removeAllFor(userId) {
       let removed = 0;

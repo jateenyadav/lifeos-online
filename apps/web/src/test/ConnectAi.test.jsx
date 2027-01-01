@@ -183,4 +183,17 @@ describe('Connect your AI', () => {
       '22 Dec',
     ]);
   });
+
+  it('connects Muse without a key: two messages to paste', async () => {
+    fakeApi({ keys: [item({ name: 'Muse', hint: '' })] });
+    render(<ConnectAi onBack={() => {}} />);
+    expect(await screen.findByText(/Signed in, no key/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Connect Muse' }));
+    const connect = screen.getByLabelText('Message 1: connect').value;
+    expect(connect).toContain(address);
+    expect(connect).not.toContain('lifeos_');
+    expect(
+      screen.getByLabelText('Message 2: payments every day').value,
+    ).toContain('import_payments');
+  });
 });

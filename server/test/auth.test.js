@@ -54,6 +54,10 @@ function fixture({
       return session?.expiresAt > now ? session : null;
     },
     remove: async (tokenHash) => storedSessions.delete(tokenHash),
+    extend: async (tokenHash, expiresAt) => {
+      const session = storedSessions.get(tokenHash);
+      if (session) session.expiresAt = expiresAt;
+    },
   };
   const config = {
     webOrigins: ['http://localhost:5173'],
@@ -318,6 +322,65 @@ test('expired sessions are rejected even before MongoDB TTL cleanup', async () =
     .get('/api/auth/me')
     .set('Authorization', `Bearer ${response.body.token}`)
     .expect(401);
+});
+
+const DAY = 86400000;
+const daysLeft = (session) =>
+  Math.round((new Date(session.expiresAt).getTime() - Date.now()) / DAY);
+
+test('phone sessions last 90 days and website sessions keep WEB_SESSION_DAYS', async () => {
+  const { app, storedSessions } = fixture();
+  const phone = await mobileLogin(app).expect(200);
+  assert.equal(daysLeft(storedSessions.get(hashToken(phone.body.token))), 90);
+  const web = await request(app)
+    .post('/api/auth/login')
+    .set('Origin', 'http://localhost:5173')
+    .send({ identifier: 'demo', password: 'a-correct-password' })
+    .expect(200);
+  assert.equal(daysLeft(web.body), 7);
+});
+
+test('a session in use renews itself; an unused one still ends', async () => {
+  const { app, storedSessions } = fixture();
+  const response = await mobileLogin(app).expect(200);
+  const session = storedSessions.get(hashToken(response.body.token));
+  const me = () =>
+    request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${response.body.token}`);
+  // Renewed less than a day ago: no write.
+  const justRenewed = new Date(Date.now() + 89.5 * DAY);
+  session.expiresAt = justRenewed;
+  await me().expect(200);
+  assert.equal(session.expiresAt, justRenewed);
+  // Used again on a later day: back to a full 90 days.
+  session.expiresAt = new Date(Date.now() + 3 * DAY);
+  const renewed = await me().expect(200);
+  assert.equal(daysLeft(session), 90);
+  assert.equal(daysLeft(renewed.body), 90);
+  session.expiresAt = new Date(Date.now() - 1000);
+  await me().expect(401);
+});
+
+test('the website cookie is renewed with its session', async () => {
+  const { app, storedSessions } = fixture();
+  const agent = request.agent(app);
+  await agent
+    .post('/api/auth/login')
+    .set('Origin', 'http://localhost:5173')
+    .send({ identifier: 'demo', password: 'a-correct-password' })
+    .expect(200);
+  const [session] = storedSessions.values();
+  // Nothing renewed: no cookie either, so a late answer cannot replace a newer one.
+  const fresh = await agent.get('/api/auth/me').expect(200);
+  assert.equal(fresh.headers['set-cookie'], undefined);
+  session.expiresAt = new Date(Date.now() + DAY);
+  const response = await agent.get('/api/auth/me').expect(200);
+  assert.equal(daysLeft(session), 7);
+  const cookie = response.headers['set-cookie'][0];
+  assert.match(cookie, /HttpOnly/);
+  const expires = new Date(cookie.match(/Expires=([^;]+)/)[1]);
+  assert.equal(Math.round((expires.getTime() - Date.now()) / DAY), 7);
 });
 
 test('re-login rotates the old session', async () => {

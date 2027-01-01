@@ -5,8 +5,9 @@ the phone's Money space (SpendSense) holds are synced both ways with the LifeOS 
 The website's Money pages show them and can edit them; edits come back to the phone.
 
 Decisions (user, 2026-12-04): two-way sync of everything listed above; photos sync too
-with their own on/off switch; existing website-only money data is test data and is
-**deleted** when the phone links (no import screen).
+with their own on/off switch; existing website-only money data is
+replaced by the phone's when the phone links (no import screen). Since 2027-01-01 it is first copied
+to `moneyarchives`, so nothing is lost.
 
 ## 1. Architecture
 
@@ -82,8 +83,8 @@ on `updatedAt` (ties keep the stored copy), clamp to now + 5 min, tombstones `da
 Other routes:
 - `GET /api/money/sync/status` → `{linked, lastPhoneSyncAt, seq}` (website shows
   "Phone synced 2 min ago" and refetches when `seq` changes or the tab regains focus).
-- `POST /api/money/link` (phone): switches the user to `'records'` and **deletes** the user's
-  old Mongo money documents (txns, accounts, khata, budgets, merchant memory, photos,
+- `POST /api/money/link` (phone): switches the user to `'records'`, copies the user's old Mongo
+  money documents to `moneyarchives` and then deletes them (txns, accounts, khata, budgets, merchant memory, photos,
   audits). Idempotent.
 - `DELETE /api/money/link`: "Stop syncing": deletes the server's money records + blobs and
   switches back to an empty `'mongo'` store. The phone keeps its data.

@@ -65,8 +65,12 @@ export function createAuthService({
   sessions,
   verifyGoogle,
   sessionDays,
+  mobileSessionDays = 90,
 }) {
   const dummyHash = bcrypt.hash(randomBytes(32).toString('hex'), 12);
+
+  const lengthFor = ({ mobile } = {}) =>
+    mobile ? mobileSessionDays : sessionDays;
 
   async function newSession(user, days = sessionDays) {
     const token = randomBytes(32).toString('base64url');
@@ -75,21 +79,42 @@ export function createAuthService({
       tokenHash: hashToken(token),
       userId: String(user._id),
       expiresAt,
+      days,
     });
     return { token, expiresAt, user: publicUser(user) };
+  }
+
+  /**
+   * Sliding sessions: using one pushes its end back to the full length again, at most once a
+   * day. Someone who opens LifeOS now and then stays signed in; a session left unused for its
+   * whole length still ends. Demo sessions end with their account.
+   */
+  async function renew(tokenHash, session) {
+    const days = session.days ?? sessionDays;
+    const left = new Date(session.expiresAt).getTime() - Date.now();
+    if (!sessions.extend || days <= 1 || left > (days - 1) * 86400000)
+      return { expiresAt: session.expiresAt, renewed: false };
+    const expiresAt = new Date(Date.now() + days * 86400000);
+    try {
+      await sessions.extend(tokenHash, expiresAt);
+      return { expiresAt, renewed: true };
+    } catch {
+      return { expiresAt: session.expiresAt, renewed: false };
+    }
   }
 
   async function currentAccount(token) {
     if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token))
       throw new ApiError(401, 'Please sign in to continue.');
-    const session = await sessions.findActive(hashToken(token), new Date());
+    const tokenHash = hashToken(token);
+    const session = await sessions.findActive(tokenHash, new Date());
     const user = session && (await users.findById(session.userId));
     if (!user)
       throw new ApiError(
         401,
         'Your session has expired. Please sign in again.',
       );
-    return { user, expiresAt: session.expiresAt };
+    return { user, ...(await renew(tokenHash, session)) };
   }
 
   return {
@@ -107,7 +132,7 @@ export function createAuthService({
       });
       return newSession(user, 1);
     },
-    async register(name, email, password) {
+    async register(name, email, password, client) {
       const normalizedEmail = email.trim().toLowerCase();
       const duplicateMessage =
         'This email already has an account. Sign in using its existing method.';
@@ -125,9 +150,9 @@ export function createAuthService({
         if (error.code === 11000) throw new ApiError(409, duplicateMessage);
         throw error;
       }
-      return newSession(user);
+      return newSession(user, lengthFor(client));
     },
-    async login(identifier, password) {
+    async login(identifier, password, client) {
       const user = await users.findByIdentifier(
         identifier.trim().toLowerCase(),
       );
@@ -137,9 +162,9 @@ export function createAuthService({
       );
       if (!user?.passwordHash || !matches)
         throw new ApiError(401, 'Incorrect ID/email or password.');
-      return newSession(user);
+      return newSession(user, lengthFor(client));
     },
-    async google(idToken) {
+    async google(idToken, client) {
       const profile = await verifyGoogle(idToken);
       let user = await users.findByGoogleId(profile.googleId);
       if (!user) {
@@ -161,11 +186,11 @@ export function createAuthService({
             );
         }
       }
-      return newSession(user);
+      return newSession(user, lengthFor(client));
     },
     async current(token) {
-      const { user, expiresAt } = await currentAccount(token);
-      return { user: publicUser(user), expiresAt };
+      const { user, expiresAt, renewed } = await currentAccount(token);
+      return { user: publicUser(user), expiresAt, renewed };
     },
     async confirmAccountDeletion(token, { password, idToken }) {
       const { user } = await currentAccount(token);

@@ -9,12 +9,17 @@ const environmentSchema = z.object({
   MONGODB_URI: z.string().regex(/^mongodb(?:\+srv)?:\/\//),
   WEB_ORIGINS: z.string().default(''),
   GOOGLE_CLIENT_IDS: z.string().default(''),
-  SESSION_DAYS: z.coerce.number().int().min(1).max(30).default(7),
+  // How long a website sign-in lasts without being used. Using LifeOS renews it (auth.js).
+  WEB_SESSION_DAYS: z.coerce.number().int().min(1).max(365).default(60),
+  // The phone app keeps its token in secure storage, so its sessions can last longer.
+  MOBILE_SESSION_DAYS: z.coerce.number().int().min(1).max(365).default(90),
   COOKIE_SAME_SITE: z.enum(['lax', 'strict', 'none']).default('lax'),
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
   // The API's own public address, shown in "Connect your AI". Render sets RENDER_EXTERNAL_URL.
   PUBLIC_API_URL: z.url({ protocol: /^https?$/ }).optional(),
   RENDER_EXTERNAL_URL: z.url({ protocol: /^https?$/ }).optional(),
+  // More web addresses AI apps may sign in from, separated by commas (mcp/oauth.js).
+  OAUTH_REDIRECT_HOSTS: z.string().default(''),
   // "LifeOS AI": free cloud models with server-held keys (any subset works).
   GROQ_API_KEY: z.string().optional(),
   GROQ_MODEL: z.string().optional(),
@@ -61,7 +66,8 @@ export function readConfig(environment = process.env) {
     googleClientIds: values.GOOGLE_CLIENT_IDS.split(',')
       .map((value) => value.trim())
       .filter(Boolean),
-    sessionDays: values.SESSION_DAYS,
+    sessionDays: values.WEB_SESSION_DAYS,
+    mobileSessionDays: values.MOBILE_SESSION_DAYS,
     production: values.NODE_ENV === 'production',
     cookieSameSite: values.COOKIE_SAME_SITE,
     trustProxyHops: values.TRUST_PROXY_HOPS,
@@ -70,6 +76,9 @@ export function readConfig(environment = process.env) {
         values.RENDER_EXTERNAL_URL ??
         `http://localhost:${values.PORT}`,
     ).origin,
+    oauthHosts: values.OAUTH_REDIRECT_HOSTS.split(',')
+      .map((value) => value.trim().toLowerCase())
+      .filter(Boolean),
     cloudAi: {
       env: {
         GROQ_API_KEY: values.GROQ_API_KEY,

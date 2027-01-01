@@ -42,6 +42,8 @@ const sessionSchema = new mongoose.Schema(
       required: true,
     },
     expiresAt: { type: Date, required: true, expires: 0 },
+    // Session length in days, used to renew it (sliding sessions).
+    days: { type: Number },
   },
   { timestamps: true },
 );
@@ -71,4 +73,6 @@ export const mongoSessions = {
   findActive: (tokenHash, now) =>
     Session.findOne({ tokenHash, expiresAt: { $gt: now } }).lean(),
   remove: (tokenHash) => Session.deleteOne({ tokenHash }),
+  extend: (tokenHash, expiresAt) =>
+    Session.updateOne({ tokenHash }, { $set: { expiresAt } }),
 };

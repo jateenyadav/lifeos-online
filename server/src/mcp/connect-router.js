@@ -29,7 +29,27 @@ const changeOut = (row) => ({
     row.entryIds?.length > 0 && row.undoneIds.length === row.entryIds.length,
 });
 
-export function createConnectRouter({ keys, changes, address, currentUser }) {
+const requestIdSchema = z
+  .string()
+  .regex(/^[A-Za-z0-9_-]{43}$/, 'This connect link is not complete.');
+const decisionSchema = z.discriminatedUnion('allow', [
+  z
+    .object({
+      allow: z.literal(true),
+      access: z.enum(accessLevels, { error: 'Choose what the AI may do.' }),
+      timeZone: z.string().max(64).optional(),
+    })
+    .strict(),
+  z.object({ allow: z.literal(false) }).strict(),
+]);
+
+export function createConnectRouter({
+  keys,
+  oauth,
+  changes,
+  address,
+  currentUser,
+}) {
   const router = Router();
   router.use(async (request, _response, next) => {
     request.connectUser = (await currentUser(request)).user;
@@ -55,11 +75,25 @@ export function createConnectRouter({ keys, changes, address, currentUser }) {
       .json(await keys.create(request.connectUser.id, values));
   });
   router.delete('/keys/:id', async (request, response) => {
-    await keys.remove(
-      request.connectUser.id,
-      idSchema.parse(request.params.id),
-    );
+    const id = idSchema.parse(request.params.id);
+    await keys.remove(request.connectUser.id, id);
+    await oauth?.forgetKey(id);
     response.status(204).end();
+  });
+  // An AI app sent the person here to allow it (oauth.js).
+  router.get('/requests/:id', async (request, response) => {
+    response.json(
+      await oauth.describe(requestIdSchema.parse(request.params.id)),
+    );
+  });
+  router.post('/requests/:id', async (request, response) => {
+    response.json({
+      redirectTo: await oauth.decide(
+        request.connectUser.id,
+        requestIdSchema.parse(request.params.id),
+        decisionSchema.parse(request.body),
+      ),
+    });
   });
   return router;
 }

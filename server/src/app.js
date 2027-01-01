@@ -15,6 +15,7 @@ import { createSerial } from './serial.js';
 import { createConnectRouter } from './mcp/connect-router.js';
 import { createMcpEndpoint } from './mcp/endpoint.js';
 import { createKeyService } from './mcp/keys.js';
+import { createOAuth } from './mcp/oauth.js';
 import { createToolbox } from './mcp/toolbox.js';
 import { seedDemo } from './demo-data.js';
 
@@ -76,6 +77,7 @@ export function createApp({
   aiKnowledge,
   cloudAi,
   connect,
+  oauthStore,
   deleteAccountData,
   isDatabaseReady = () => true,
 }) {
@@ -98,7 +100,11 @@ export function createApp({
     sessions,
     verifyGoogle,
     sessionDays: config.sessionDays,
+    mobileSessionDays: config.mobileSessionDays,
   });
+  const isMobile = (request) =>
+    request.get('x-client-type') === 'mobile' && !request.get('origin');
+  const clientOf = (request) => ({ mobile: isMobile(request) });
   const cookieName = config.production
     ? '__Host-lifeos_session'
     : 'lifeos_session';
@@ -120,10 +126,23 @@ export function createApp({
   // AI apps connect here with their own key (docs/CONNECT_AI.md). It comes before the website's
   // rules below: no cookies, no website origin, and its own limits.
   const aiKeys = connect ? createKeyService({ store: connect, users }) : null;
+  const publicUrl = config.publicUrl ?? 'http://localhost:4000';
+  const oauth =
+    aiKeys && oauthStore
+      ? createOAuth({
+          store: oauthStore,
+          keys: aiKeys,
+          publicUrl,
+          website: config.webOrigins[0] ?? publicUrl,
+          extraHosts: config.oauthHosts,
+        })
+      : null;
+  if (oauth) app.use(oauth.router);
   app.use(
     '/api/mcp',
     createMcpEndpoint({
       keys: aiKeys,
+      oauth,
       toolbox:
         connect && workspaces
           ? createToolbox({
@@ -247,7 +266,7 @@ export function createApp({
     await sendSession(
       request,
       response,
-      await auth.login(values.identifier, values.password),
+      await auth.login(values.identifier, values.password, clientOf(request)),
     );
   });
   // "Try the demo": a private sample account for visitors (recruiters!) who don't want to sign up.
@@ -266,16 +285,31 @@ export function createApp({
       values.name,
       values.email,
       values.password,
+      clientOf(request),
     );
     response.status(201);
     await sendSession(request, response, result);
   });
   app.post('/api/auth/google', loginLimiter, async (request, response) => {
     const values = googleSchema.parse(request.body);
-    await sendSession(request, response, await auth.google(values.idToken));
+    await sendSession(
+      request,
+      response,
+      await auth.google(values.idToken, clientOf(request)),
+    );
   });
   app.get('/api/auth/me', async (request, response) => {
-    response.json(await auth.current(tokenFrom(request)));
+    const token = tokenFrom(request);
+    const { renewed, ...result } = await auth.current(token);
+    // A renewed session needs a renewed cookie on the website. Only then: a slow answer to an
+    // older check must never put an old cookie back over a fresh sign-in.
+    if (renewed && !isMobile(request) && !request.get('authorization')) {
+      response.cookie(cookieName, token, {
+        ...cookieOptions,
+        expires: new Date(result.expiresAt),
+      });
+    }
+    response.json(result);
   });
   app.post('/api/auth/logout', async (request, response) => {
     await auth.logout(tokenFrom(request));
@@ -336,8 +370,9 @@ export function createApp({
     '/api/connect',
     createConnectRouter({
       keys: aiKeys,
+      oauth,
       changes: connect,
-      address: `${config.publicUrl ?? 'http://localhost:4000'}/api/mcp`,
+      address: `${publicUrl}/api/mcp`,
       currentUser: (request) => auth.current(tokenFrom(request)),
     }),
   );

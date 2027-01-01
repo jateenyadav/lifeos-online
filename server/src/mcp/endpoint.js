@@ -16,7 +16,7 @@ const bearer = (request) =>
 const refuse = (response, status, error, message) =>
   response.status(status).json({ error, message });
 
-export function createMcpEndpoint({ keys, toolbox, webOrigins }) {
+export function createMcpEndpoint({ keys, oauth, toolbox, webOrigins }) {
   const router = Router();
   const handler = toolbox
     ? createMcpHandler(
@@ -79,10 +79,19 @@ export function createMcpEndpoint({ keys, toolbox, webOrigins }) {
         'AI connections are not available on this server yet.',
       );
     const sent = bearer(request);
-    const key = await keys.authenticate(sent);
+    const key =
+      (await keys.authenticate(sent)) ?? (await oauth?.keyOf(sent)) ?? null;
     if (!key)
       return slowDownWrongKeys(request, response, () => {
-        response.set('WWW-Authenticate', 'Bearer realm="LifeOS"');
+        // Apps that sign in instead of using a key find out here where to do that (oauth.js).
+        response.set(
+          'WWW-Authenticate',
+          [
+            'Bearer realm="LifeOS"',
+            ...(sent ? ['error="invalid_token"'] : []),
+            ...(oauth ? [`resource_metadata="${oauth.metadataUrl}"`] : []),
+          ].join(', '),
+        );
         refuse(
           response,
           401,

@@ -41,6 +41,31 @@ Choose **Claude Code** on the key screen. Copy the command, paste it in the term
 
 Another AI app works too if it can use a remote MCP server with an `Authorization: Bearer` key.
 
+**Muse (Meta)**
+
+Muse takes no key. It signs in to LifeOS, and you press Allow.
+
+1. In LifeOS on the web: **Settings**, **Connect your AI**, **Open**, **Connect Muse**.
+2. Copy message 1. Paste it in a new Muse chat.
+3. Muse shows a sign-in link. Open it in Safari or Chrome, not inside WhatsApp: Google sign-in is
+   often blocked there. Sign in, choose **Look and add**, press **Allow**.
+4. On the phone: LifeOS, **More**, **Money sync**, turn on **Sync Money with LifeOS**.
+5. Copy message 2 into the same chat. It sets up the daily payments.
+
+## 1b. Payments from your e-mail
+
+Muse reads your e-mails (and INDmoney, when that is connected to Muse). LifeOS never sees your
+mailbox. Muse only sends the payments it found, and LifeOS decides what is new:
+
+- Every payment carries the id of its e-mail. The same e-mail is saved once, on any day.
+- The phone's bank SMS and the e-mail about one payment become one entry. They match by bank
+  reference, or by amount, direction, account and time (3 hours).
+- When the SMS arrives after the e-mail, the phone's entry stays and the e-mail's entry goes. Its
+  category and note move over.
+- Not sure? It is saved and waits in **Money**, **Review**. Nothing is dropped.
+- A payment you deleted does not come back.
+- Before **Money sync** is on, nothing is saved and Muse says why.
+
 ## 2. Things you can say
 
 - "What is left for me today?"
@@ -58,10 +83,11 @@ Another AI app works too if it can use a remote MCP server with an `Authorizatio
 You choose one level for each key.
 
 - **Only look:** `get_today`, `search_notes`, `get_note`, `list_routines`, `list_workouts`,
-  `get_food_and_weight`, `list_transactions`, `spending_summary`, `list_khata`.
+  `get_food_and_weight`, `list_transactions`, `spending_summary`, `list_khata`,
+  `payment_import_status`.
 - **Look and add:** all of those, plus `add_note`, `append_to_note`, `add_reminder`,
   `complete_reminder`, `add_routine`, `tick_routine`, `log_workout`, `log_gym_session`, `log_meal`,
-  `log_body_weight`, `add_transaction`, `add_khata_entry` and `undo_add`.
+  `log_body_weight`, `add_transaction`, `import_payments`, `add_khata_entry` and `undo_add`.
 - **Look, add and change:** all of those, plus `update_note`, `update_routine`, `update_workout`,
   `update_transaction` and `set_budget`.
 
@@ -73,6 +99,10 @@ There is no delete tool. An AI app can only take back what an AI app added, and 
   fingerprint (SHA-256) and the last 4 characters.
 - A key opens one account, and only the AI address. It does not work on the normal API or in Settings.
   Your website login does not work on the AI address.
+- An app that signs in (Muse) gets a token for one hour and renews it by itself. Only its fingerprint
+  is stored. It ends when you press **Switch off**, or after 90 days without use.
+- Only known apps may sign in: meta.ai, muse.ai, claude.ai, claude.com, chatgpt.com, and programs on
+  your own computer. Nobody else can pretend to be Muse.
 - Switch a key off at any time in Settings. It stops at once.
 - A key stops by itself after 90 days without use. One person can have 10 keys.
 - Other websites are refused. Wrong keys are limited to 30 tries a minute, a working key to
@@ -90,6 +120,9 @@ What you ask Claude to read is sent to Claude. If you do not want that for somet
 
 - `PUBLIC_API_URL` (optional): the public address of the API, for example `https://api.example.com`.
   It is only used to show the right address on the key screen. On Render it is found by itself.
+- `OAUTH_REDIRECT_HOSTS` (optional): more web addresses AI apps may sign in from, separated by
+  commas. When an app is refused, the server log says `AI app with an unknown address: <host>`.
+- The first address in `WEB_ORIGINS` is the website that shows the Allow screen.
 - The AI address goes straight to Render, not through Netlify. Netlify stops a request after about
   26 seconds, which is too short when Render is waking up.
 - [netlify/functions/keep-awake.mjs](../netlify/functions/keep-awake.mjs) visits the server every
@@ -101,6 +134,9 @@ What you ask Claude to read is sent to Claude. If you do not want that for somet
 
 - **"This key does not work":** it was switched off, is too old, or a character is missing. Make a
   new key. In Claude, remove the connector and add it again: its sign-in settings cannot be edited.
+- **Muse says the sign-in did not finish:** the free server was asleep. Ask Muse to connect again. A
+  link works for 15 minutes and once.
+- **Muse asks for a client ID or a secret:** answer "Use dynamic client registration, there is none".
 - **The first answer is slow, or fails once:** the free server was asleep (at night). Ask again
   after a minute.
 - **Claude says it can only read:** the key is **Only look**. Make a new one with more access.
@@ -113,6 +149,9 @@ What you ask Claude to read is sent to Claude. If you do not want that for somet
 - `server/src/mcp/endpoint.js`: the door. Checks origin, limits and key, then hands over to the
   official MCP library. Works with the 2026-07-28 version of MCP and the older 2025 ones.
 - `server/src/mcp/keys.js`: make, check, list and switch off keys.
+- `server/src/mcp/oauth.js`: signing in without a key (OAuth 2.1, PKCE, app registration), and the
+  addresses under `/.well-known/` and `/oauth/`.
+- `server/src/money/mail-import.js`: when two payments are the same one.
 - `server/src/mcp/toolbox.js`: gives a key its tools, saves the list of changes, stops repeats.
 - `server/src/mcp/tools/*.js`: the tools. They call the same code as the website, so all rules and
   limits are the same.

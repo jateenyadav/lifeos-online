@@ -12,9 +12,10 @@ import {
 } from './ai-models.js';
 import { createCloudAi } from './ai-cloud.js';
 import { createAccountDeletion } from './account-deletion.js';
-import { moneyModels, mongoMoney } from './money/store-mongo.js';
+import { MoneyArchive, moneyModels, mongoMoney } from './money/store-mongo.js';
 import { gymModels, mongoGym } from './gym/store-mongo.js';
 import { connectModels, mongoConnect } from './mcp/models.js';
+import { mongoOAuth, OAuthClient } from './mcp/oauth-models.js';
 import { gymLimits } from './gym/schemas.js';
 import { moneyRecordModels, mongoMoneyRecords } from './money/records-mongo.js';
 import { moneySyncLimits } from './money/sync-schemas.js';
@@ -30,6 +31,8 @@ await Promise.all(
     ...Object.values(workspaceModels),
     ...Object.values(moneyModels),
     ...Object.values(moneyRecordModels),
+    MoneyArchive,
+    OAuthClient,
     ...Object.values(gymModels),
     ...Object.values(connectModels),
   ].map((model) => model.createIndexes()),
@@ -46,6 +49,7 @@ const app = createApp({
   aiKnowledge: mongoAiKnowledge,
   cloudAi: createCloudAi({ ...config.cloudAi, usage: mongoAiUsage }),
   connect: mongoConnect,
+  oauthStore: mongoOAuth,
   deleteAccountData,
   verifyGoogle: createGoogleVerifier(config.googleClientIds),
   isDatabaseReady: async () => {

@@ -35,8 +35,8 @@ const category = z.string().trim().min(1).max(60);
 const paidWith = z.enum(channels);
 const note = z.string().trim().max(2000);
 const kind = z.enum(['expense', 'income']);
-const directionOf = { expense: 'debit', income: 'credit' };
-const kindOf = { debit: 'expense', credit: 'income' };
+export const directionOf = { expense: 'debit', income: 'credit' };
+export const kindOf = { debit: 'expense', credit: 'income' };
 const usualCategories = `Usual ones: ${expenseCategories.join(', ')}. For income: ${incomeCategories.join(', ')}.`;
 
 export const needMoney = (money) => {
@@ -70,7 +70,7 @@ const txnOut = (txn) =>
   });
 
 /** The user's own spelling of a category, or an answer that lists the ones they have. */
-async function checkCategory(service, userId, name, options) {
+export async function checkCategory(service, userId, name, options) {
   if (name === undefined) return undefined;
   const found = await service.categoryName(userId, name, options);
   if (found) return found;
@@ -271,9 +271,18 @@ export const moneyTools = [
             other.amountMinor === amountMinor &&
             other.direction === direction,
         );
+        // Until the phone is linked, Money on the server and on the phone are two places.
+        const phoneShowsIt =
+          !money.store.mode || (await money.store.mode(userId)) === 'records';
         return {
           result: {
             saved: txnOut(txn),
+            ...(phoneShowsIt
+              ? {}
+              : {
+                  onlyOnWebsite:
+                    'The LifeOS phone app does not show this payment until Money sync is on (phone app: More, Money sync).',
+                }),
             ...(alike.length
               ? {
                   sameAmountNearby: alike.slice(0, 3).map(txnOut),

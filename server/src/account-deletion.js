@@ -3,7 +3,7 @@ import { ApiError } from './auth.js';
 import { User, Session } from './models.js';
 import { workspaceModels } from './workspace-models.js';
 import { AiKnowledge, AiUsage } from './ai-models.js';
-import { moneyModels } from './money/store-mongo.js';
+import { MoneyArchive, moneyModels } from './money/store-mongo.js';
 import { moneyRecordModels } from './money/records-mongo.js';
 import { gymModels } from './gym/store-mongo.js';
 import { connectModels } from './mcp/models.js';
@@ -14,6 +14,7 @@ export function createAccountDeletion({
   workspaces = workspaceModels,
   money = moneyModels,
   moneyRecords = moneyRecordModels,
+  moneyArchive = MoneyArchive,
   gym = gymModels,
   connect = connectModels,
   aiKnowledge = AiKnowledge,
@@ -26,6 +27,7 @@ export function createAccountDeletion({
         ...Object.values(workspaces),
         ...Object.values(money),
         ...Object.values(moneyRecords),
+        moneyArchive,
         ...Object.values(gym),
         ...Object.values(connect),
       ]) {

@@ -158,6 +158,18 @@ export const moneyModels = {
   audit: mongoose.model('MoneyAudit', auditSchema),
 };
 
+/** Website-only money from before the phone linked, set aside as it was (one row each). */
+const archiveSchema = new mongoose.Schema(
+  {
+    userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true },
+    collectionName: String,
+    row: mongoose.Schema.Types.Mixed,
+    archivedAt: Date,
+  },
+  { versionKey: false, minimize: false },
+);
+export const MoneyArchive = mongoose.model('MoneyArchive', archiveSchema);
+
 const publicRow = (row) => {
   if (!row) return null;
   const values = { ...row, id: String(row._id) };
@@ -257,6 +269,21 @@ export const mongoMoney = {
   },
   async setStoreMode(userId, mode) {
     await User.updateOne({ _id: userId }, { $set: { moneyStore: mode } });
+  },
+  async archiveAllFor(userId) {
+    const archivedAt = new Date();
+    let kept = 0;
+    for (const [collectionName, model] of Object.entries(moneyModels)) {
+      const rows = await model.find({ userId }).lean();
+      for (let at = 0; at < rows.length; at += 100)
+        await MoneyArchive.insertMany(
+          rows
+            .slice(at, at + 100)
+            .map((row) => ({ userId, collectionName, row, archivedAt })),
+        );
+      kept += rows.length;
+    }
+    return kept;
   },
   /** Every Money v2 document of the user (when the phone links, docs/MONEY_SYNC.md §4). */
   async removeAllFor(userId) {

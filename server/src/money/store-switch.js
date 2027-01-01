@@ -70,6 +70,8 @@ export function createSwitchStore({ base, records, now }) {
     },
     /** Deletes every Money v2 document of the user in the Mongo store. */
     clearBase: (userId) => base.removeAllFor(userId),
+    /** Copies them aside first (before the phone's data takes over). */
+    keepBase: (userId) => base.archiveAllFor(userId),
     serial(userId, task) {
       const key = String(userId);
       const previous = queues.get(key) ?? Promise.resolve();

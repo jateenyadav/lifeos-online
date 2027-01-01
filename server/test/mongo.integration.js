@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
@@ -13,7 +13,11 @@ import { hashToken } from '../src/auth.js';
 import { User, Session, mongoUsers, mongoSessions } from '../src/models.js';
 import { workspaceModels, mongoWorkspaces } from '../src/workspace-models.js';
 import { AiKnowledge, mongoAiKnowledge } from '../src/ai-models.js';
-import { moneyModels, mongoMoney } from '../src/money/store-mongo.js';
+import {
+  MoneyArchive,
+  moneyModels,
+  mongoMoney,
+} from '../src/money/store-mongo.js';
 import { createAccountDeletion } from '../src/account-deletion.js';
 import { gymModels, mongoGym } from '../src/gym/store-mongo.js';
 import {
@@ -21,6 +25,7 @@ import {
   mongoMoneyRecords,
 } from '../src/money/records-mongo.js';
 import { connectModels, mongoConnect } from '../src/mcp/models.js';
+import { mongoOAuth, OAuthClient } from '../src/mcp/oauth-models.js';
 
 test('password login, shared sessions, expiry and logout against real MongoDB', async () => {
   const uri =
@@ -1325,6 +1330,219 @@ test('AI apps against real MongoDB: key, saves in every space, take back, switch
         await model.deleteMany({ userId: owner._id });
       await Session.deleteMany({ userId: owner._id });
       await User.deleteOne({ _id: owner._id });
+    }
+    await mongoose.disconnect();
+  }
+});
+
+test('an AI app signs in and saves e-mail payments against real MongoDB', async () => {
+  const uri =
+    process.env.TEST_MONGODB_URI || 'mongodb://127.0.0.1:27017/lifeos_test';
+  assert.ok(new URL(uri).pathname.endsWith('_test'));
+  let user;
+  try {
+    await mongoose.connect(uri, { serverSelectionTimeoutMS: 10000 });
+    await Promise.all(
+      [
+        User,
+        Session,
+        MoneyArchive,
+        OAuthClient,
+        ...Object.values(moneyModels),
+        ...Object.values(moneyRecordModels),
+        ...Object.values(connectModels),
+      ].map((model) => model.createIndexes()),
+    );
+    const loginId = `test-${randomUUID()}`;
+    user = await User.create({
+      loginId,
+      name: 'Sign-in Learner',
+      email: `${loginId}@example.com`,
+      passwordHash: await bcrypt.hash('integration-password', 12),
+    });
+    const userId = String(user._id);
+    const start = () =>
+      createApp({
+        config: {
+          webOrigins: ['http://localhost:5173'],
+          sessionDays: 60,
+          mobileSessionDays: 90,
+          production: false,
+          cookieSameSite: 'lax',
+          trustProxyHops: 0,
+          publicUrl: 'https://api.example.com',
+        },
+        users: mongoUsers,
+        sessions: mongoSessions,
+        workspaces: mongoWorkspaces,
+        money: mongoMoney,
+        moneyRecords: mongoMoneyRecords,
+        gym: mongoGym,
+        connect: mongoConnect,
+        oauthStore: mongoOAuth,
+        deleteAccountData: createAccountDeletion(),
+        verifyGoogle: async () => {},
+      });
+    let app = start();
+    const signedIn = await request(app)
+      .post('/api/auth/login')
+      .set('X-Client-Type', 'mobile')
+      .send({ identifier: loginId, password: 'integration-password' })
+      .expect(200);
+    const phone = (method, path, body) => {
+      const agent = request(app);
+      const call = agent[method](`/api${path}`)
+        .set('X-Client-Type', 'mobile')
+        .set('X-LifeOS-Client', 'mobile')
+        .set('Authorization', `Bearer ${signedIn.body.token}`);
+      return body ? call.send(body) : call;
+    };
+    // A session in use is renewed in the database.
+    await Session.updateOne(
+      { userId },
+      { $set: { expiresAt: new Date(Date.now() + 86400000) } },
+    );
+    await phone('get', '/auth/me').expect(200);
+    const session = await Session.findOne({ userId }).lean();
+    assert.ok(session.expiresAt - Date.now() > 89 * 86400000);
+
+    // The website had a payment before the phone linked: it is set aside, not lost.
+    await phone('post', '/money/txns', {
+      title: 'Website tea',
+      amountMinor: 1000,
+      direction: 'debit',
+      date: new Date(Date.now() - 86400000).toISOString().slice(0, 10),
+    }).expect(201);
+    await phone('post', '/money/link', {}).expect(200);
+    const aside = await MoneyArchive.find({
+      userId,
+      collectionName: 'txns',
+    }).lean();
+    assert.equal(aside[0].row.title, 'Website tea');
+
+    const redirect = 'https://agent.meta.ai/api/hatch/oauth/callback';
+    const verifier = randomBytes(32).toString('base64url');
+    const { body: client } = await request(app)
+      .post('/oauth/register')
+      .send({ client_name: 'Muse', redirect_uris: [redirect] })
+      .expect(201);
+    const sent = await request(app)
+      .get('/oauth/authorize')
+      .query({
+        client_id: client.client_id,
+        redirect_uri: redirect,
+        response_type: 'code',
+        code_challenge: createHash('sha256')
+          .update(verifier)
+          .digest('base64url'),
+        code_challenge_method: 'S256',
+      })
+      .expect(302);
+    const id = new URL(sent.headers.location).searchParams.get('connect');
+    const allowed = await phone('post', `/connect/requests/${id}`, {
+      allow: true,
+      access: 'add',
+    }).expect(200);
+    const token = (values) =>
+      request(app)
+        .post('/oauth/token')
+        .type('form')
+        .send({ client_id: client.client_id, ...values });
+    const first = await token({
+      grant_type: 'authorization_code',
+      code: new URL(allowed.body.redirectTo).searchParams.get('code'),
+      code_verifier: verifier,
+    }).expect(200);
+    // The server restarts (a deploy): the connection is still there.
+    app = start();
+    const second = await token({
+      grant_type: 'refresh_token',
+      refresh_token: first.body.refresh_token,
+    }).expect(200);
+    const call = async (name, args = {}) => {
+      const { body, text } = await request(app)
+        .post('/api/mcp')
+        .set('Authorization', `Bearer ${second.body.access_token}`)
+        .set('Accept', 'application/json, text/event-stream')
+        .set('MCP-Protocol-Version', '2025-06-18')
+        .send({
+          jsonrpc: '2.0',
+          id: 1,
+          method: 'tools/call',
+          params: { name, arguments: args },
+        })
+        .expect(200);
+      const reply = body?.result
+        ? body
+        : JSON.parse(text.match(/^data: (.+)$/m)[1]);
+      return JSON.parse(reply.result.content[0].text);
+    };
+    const status = await call('payment_import_status');
+    assert.equal(status.ready, true);
+    const payments = [
+      {
+        ids: ['gmail-1', 'gmail-2'],
+        title: 'Swiggy',
+        amount: 250,
+        type: 'expense',
+        date: status.today,
+        reference: '412345678901',
+      },
+    ];
+    const saved = await call('import_payments', { app: 'Gmail', payments });
+    assert.equal(saved.saved.length, 1);
+    const again = await call('import_payments', {
+      app: 'Gmail',
+      payments: [{ ...payments[0], ids: ['gmail-2'] }],
+    });
+    assert.deepEqual(again, { saved: [], alreadyInLifeOS: 1 });
+    const pulled = await phone('post', '/money/sync', {
+      cursor: 0,
+      changes: [],
+    }).expect(200);
+    assert.equal(
+      pulled.body.changes.filter((change) => change.col === 'txn').length,
+      1,
+    );
+
+    // Deleting the account leaves nothing of it behind, but other apps stay known.
+    // (Transactions need a replica set; the CI database is a single server.)
+    const { setName } = await mongoose.connection.db
+      .admin()
+      .command({ hello: 1 });
+    if (setName) {
+      await phone('delete', '/auth/account', {
+        confirmation: 'DELETE',
+        password: 'integration-password',
+      }).expect(204);
+      for (const model of [
+        MoneyArchive,
+        Session,
+        ...Object.values(connectModels),
+        ...Object.values(moneyRecordModels),
+      ])
+        assert.equal(
+          await model.countDocuments({ userId }),
+          0,
+          model.modelName,
+        );
+      assert.equal(
+        await OAuthClient.countDocuments({ clientId: client.client_id }),
+        1,
+      );
+    }
+    await OAuthClient.deleteOne({ clientId: client.client_id });
+  } finally {
+    if (user) {
+      for (const model of [
+        MoneyArchive,
+        Session,
+        ...Object.values(moneyModels),
+        ...Object.values(moneyRecordModels),
+        ...Object.values(connectModels),
+      ])
+        await model.deleteMany({ userId: user._id });
+      await User.deleteOne({ _id: user._id });
     }
     await mongoose.disconnect();
   }

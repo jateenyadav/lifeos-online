@@ -1,4 +1,5 @@
 import { once } from 'node:events';
+import { createServer } from 'node:http';
 import request from 'supertest';
 import {
   Client,
@@ -8,6 +9,7 @@ import { createApp } from '../../src/app.js';
 import { hashToken } from '../../src/auth.js';
 import { createMemoryGymStore } from '../../src/gym/memory-store.js';
 import { createMemoryConnectStore } from '../../src/mcp/memory-store.js';
+import { createMemoryOAuthStore } from '../../src/mcp/oauth-memory.js';
 import { createMemoryMoneyStore } from '../../src/money/memory-store.js';
 import { createMemoryMoneyRecords } from '../../src/money/records-memory.js';
 import { createSwitchStore } from '../../src/money/store-switch.js';
@@ -74,8 +76,13 @@ export const dayBack = (days) => localParts(Date.now() - days * 86400000).date;
  * A running server with two signed-in people and nothing saved, plus real AI clients.
  * `linked: true` puts both people's Money in the phone's records (docs/MONEY_SYNC.md).
  */
-export async function connectFixture({ linked = false, without = [] } = {}) {
+export async function connectFixture({
+  linked = false,
+  without = [],
+  ownAddress = false,
+} = {}) {
   const connect = createMemoryConnectStore();
+  const oauthStore = createMemoryOAuthStore();
   const workspaces = memoryWorkspaces();
   const gym = createMemoryGymStore();
   const baseMoney = createMemoryMoneyStore();
@@ -93,10 +100,15 @@ export async function connectFixture({ linked = false, without = [] } = {}) {
         fromPhone: true,
       });
     }
-  const parts = { workspaces, money, gym, connect };
+  const parts = { workspaces, money, gym, connect, oauthStore };
   for (const name of without) delete parts[name];
   /** Waits here when a test sets it, like a slow database. */
-  const slow = { deletion: null };
+  const slow = { deletion: null, deletionStarted: () => {} };
+  // Started first, because apps that sign in must be told the server's real address.
+  const server = createServer((req, res) => app(req, res));
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const url = `http://127.0.0.1:${server.address().port}`;
   const app = createApp({
     config: {
       webOrigins: ['http://localhost:5173'],
@@ -104,7 +116,7 @@ export async function connectFixture({ linked = false, without = [] } = {}) {
       production: false,
       cookieSameSite: 'lax',
       trustProxyHops: 0,
-      publicUrl: 'https://api.example.com',
+      publicUrl: ownAddress ? url : 'https://api.example.com',
     },
     users: { findById: async (id) => owners.find((owner) => owner._id === id) },
     sessions: {
@@ -120,6 +132,7 @@ export async function connectFixture({ linked = false, without = [] } = {}) {
     },
     verifyGoogle: async () => {},
     deleteAccountData: async (userId) => {
+      slow.deletionStarted();
       await slow.deletion;
       for (const row of await connect.listKeys(userId, new Date()))
         await connect.removeKey(userId, row.id);
@@ -130,9 +143,6 @@ export async function connectFixture({ linked = false, without = [] } = {}) {
     },
     ...parts,
   });
-  const server = app.listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  const url = `http://127.0.0.1:${server.address().port}`;
   const clients = [];
 
   /** The website, signed in as person 0 or 1. */
@@ -196,6 +206,7 @@ export async function connectFixture({ linked = false, without = [] } = {}) {
     open,
     ai,
     connect,
+    oauthStore,
     workspaces,
     money,
     moneyRecords,

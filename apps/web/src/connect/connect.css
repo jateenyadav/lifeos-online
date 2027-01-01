@@ -155,3 +155,46 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* "Muse wants to connect", and signing in on the way there. */
+.allow-page {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+  background: var(--bg);
+}
+.allow-page > * {
+  width: 100%;
+  max-width: 460px;
+  min-width: 0;
+}
+.allow-card {
+  display: grid;
+  gap: 18px;
+  padding: 28px;
+  border-radius: 24px;
+  border: 1px solid var(--surface-border);
+  background: var(--bg-elevated);
+  overflow-wrap: anywhere;
+}
+.allow-card h1 {
+  font-size: var(--text-xl, 24px);
+  line-height: 1.2;
+}
+.allow-account {
+  font-size: 14px;
+  color: var(--text-muted);
+}
+.connect-muse {
+  display: grid;
+  gap: 14px;
+}
+.connect-muse .btn {
+  justify-self: start;
+}
+@media (max-width: 480px) {
+  .allow-card {
+    padding: 22px 18px;
+  }
+}

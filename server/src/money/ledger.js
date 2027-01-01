@@ -99,7 +99,7 @@ export function accountBalance(openingMinor, txns) {
   );
 }
 
-const normRef = (ref) =>
+export const normRef = (ref) =>
   String(ref)
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, '');

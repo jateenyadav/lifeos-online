@@ -46,6 +46,7 @@ import { allocate } from './reimburse.js';
 import { lastStatementDate, summariseCard, cardAdvice } from './card-math.js';
 import { detectRecurring } from './recurring.js';
 import { displayName, matchMerchant, normalizeMerchant } from './merchant.js';
+import { fromMail, isWorkedOn, mailKey, matchPayment } from './mail-import.js';
 import {
   nameKey,
   openingEntries,
@@ -938,6 +939,142 @@ export function createMoneyService({ store, now = () => new Date() }) {
     for (const item of items)
       results.push(await ingestOne(userId, item, accounts));
     return results;
+  }
+
+  // ---------- payments read in e-mails by an AI app (mail-import.js) ----------
+  async function importMailOne(userId, item, accounts) {
+    const keys = item.ids.map((id) => mailKey(item.app, id));
+    for (const key of keys) {
+      const known = await store.findOne('txns', userId, { sourceKeys: key });
+      // Also when the user deleted it: it does not come back.
+      if (!known) continue;
+      const added = keys.filter((other) => !known.sourceKeys?.includes(other));
+      if (added.length && !known.deleted)
+        await store.update('txns', userId, known.id, {
+          sourceKeys: [...(known.sourceKeys ?? []), ...added],
+        });
+      return { status: 'already_imported', txn: known };
+    }
+    const { kind, match } = matchPayment(
+      item,
+      await liveTxns(userId, {
+        amountMinor: item.amountMinor,
+        direction: item.direction,
+      }),
+    );
+    if (kind === 'same') {
+      const patch = {
+        sourceKeys: [...new Set([...(match.sourceKeys ?? []), ...keys])],
+      };
+      if (!match.utr && item.utr && match.source !== 'khata')
+        patch.utr = item.utr;
+      return {
+        status: 'already_there',
+        txn: await store.update('txns', userId, match.id, patch),
+      };
+    }
+    // Only an account the user has; an e-mail never makes a new one.
+    const own = item.last4
+      ? accounts.filter(
+          (account) =>
+            !account.archived &&
+            account.last4 &&
+            account.last4.slice(-4) === item.last4.slice(-4),
+        )
+      : [];
+    const account = own.length === 1 ? own[0] : null;
+    const merchantKey = normalizeMerchant(item.title);
+    const recalled = item.category
+      ? null
+      : await recallMerchant(userId, merchantKey, item.title);
+    const remembered = recalled?.memory.category;
+    const cats = await catalog(userId);
+    const { txn, created } = await createTxn(userId, {
+      date: item.date,
+      time: item.time ?? null,
+      amountMinor: item.amountMinor,
+      direction: item.direction,
+      title: item.title,
+      counterparty: item.title,
+      category:
+        item.category ??
+        (remembered && categoryFits(remembered, item.direction, cats)
+          ? remembered
+          : defaultCategory(item.direction)),
+      channel: item.channel ?? 'Other',
+      accountId: account?.id ?? null,
+      note: item.note ?? '',
+      needsReview: kind === 'maybe',
+      possibleDuplicateOf: match?.id ?? null,
+      source: 'import',
+      sourceKey: keys[0],
+      sourceKeys: keys,
+      sourceApp: item.app,
+      utr: item.utr ?? null,
+      last4: item.last4 ?? '',
+      merchantKey,
+      isPerson: item.channel !== 'Card' && looksLikePerson(item.title),
+      isTransfer: Boolean(item.ownTransfer),
+    });
+    if (!created) return { status: 'already_imported', txn };
+    return {
+      status: kind === 'maybe' ? 'saved_to_review' : 'saved',
+      txn: item.ownTransfer ? txn : await applyOwner(userId, txn, account),
+      ...(match ? { like: match } : {}),
+    };
+  }
+  async function importMail(userId, items) {
+    const accounts = await store.list('accounts', userId);
+    const results = [];
+    for (const item of items)
+      results.push(await importMailOne(userId, item, accounts));
+    return results;
+  }
+  /**
+   * After a phone sync: when the phone saw a payment too (bank SMS), its own entry stays and the
+   * one from the e-mail goes. What the user wrote on the e-mail's entry moves over.
+   */
+  async function mergeMail(userId) {
+    const mails = (await liveTxns(userId, { source: 'import' })).filter(
+      fromMail,
+    );
+    if (!mails.length) return 0;
+    let free = (await liveTxns(userId)).filter((txn) => !fromMail(txn));
+    let merged = 0;
+    for (const mail of mails.sort(oldest)) {
+      const { kind, match } = matchPayment(mail, free);
+      if (kind !== 'same') continue;
+      const photos = await store.count('photos', userId, {
+        ownerType: 'txn',
+        ownerId: mail.id,
+      });
+      if (isWorkedOn(mail) || photos) {
+        if (!mail.possibleDuplicateOf)
+          await store.update('txns', userId, mail.id, {
+            possibleDuplicateOf: match.id,
+            needsReview: true,
+          });
+        continue;
+      }
+      const patch = {
+        sourceKeys: [
+          ...new Set([...(match.sourceKeys ?? []), ...mail.sourceKeys]),
+        ],
+      };
+      const plain = [defaultCategory(match.direction), UNCATEGORIZED];
+      if (plain.includes(match.category) && !plain.includes(mail.category))
+        patch.category = mail.category;
+      if (!match.note && mail.note) patch.note = mail.note;
+      if (!match.utr && mail.utr && match.source !== 'khata')
+        patch.utr = mail.utr;
+      if (mail.isTransfer && !match.isTransfer && !isWorkedOn(match))
+        patch.isTransfer = true;
+      await store.update('txns', userId, match.id, patch);
+      await deleteTxn(userId, mail.id);
+      free = free.filter((txn) => txn.id !== match.id);
+      merged += 1;
+    }
+    return merged;
   }
 
   // ---------- transfers ----------
@@ -2098,6 +2235,8 @@ export function createMoneyService({ store, now = () => new Date() }) {
     deleteTxn,
     getTxn,
     ingest,
+    importMail,
+    mergeMail,
     applyPeer: async (userId, id, body) =>
       applyPeer(userId, await getTxn(userId, id), body.peerTag, body),
     setRefundOf,

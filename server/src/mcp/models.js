@@ -3,6 +3,7 @@
  * saved. Both leave with the account (account-deletion.js) and clean themselves up over time.
  */
 import mongoose from 'mongoose';
+import { OAuthGrant } from './oauth-models.js';
 
 const owner = {
   type: mongoose.Schema.Types.ObjectId,
@@ -53,6 +54,7 @@ const changeSchema = new mongoose.Schema(
 changeSchema.index({ userId: 1, createdAt: -1 });
 
 export const connectModels = {
+  grants: OAuthGrant,
   keys: mongoose.model('AiKey', keySchema),
   changes: mongoose.model('AiChange', changeSchema),
 };
@@ -79,6 +81,13 @@ export const mongoConnect = {
     return out(
       await connectModels.keys
         .findOne({ keyHash, expiresAt: { $gt: now } })
+        .lean(),
+    );
+  },
+  async findKeyById(id, now) {
+    return out(
+      await connectModels.keys
+        .findOne({ _id: id, expiresAt: { $gt: now } })
         .lean(),
     );
   },

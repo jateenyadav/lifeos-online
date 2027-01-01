@@ -46,7 +46,7 @@ const perUser = (name, limit, message) =>
     message: { message },
   });
 
-export function addMoneySyncRoutes(router, { store }) {
+export function addMoneySyncRoutes(router, { store, service }) {
   const user = (request) => request.moneyUser.id;
   const ready = () => {
     if (!store?.records)
@@ -112,6 +112,12 @@ export function addMoneySyncRoutes(router, { store }) {
               await store.records.removeBlob(userId, change.id);
         }
       }
+      // The phone may bring a payment an AI app already saved from an e-mail. A problem here must
+      // not fail the sync: the phone's changes are saved, and the next sync tries again.
+      if (changes.some((change) => change.col === 'txn' && !change.deleted))
+        await service
+          .mergeMail(userId)
+          .catch((error) => console.error('Mail merge failed:', error?.name));
       await store.records.markPhoneSync(userId, new Date(at));
       response.json(
         await store.records.since(
@@ -134,7 +140,9 @@ export function addMoneySyncRoutes(router, { store }) {
     const userId = user(request);
     const result = await store.serial(userId, async () => {
       if ((await store.mode(userId)) === 'records') return { removed: 0 };
-      // Website-only money from before the phone linked is test data (user decision, 2026-12-04).
+      // The phone's data takes over. What was saved without the phone is set aside first, so
+      // nothing a person or an AI app wrote is ever lost (docs/MONEY_SYNC.md §4).
+      await store.keepBase(userId);
       const removed = await store.clearBase(userId);
       await store.markMigrated(userId);
       await store.setMode(userId, 'records');

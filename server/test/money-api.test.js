@@ -4,6 +4,11 @@ import request from 'supertest';
 import { daysAgo, moneyFixture, today } from './support/money-fixture.js';
 import { userNotes } from './support/user-notes.js';
 
+/** Some days ago, but never before the 1st: these tests add up the current month. */
+const thisMonth = (days) => {
+  const first = `${today().slice(0, 7)}-01`;
+  return daysAgo(days) < first ? first : daysAgo(days);
+};
 // A tiny real JPEG header + padding (the server checks the signature, not the picture).
 const jpeg = (bytes = 64) =>
   Buffer.concat([
@@ -76,7 +81,7 @@ test('a: Rohan old khata (totals only) + two add-on card spends from yesterday l
     last4: '9191',
     ownerName: 'Rohan',
   }).expect(201);
-  const yesterday = daysAgo(1);
+  const yesterday = thisMonth(1);
   const results = (
     await me('post', '/txns/ingest', {
       items: [
@@ -246,7 +251,7 @@ test("c: reimbursement on Rohan's add-on card: claim, office pays more, pay Roha
         category: 'Travel',
         channel: 'Card',
         accountId: card.id,
-        date: daysAgo(1),
+        date: thisMonth(1),
       }),
     ).expect(201)
   ).body.txn;
@@ -422,14 +427,14 @@ test('c: shortfall counts as spending, undo restores the claim, several claims a
     await me(
       'post',
       '/txns',
-      spend({ amountMinor: 300000, title: 'Uber', date: daysAgo(3) }),
+      spend({ amountMinor: 300000, title: 'Uber', date: thisMonth(3) }),
     ).expect(201)
   ).body.txn;
   const newer = (
     await me(
       'post',
       '/txns',
-      spend({ amountMinor: 500000, title: 'Hotel', date: daysAgo(2) }),
+      spend({ amountMinor: 500000, title: 'Hotel', date: thisMonth(2) }),
     ).expect(201)
   ).body.txn;
   await me('post', `/txns/${older.id}/reimburse/claim`, {}).expect(200);

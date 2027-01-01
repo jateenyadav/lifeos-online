@@ -225,6 +225,10 @@ Error codes (in the body next to `error`): `phone_only` (403), `not_linked` (409
 - `GET /connect` → `{ address, keys: [{ id, name, access, hint, createdAt, lastUsedAt, expiresAt }], changes: [{ id, at, app, summary, takenBack }] }`.
 - `POST /connect/keys` with `{ name, access: 'read' | 'add' | 'edit', timeZone? }` → `201 { key, item }`. `key` is never sent again. At most 10 keys.
 - `DELETE /connect/keys/:id` → `204`. The key stops at once.
+- `GET /connect/requests/:id` → `{ name, host }`: the AI app that waits for an Allow.
+- `POST /connect/requests/:id` with `{ allow: true, access, timeZone? }` or `{ allow: false }` → `{ redirectTo }`.
+
+Apps that sign in instead of using a key (OAuth 2.1, no `/api` in front): `GET /.well-known/oauth-protected-resource`, `GET /.well-known/oauth-authorization-server`, `POST /oauth/register`, `GET /oauth/authorize`, `POST /oauth/token`, `POST /oauth/revoke`.
 
 ## Database collections
 

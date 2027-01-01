@@ -34,6 +34,10 @@ export function createMemoryConnectStore() {
         ),
       );
     },
+    async findKeyById(id, now) {
+      const row = keys.get(id);
+      return row && row.expiresAt > now ? copy(row) : null;
+    },
     async touchKey(id, values) {
       if (keys.has(id)) Object.assign(keys.get(id), values);
     },

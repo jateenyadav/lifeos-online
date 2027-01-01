@@ -236,7 +236,7 @@ Screen (React or Flutter) → Checker (Express) → Storage (MongoDB)
 4. `server/src/auth.js` calls Google's `verifyIdToken` library. The library checks the signature, Google issuer, intended app ID and expiry. The server also requires a verified email and Google's stable user ID, `sub`.
 5. The backend looks for that Google ID in MongoDB. It creates a new user if needed. Name and email come from the checked token, not from untrusted screen fields.
 6. If that email already belongs to a password account, login returns `409`. This means a conflict. LifeOS refuses to merge accounts silently. Use the existing password account instead.
-7. The backend creates a **session**, LifeOS's own event wristband. It lasts `7` days with the current `SESSION_DAYS=7` setting. The database stores a hash of its random session token. A **hash** is a blender: token in, unreadable mush out, no reverse button.
+7. The backend creates a **session**, LifeOS's own event wristband. It lasts `60` days on the website and `90` on the phone, and starts again each day you use LifeOS. The database stores a hash of its random session token. A **hash** is a blender: token in, unreadable mush out, no reverse button.
 8. On the website, the wristband goes into an **HttpOnly cookie**. A cookie is a note the browser sends back automatically. HttpOnly means React cannot read the session secret.
 9. On mobile, the wristband goes into platform secure storage. Think of this as the phone's locked drawer. Flutter sends it in an `Authorization: Bearer` request header. A header is a label attached to a request envelope.
 10. Opening the app again calls `GET /api/auth/me`. The backend checks the wristband against MongoDB before returning the user.

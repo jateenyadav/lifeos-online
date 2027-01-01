@@ -2,32 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check, Copy, KeyRound, Plug } from 'lucide-react';
 import { apiRequest } from '../api.js';
 import { Chips } from '../ui/Sheet.jsx';
+import AccessChoices, { accessLabel } from './AccessChoices.jsx';
+import { museConnect, museDaily } from './muse.js';
 import './connect.css';
 
 /*
  * Settings → Connect your AI (docs/CONNECT_AI.md). Makes a key for Claude or another AI app,
  * shows how to add it, lists what is connected and what those apps saved.
  */
-const accessChoices = [
-  {
-    value: 'edit',
-    label: 'Look, add and change',
-    hint: 'It can also fix things you saved. It can never delete them.',
-  },
-  {
-    value: 'add',
-    label: 'Look and add',
-    hint: 'It can save new things and tick routines.',
-  },
-  {
-    value: 'read',
-    label: 'Only look',
-    hint: 'It can answer questions. It saves nothing.',
-  },
-];
-const accessLabel = (value) =>
-  accessChoices.find((choice) => choice.value === value)?.label ?? value;
-
 /** "just now", "12 min ago", "3 h ago", then the day. */
 export function ago(value, now = Date.now()) {
   const minutes = Math.floor((now - Date.parse(value)) / 60000);
@@ -158,6 +140,36 @@ function Steps({ address, apiKey }) {
   );
 }
 
+/** Muse signs in by itself (docs/CONNECT_AI.md §1), so there is no key: two messages to paste. */
+function Muse({ address }) {
+  return (
+    <div className="connect-muse">
+      <CopyField
+        multiline
+        label="Message 1: connect"
+        value={museConnect(address)}
+      />
+      <ol className="connect-steps">
+        <li>Paste message 1 in a new Muse chat and send it.</li>
+        <li>
+          Muse shows a sign-in link. Open it in Safari or Chrome, sign in to
+          LifeOS and press <b>Allow</b>.
+        </li>
+        <li>
+          On your phone open LifeOS, then <b>More</b>, then <b>Money sync</b>,
+          and turn it on. Without this, payments are not saved.
+        </li>
+        <li>Paste message 2 in the same chat.</li>
+      </ol>
+      <CopyField
+        multiline
+        label="Message 2: payments every day"
+        value={museDaily}
+      />
+    </div>
+  );
+}
+
 function NewKey({ onMade, onCancel }) {
   const [name, setName] = useState('Claude');
   const [access, setAccess] = useState('edit');
@@ -196,24 +208,7 @@ function NewKey({ onMade, onCancel }) {
           So you know which app it is, like “Claude on my laptop”.
         </small>
       </label>
-      <fieldset className="connect-access">
-        <legend>What may it do?</legend>
-        {accessChoices.map((choice) => (
-          <label key={choice.value} data-checked={access === choice.value}>
-            <input
-              type="radio"
-              name="access"
-              value={choice.value}
-              checked={access === choice.value}
-              onChange={() => setAccess(choice.value)}
-            />
-            <span>
-              <b>{choice.label}</b>
-              <small>{choice.hint}</small>
-            </span>
-          </label>
-        ))}
-      </fieldset>
+      <AccessChoices value={access} onChange={setAccess} />
       {error && (
         <p className="field-error" role="alert">
           {error}
@@ -261,7 +256,7 @@ function Connection({ item, onOff }) {
         <small>
           {accessLabel(item.access)}.{' '}
           {item.lastUsedAt ? `Used ${ago(item.lastUsedAt)}.` : 'Not used yet.'}{' '}
-          Key ends in {item.hint}.
+          {item.hint ? `Key ends in ${item.hint}.` : 'Signed in, no key.'}
         </small>
         {error && (
           <small className="field-error" role="alert">
@@ -327,6 +322,7 @@ export default function ConnectAi({ onBack }) {
   const [error, setError] = useState('');
   const [made, setMade] = useState('');
   const [adding, setAdding] = useState(false);
+  const [muse, setMuse] = useState(false);
   const [round, setRound] = useState(0);
   const load = () => setRound((count) => count + 1);
   useEffect(() => {
@@ -410,6 +406,27 @@ export default function ConnectAi({ onBack }) {
               </p>
             </section>
           )}
+          <section aria-labelledby="connect-muse">
+            <h3 id="connect-muse">Muse</h3>
+            {muse ? (
+              <Muse address={view.address} />
+            ) : (
+              <div className="connect-muse">
+                <p className="field-hint">
+                  Muse needs no key. It can also read the payments in your
+                  e-mails every day and save them here, each one once.
+                </p>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => setMuse(true)}
+                >
+                  Connect Muse
+                </button>
+              </div>
+            )}
+          </section>
+          {(adding || !view.keys.length) && <h3>Claude or another app</h3>}
           {adding || !view.keys.length ? (
             <NewKey
               onMade={setMade}

@@ -92,7 +92,8 @@ If the service is created through the Render connection instead, use these exact
 - Build Command: `npm ci --omit=dev --workspace server`.
 - Start Command: `npm start --workspace server`.
 - Health Check Path: `/api/health`.
-- `NODE_VERSION=22`, `NODE_ENV=production`, `SESSION_DAYS=7`, `COOKIE_SAME_SITE=lax`, `TRUST_PROXY_HOPS=1`.
+- `NODE_VERSION=22`, `NODE_ENV=production`, `COOKIE_SAME_SITE=lax`, `TRUST_PROXY_HOPS=1`.
+- Optional `MOBILE_SESSION_DAYS` (default `90`) and `WEB_SESSION_DAYS` (default `60`): how long a sign-in lasts without being used. Using LifeOS pushes the end back to the full length (at most once a day), so you are only signed out when you press Sign out or stay away that long. The older `SESSION_DAYS` is no longer read.
 - `WEB_ORIGINS`: empty for the native phone app.
 - `MONGODB_URI`: enter privately in Render. A service cannot start successfully without it.
 - `GOOGLE_CLIENT_IDS`: the Google Web client ID described in section 5.

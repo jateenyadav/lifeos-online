@@ -831,11 +831,24 @@ describe('safety', () => {
       own.owners[0].demoExpiresAt = new Date(Date.now() + 3600000);
       let finish;
       own.slow.deletion = new Promise((resolve) => (finish = resolve));
+      const started = new Promise(
+        (resolve) => (own.slow.deletionStarted = resolve),
+      );
       const deleting = own
         .site(0, 'delete', '/auth/account', { confirmation: 'DELETE' })
         .then((response) => response.status);
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      await started;
+      // The key is checked once when the call arrives. From there on it can only wait.
+      const findKey = own.connect.findKey;
+      const arrived = new Promise((resolve) => {
+        own.connect.findKey = async (...args) => {
+          const row = await findKey(...args);
+          resolve();
+          return row;
+        };
+      });
       const save = ai.fails('add_note', { title: 'Too late' });
+      await arrived;
       await new Promise((resolve) => setTimeout(resolve, 100));
       finish();
       assert.equal(await deleting, 204);

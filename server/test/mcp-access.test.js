@@ -73,9 +73,10 @@ describe('AI connection', () => {
     for (const init of attempts) {
       const response = await post({ headers: headers(), ...init });
       assert.equal(response.status, 401);
-      assert.equal(
+      // It also says where an app without a key can sign in (mcp-oauth.test.js).
+      assert.match(
         response.headers.get('www-authenticate'),
-        'Bearer realm="LifeOS"',
+        /^Bearer realm="LifeOS",.* resource_metadata="https:\/\/api\.example\.com\//,
       );
       assert.equal((await response.json()).error, 'invalid_key');
     }
@@ -217,7 +218,10 @@ test('keys: ten for each person, alive while used, gone after 90 quiet days or w
 
   for (let count = 0; count < keyLimits.perUser; count++)
     await keys.create('me', values);
-  await assert.rejects(keys.create('me', values), /already have 10 keys/);
+  await assert.rejects(
+    keys.create('me', values),
+    /already have 10 connected apps/,
+  );
   const yours = await keys.create('you', values);
   people.delete('you');
   assert.equal(await keys.authenticate(yours.key), null);

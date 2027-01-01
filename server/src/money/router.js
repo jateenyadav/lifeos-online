@@ -339,7 +339,7 @@ export function createMoneyApiRouter({
         }),
     );
   });
-  addMoneySyncRoutes(router, { store });
+  addMoneySyncRoutes(router, { store, service });
   router.get('/categories', async (request, response) => {
     response.json(await service.listCategories(user(request)));
   });

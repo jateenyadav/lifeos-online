@@ -41,6 +41,7 @@ function fixture({
     ...moneyRecordNames,
     ...gymNames,
     ...connectNames,
+    'moneyArchive',
     'aiKnowledge',
     'aiUsage',
   ];
@@ -127,6 +128,7 @@ function fixture({
         models[`connect.${name}`],
       ]),
     ),
+    moneyArchive: models.moneyArchive,
     transaction: async (action) => {
       const snapshot = structuredClone(records);
       try {

@@ -12,6 +12,7 @@ import { ToolError } from './input.js';
 import { allows } from './keys.js';
 import { dayTools, keepUndo, undoInfo, UNDO_HOURS } from './tools/day.js';
 import { gymTools } from './tools/gym.js';
+import { importTools } from './tools/import.js';
 import { khataTools } from './tools/khata.js';
 import { moneyTools } from './tools/money.js';
 import { noteTools } from './tools/notes.js';
@@ -25,6 +26,7 @@ export const tools = [
   ...workoutTools,
   ...gymTools,
   ...moneyTools,
+  ...importTools,
   ...khataTools,
 ];
 /** The same save within this time counts as the app trying again, not as a second entry. */
@@ -40,6 +42,7 @@ const can = {
 const instructions = (key) =>
   `LifeOS is the user's own life tracker: notes, reminders, routines, workouts, gym, meals, money and khata (who owes whom).
 - Dates are YYYY-MM-DD. Leave the date out when it is today: LifeOS knows the user's day. Call get_today to see the date there.
+- For payments found in e-mails or another money app, use import_payments, never add_transaction: it does not save a payment twice.
 - Money is in Indian rupees. Never make up an amount, a date or a person. Ask when something important is missing.
 - To tick, finish or change something, find its id first with a list or search tool.
 - After saving, tell the user in one short line what was saved.
@@ -167,6 +170,7 @@ export function createToolbox({
         ? await keepUndo(context, args.id)
         : null;
     const { result, change } = await tool.run(context, args);
+    if (!change) return result; // nothing new was saved
     try {
       await stampAgain?.();
       await changes.addChange({

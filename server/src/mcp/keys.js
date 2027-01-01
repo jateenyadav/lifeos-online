@@ -33,25 +33,38 @@ export function createKeyService({ store, users, now = () => new Date() }) {
     new Date(at.getTime() + keyLimits.idleDays * 86400000);
   const oneByOne = createSerial(); // so two requests at once cannot pass the limit together
   /** The key's row while it is on, not too old, and its account exists. */
-  async function working(keyHash) {
+  async function working(keyHash, id) {
     const at = now();
-    const row = await store.findKey(keyHash, at);
+    const row = id
+      ? await store.findKeyById(id, at)
+      : await store.findKey(keyHash, at);
     const user = row && (await users.findById(row.userId));
     const over = user?.demoExpiresAt && new Date(user.demoExpiresAt) <= at;
     return user && !over ? row : null;
   }
-  async function create(userId, { name, access, timeZone }) {
-    const at = now();
-    if ((await store.listKeys(userId, at)).length >= keyLimits.perUser)
+  async function checkRoom(userId) {
+    if ((await store.listKeys(userId, now())).length >= keyLimits.perUser)
       throw new ApiError(
         409,
-        `You already have ${keyLimits.perUser} keys. Switch one off first.`,
+        `You already have ${keyLimits.perUser} connected apps. Switch one off first.`,
       );
+  }
+  /** Being used keeps it alive. Once a minute is enough to write that down. */
+  async function touched(row) {
+    const at = now();
+    if (row && (!row.lastUsedAt || at - row.lastUsedAt > MINUTE))
+      await store.touchKey(row.id, { lastUsedAt: at, expiresAt: idleEnd(at) });
+    return row;
+  }
+  async function create(userId, { name, access, timeZone }, viaSignIn = false) {
+    const at = now();
+    await checkRoom(userId);
     const key = `lifeos_${randomBytes(32).toString('base64url')}`;
     const row = await store.createKey({
       userId,
       keyHash: hashToken(key),
-      hint: key.slice(-4),
+      // An app that signed in (oauth.js) never sees this key; it has its own tokens.
+      hint: viaSignIn ? '' : key.slice(-4),
       name,
       access,
       timeZone: validTimeZone(timeZone) ? timeZone : DEFAULT_TZ,
@@ -62,6 +75,11 @@ export function createKeyService({ store, users, now = () => new Date() }) {
   return {
     list: async (userId) => (await store.listKeys(userId, now())).map(keyOut),
     create: (userId, values) => oneByOne(userId, () => create(userId, values)),
+    createForApp: async (userId, values) =>
+      (await oneByOne(userId, () => create(userId, values, true))).item,
+    checkRoom,
+    /** The same as `authenticate`, for an app that signed in and has a token instead. */
+    authenticateId: async (id) => touched(await working(null, id)),
     async remove(userId, id) {
       if (!(await store.removeKey(userId, id)))
         throw new ApiError(404, 'This key was not found.');
@@ -71,16 +89,7 @@ export function createKeyService({ store, users, now = () => new Date() }) {
     /** The key's row, or null when it is wrong, switched off, too old or its account is gone. */
     async authenticate(key) {
       if (!keyPattern.test(key ?? '')) return null;
-      const at = now();
-      const row = await working(hashToken(key));
-      if (!row) return null;
-      // Being used keeps it alive. Once a minute is enough to write that down.
-      if (!row.lastUsedAt || at - row.lastUsedAt > MINUTE)
-        await store.touchKey(row.id, {
-          lastUsedAt: at,
-          expiresAt: idleEnd(at),
-        });
-      return row;
+      return touched(await working(hashToken(key)));
     },
   };
 }
